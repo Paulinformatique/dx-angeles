@@ -1,0 +1,12 @@
+{
+  "_aide": "Mets tes .glb dans assets/cars et assets/characters avec ces noms (Kenney Car Kit : dossier 'Models/GLB format'). Un fichier absent = modèle procédural utilisé à la place. rotY (degrés) et flip:true servent à corriger l'orientation si une voiture roule à l'envers.",
+  "character": { "url": "assets/characters/player.glb", "height": 1.8, "anims": { "idle": "Idle", "walk": "Walk", "run": "Run", "jump": "Jump", "punch": "Punch" } },
+  "cars": {
+    "compact": [{ "url": "assets/cars/hatchback-sports.glb" }, { "url": "assets/cars/sedan.glb" }, { "url": "assets/cars/taxi.glb" }],
+    "sports": [{ "url": "assets/cars/sedan-sports.glb" }, { "url": "assets/cars/race.glb" }],
+    "muscle": [{ "url": "assets/cars/race-future.glb" }],
+    "suv": [{ "url": "assets/cars/suv.glb" }, { "url": "assets/cars/suv-luxury.glb" }, { "url": "assets/cars/van.glb" }],
+    "police": [{ "url": "assets/cars/police.glb" }],
+    "moto": []
+  }
+}
