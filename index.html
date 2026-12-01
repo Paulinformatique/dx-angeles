@@ -5662,7 +5662,7 @@ if (Device.mode) Device.set(Device.mode); else Device.chooser();
 //  + compte admin réservé « Paulnareff »
 // =====================================================================
 // Empreinte du mot de passe admin (PBKDF2). Le mot de passe lui-même n'est jamais écrit ici.
-const ADMIN = { name: 'Paulnareff', salt: '', hash: '' };
+const ADMIN = { name: 'Paulnareff', salt: 'uydXdx4HLYa1AO7wJAgf4A==', hash: 'jLP8/dMNDIVdo3dZ6Od1o1c8K2I/3NJAnXMnqyY4iLU=' };
 const isAdminName = n => (n || '').toLowerCase() === ADMIN.name.toLowerCase();
 async function adminHash(pass, saltB64) { const k = await deriveKey(pass, b64d(saltB64)); return b64e(new Uint8Array(await crypto.subtle.exportKey('raw', k))); }
 
