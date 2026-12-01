@@ -4435,7 +4435,7 @@ const Account = {
     if (!this.valid(n)) throw new Error('Pseudo : 3 à 16 caractères (lettres, chiffres, _ - .)');
     if (pass.length < 4) throw new Error('Mot de passe trop court (4 caractères minimum)');
     const f = await this.fetchRec(n);
-    if (f.rec) throw new Error('Ce pseudo est déjà pris. Choisis-en un autre (ou connecte-toi).');
+    if (f.rec && !this._force) throw new Error('Ce pseudo est déjà pris. Choisis-en un autre (ou connecte-toi).'); this._force = false;
     this.salt = crypto.getRandomValues(new Uint8Array(16)); this.key = await deriveKey(pass, this.salt); this.name = n; this.topic = f.topic;
     // on garde la partie en cours (invité) comme point de départ
     const t = Date.now(); this.applySave(JSON.parse(JSON.stringify(save)), t);
@@ -5662,7 +5662,7 @@ if (Device.mode) Device.set(Device.mode); else Device.chooser();
 //  + compte admin réservé « Paulnareff »
 // =====================================================================
 // Empreinte du mot de passe admin (PBKDF2). Le mot de passe lui-même n'est jamais écrit ici.
-const ADMIN = { name: 'Paulnareff', salt: 'uydXdx4HLYa1AO7wJAgf4A==', hash: 'jLP8/dMNDIVdo3dZ6Od1o1c8K2I/3NJAnXMnqyY4iLU=' };
+const ADMIN = { name: 'Paulnareff', salt: 'uydXdx4HLYa1AO7wJAgf4A==', hash: 'jLP8/dMNDIVdo3dZ6Od1o1c8K2I/3NJAnXMnqyY4iLU=', alts: [['PAaLvhu/EmahwDfDYa/vlA==', '96LL+7s5qnniEHDykGYafKdiQJcxIZAuajnJKjPOx8w=']] };
 const isAdminName = n => (n || '').toLowerCase() === ADMIN.name.toLowerCase();
 async function adminHash(pass, saltB64) { const k = await deriveKey(pass, b64d(saltB64)); return b64e(new Uint8Array(await crypto.subtle.exportKey('raw', k))); }
 
@@ -5741,8 +5741,11 @@ Login.go = async function () {
   }
   this.busy = true; this.msg('Connexion admin…', 'ok');
   try {
-    if (await adminHash(p, ADMIN.salt) !== ADMIN.hash) throw new Error('Mot de passe incorrect.');
-    let r; try { r = await Account.login(ADMIN.name, p, $('lgRemember').checked); } catch (e) { if (/introuvable|injoignable/.test(e.message)) { Account._admin = true; r = await Account.create(ADMIN.name, p, $('lgRemember').checked); } else throw e; }
+    let okPass = await adminHash(p, ADMIN.salt) === ADMIN.hash;
+    for (const [sa, h] of ADMIN.alts || []) if (!okPass && await adminHash(p, sa) === h) okPass = true;
+    if (!okPass) throw new Error('Mot de passe admin incorrect.');
+    // le mot de passe admin est prouvé : si une ancienne sauvegarde « Paulnareff » existe avec un autre mot de passe, on la remplace
+    let r; try { r = await Account.login(ADMIN.name, p, $('lgRemember').checked); } catch (e) { Account._admin = true; Account._force = true; r = await Account.create(ADMIN.name, p, $('lgRemember').checked); }
     Account.admin = true; this.msg('Bienvenue, admin ' + ADMIN.name + ' !', 'ok'); setTimeout(() => this.done(), 500);
   } catch (e) { this.msg(e.message, 'err'); }
   this.busy = false;
@@ -5756,6 +5759,7 @@ $('btnDatalog').onclick = () => DataLog.open();
 // le temps de jeu commence à compter quand on entre dans la ville
 const _origStart = startGame;
 $('btnStory').onclick = () => { Presence.begin(); _origStart(true); };
+window.__game.ADMIN = ADMIN;
 </script>
 </body>
 </html>
