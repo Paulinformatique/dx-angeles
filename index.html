@@ -128,6 +128,25 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
 .mfoot{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:11px;color:#fff;opacity:.45}
 #menu.overlay{flex-direction:column}
 @media (max-width:860px){.mwrap{flex-direction:column}.mright{width:100%}.dxlogo .dx{font-size:80px}}
+
+/* ---------- mobile ---------- */
+body.mobile{touch-action:none;-webkit-user-select:none;user-select:none}
+body.mobile #camhint{display:none!important}
+#touchui{position:fixed;inset:0;z-index:25;pointer-events:none}
+#tstick{position:absolute;left:28px;bottom:34px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:auto;touch-action:none}
+#tknob{position:absolute;left:45px;top:45px;width:60px;height:60px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#tbtns{position:absolute;right:18px;bottom:24px;display:grid;grid-template-columns:repeat(3,74px);gap:10px;pointer-events:auto}
+#tbtns button,#ttop button{border:2px solid rgba(255,255,255,.3);background:rgba(12,10,24,.55);color:#fff;border-radius:50%;width:74px;height:74px;font:900 22px system-ui;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#tbtns button small{font:600 9px system-ui;opacity:.75;margin-top:2px}
+#tbtns button.big{background:rgba(255,90,60,.6)}
+#tbtns button.on,#ttop button.on{background:rgba(255,255,255,.4)}
+#ttop{position:absolute;right:12px;top:12px;display:flex;gap:8px;pointer-events:auto}
+#ttop button{width:48px;height:48px;font-size:20px}
+body.mobile #minimap{transform:scale(.8);transform-origin:top left}
+@media (max-width:700px){.dxlogo .dx{font-size:64px}.dxlogo .ang{font-size:38px}.mbtn{padding:11px 14px}.mbtn b{font-size:16px}.card{min-width:0!important;max-width:94vw!important;padding:18px}.mwrap{gap:14px;overflow:auto;max-height:92vh}}
+/* ---------- data log ---------- */
+.dls{display:flex;gap:10px;margin:8px 0 12px}.dls div{flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 12px}.dls b{display:block;font-size:20px}.dls span{font-size:11.5px;opacity:.65}
+.dlt{width:100%;border-collapse:collapse;font-size:13px}.dlt th{text-align:left;font-size:11px;letter-spacing:1px;opacity:.6;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.15)}.dlt td{padding:6px;border-bottom:1px solid rgba(255,255,255,.06)}
 #whoami{position:fixed;top:10px;left:12px;z-index:31;font:700 13px system-ui;color:#fff;background:rgba(10,14,24,.6);padding:5px 10px;border-radius:6px;pointer-events:none}
 #menu .logo{font-size:56px;font-weight:900;font-style:italic;line-height:.95;background:linear-gradient(180deg,#ffd36b,#ff7a3d 55%,#ff3d77);-webkit-background-clip:text;background-clip:text;color:transparent}
 #menu .sub{letter-spacing:6px;font-size:13px;font-weight:700;opacity:.8;margin:8px 0 18px}
@@ -203,14 +222,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
     <div class="mleft">
       <div class="dxlogo"><span class="dx">DX</span><span class="ang">Angeles</span></div>
       <div class="msub">SANTA MONICA · VENICE · LOS ANGELES</div>
-      <button class="mbtn hot" id="btnStory"><i>★</i><b>Mode Histoire</b><small>L'histoire qu'on écrit ensemble</small></button>
-      <button class="mbtn" id="btnFree"><i>🌴</i><b>Monde libre</b><small>Tu pars de rien : studio miteux, 150 $ en poche</small></button>
+      <button class="mbtn hot" id="btnStory" style="padding:20px 18px"><i>▶</i><b style="font-size:24px">JOUER</b><small>Mode histoire · tu pars de rien : studio miteux, 150 $ en poche</small></button>
       <button class="mbtn" id="btnKeys"><i>⌨</i><b>Commandes</b><small>Clavier &amp; trackpad</small></button>
       <div class="mrow">
         <button class="mbtn s" id="btnQuality">Qualité : Haute</button>
         <button class="mbtn s" id="btnClear">Vider le cache carte</button>
       </div>
-      <button class="mbtn s" id="btnAccount">Se connecter / créer un compte</button>
+      <div class="mrow"><button class="mbtn s" id="btnDevice">Appareil : 💻 PC</button><button class="mbtn s" id="btnAccount">Se connecter / créer un compte</button></div>
+      <button class="mbtn s hidden" id="btnDatalog" style="border-color:#5f5">📊 Data log des joueurs (admin)</button>
     </div>
     <div class="mright">
       <div class="pcard" id="pcard"></div>
@@ -1380,7 +1399,7 @@ function buildCoast(C) {
   for (let i = 0; i < n; i++) {
     const x = C[i * 2], z = C[i * 2 + 1], nx = N[i * 2] * sgn, nz = N[i * 2 + 1] * sgn;
     if (i > 0) acc += Math.hypot(x - C[i * 2 - 2], z - C[i * 2 - 1]);
-    sandP.p.push(x - nx * 2, 0.03, z - nz * 2, x + nx * 70, 0.03, z + nz * 70); sandP.u.push(0, acc / 8, 1, acc / 8);
+    sandP.p.push(x - nx * 2, 0.03, z - nz * 2, x + nx * 90, 0.03, z + nz * 90); sandP.u.push(0, acc / 8, 1, acc / 8);
     foamR.p.push(x - nx * 1, WATER_Y + 0.06, z - nz * 1, x - nx * 38, WATER_Y + 0.06, z - nz * 38); foamR.u.push(acc, 0, acc, 1);
     skirtR.p.push(x, 0.02, z, x, -3, z);
     if (i > 0) { const a = (i - 1) * 2; sandP.tri(a, a + 1, a + 2); sandP.tri(a + 1, a + 3, a + 2); foamR.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); skirtR.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -1391,7 +1410,52 @@ function buildCoast(C) {
   const fm = new THREE.Mesh(fg, MAT.foam); fm.renderOrder = 2; fm.frustumCulled = false; scene.add(fm);
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(skirtR.p, 3)); sg.setIndex(skirtR.i); sg.computeVertexNormals();
   scene.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xd8c592, side: THREE.DoubleSide, roughness: 1 })));
-  // rasteriser la bande de sable comme terre (au cas où la côte OSM la coupe)
+  try { buildBeachProps(C, N, sgn); } catch (e) { console.warn('plage', e); }
+}
+// ---------- plage vivante : sable mouillé, postes de sauveteurs, parasols, serviettes, volley ----------
+function buildBeachProps(C, N, sgn) {
+  const n = C.length / 2;
+  // bande de sable mouillé + petite pente vers l'eau
+  const wp = [], wi = []; for (let i = 0; i < n; i++) { const x = C[i * 2], z = C[i * 2 + 1], nx = N[i * 2] * sgn, nz = N[i * 2 + 1] * sgn; wp.push(x - nx * 1.5, 0.036, z - nz * 1.5, x + nx * 9, 0.036, z + nz * 9); if (i) { const a = (i - 1) * 2; wi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setIndex(wi); wg.computeVertexNormals();
+  scene.add(new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ color: 0xa48a5c, roughness: 0.35, metalness: 0.05, transparent: true, opacity: 0.85 })));
+  // positions le long de la côte
+  const spots = { tower: [], umb: [], towel: [], net: [] }; let acc = 0, nextT = 120, nextU = 10, nextN = 200;
+  const ok = (x, z) => inOpenArea(x, z) && isLand(x, z);
+  for (let i = 1; i < n; i++) {
+    const x0 = C[i * 2 - 2], z0 = C[i * 2 - 1], x = C[i * 2], z = C[i * 2 + 1], seg = Math.hypot(x - x0, z - z0); acc += seg;
+    const nx = N[i * 2] * sgn, nz = N[i * 2 + 1] * sgn, h = Math.atan2(-nx, -nz); // face à la mer
+    if (acc > nextT) { nextT = acc + 240; const px = x + nx * 34, pz = z + nz * 34; if (ok(px, pz)) spots.tower.push([px, pz, h]); }
+    if (acc > nextN) { nextN = acc + 330; const px = x + nx * 55, pz = z + nz * 55; if (ok(px, pz)) spots.net.push([px, pz, h]); }
+    while (acc > nextU) { nextU += rnd(14, 40); const t = rnd(0, 1), bx = x0 + (x - x0) * t, bz = z0 + (z - z0) * t, d = rnd(13, 48), px = bx + nx * d, pz = bz + nz * d; if (!ok(px, pz)) continue;
+      const k = Math.floor(rnd(1, 4)); for (let j = 0; j < k; j++) { const ox = px + rnd(-3, 3), oz = pz + rnd(-3, 3); if (j === 0 && Math.random() < 0.8) spots.umb.push([ox, oz]); spots.towel.push([ox + rnd(-1.5, 1.5), oz + rnd(-1.5, 1.5), h + rnd(-0.4, 0.4)]); } }
+  }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), E = new THREE.Euler(), col = new THREE.Color();
+  const inst = (geo, mat, list, f) => { if (!list.length) return; const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((it, i) => { const r = f(it, i); P.set(r.x, r.y, r.z); Q.setFromEuler(E.set(r.rx || 0, r.ry || 0, r.rz || 0)); S.set(r.sx || 1, r.sy || 1, r.sz || 1); M.compose(P, Q, S); im.setMatrixAt(i, M); if (r.c) im.setColorAt(i, col.set(r.c)); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); };
+  const bright = ['#e63946', '#f4a261', '#2a9d8f', '#ffbe0b', '#3a86ff', '#ff006e', '#8338ec', '#ffffff', '#06d6a0'];
+  // parasols
+  inst(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 5), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.5, roughness: 0.4 }), spots.umb, ([x, z]) => ({ x, y: 1.15, z, rz: rnd(-0.12, 0.12) }));
+  inst(new THREE.ConeGeometry(1.35, 0.55, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide }), spots.umb, ([x, z]) => ({ x, y: 2.25, z, c: pick(bright) }));
+  // serviettes
+  inst(new THREE.BoxGeometry(0.85, 0.02, 1.8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), spots.towel, ([x, z, h]) => ({ x, y: 0.05, z, ry: h, c: pick(bright) }));
+  // filets de volley
+  const poleM = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 });
+  inst(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), poleM, spots.net.flatMap(n => [[n, -1], [n, 1]]), ([[x, z, h], s]) => ({ x: x + Math.cos(h) * 4.5 * s, y: 1.3, z: z - Math.sin(h) * 4.5 * s }));
+  inst(new THREE.BoxGeometry(9, 0.9, 0.02), new THREE.MeshStandardMaterial({ color: 0x222222, transparent: true, opacity: 0.55, roughness: 1 }), spots.net, ([x, z, h]) => ({ x, y: 2.05, z, ry: h }));
+  // postes de sauveteurs (cabane bleue sur pilotis + rampe)
+  const hutM = new THREE.MeshStandardMaterial({ color: 0x7fc8f8, roughness: 0.6 }), whiteM = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.6 }), redM = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.6 });
+  for (const [x, z, h] of spots.tower) {
+    const g = new THREE.Group(); g.position.set(x, 0.03, z); g.rotation.y = h; scene.add(g);
+    const add = (geo, m, px, py, pz, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.x = rx; me.castShadow = true; me.receiveShadow = true; g.add(me); };
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.BoxGeometry(0.18, 1.9, 0.18), whiteM, a * 0.9, 0.95, b * 0.9);
+    add(new THREE.BoxGeometry(2.4, 0.15, 2.4), whiteM, 0, 1.95, 0.2);
+    add(new THREE.BoxGeometry(2.1, 1.7, 2.0), hutM, 0, 2.9, 0);
+    add(new THREE.BoxGeometry(1.4, 0.7, 0.04), new THREE.MeshStandardMaterial({ color: 0x223344, roughness: 0.1, metalness: 0.4 }), 0, 3.1, 1.01);
+    add(new THREE.BoxGeometry(2.5, 0.12, 2.5), whiteM, 0, 3.82, 0);
+    add(new THREE.BoxGeometry(1.0, 0.1, 3.0), whiteM, 0, 1.0, -2.3, -0.62);
+    add(new THREE.BoxGeometry(0.5, 0.35, 0.05), redM, 0.95, 2.2, 1.35);
+    addPost(x, z, 1.4, 'tower');
+  }
 }
 
 // ---------- gestion des tuiles ----------
@@ -2325,7 +2389,8 @@ function loadScript(src) { return new Promise((res) => { const s = document.crea
 async function loadCustomCars() {
   for (const c of CUSTOM_CARS) {
     try {
-      if (!(await loadScript(c.file))) { Assets.log.push('Modèle introuvable : ' + c.file); continue; }
+      // cherche dans assets/cars/ puis à la racine du site (selon comment les fichiers ont été mis en ligne)
+      if (!(await loadScript(c.file)) && !(await loadScript(c.file.split('/').pop()))) { Assets.log.push('Modèle introuvable : ' + c.file); continue; }
       const b64 = (window.__CARGLB || {})[c.id]; if (!b64) continue;
       const buf = b64ToU8(b64).buffer; delete window.__CARGLB[c.id];
       const g = await new Promise((res, rej) => Assets.loader.parse(buf, '', res, rej));
@@ -3270,6 +3335,7 @@ function ejectPlayer(fly) {
   let d = v.doorPos(1); if (collideCircle({ x: d.x, z: d.z }, 0.35, true)) d = v.doorPos(-1);
   player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.h = v.h; player.vx = fly ? v.vx * 0.6 : 0; player.vz = fly ? v.vz * 0.6 : 0;
   v.driver = null; v.kind = 'abandoned'; v.input = { thr: 0, brk: 0, steer: 0, hb: 0 }; v.leftAt = gameClock; v.siren = false;
+  if (v.stolen && !v.owned && Wanted.stars > 0) { v.hot = true; notifyOnce('hot', 'Voiture volée signalée : si tu la laisses, la police viendra la récupérer.', 20); }
   player.vehicle = null; player.model.root.visible = true; player.model.root.rotation.set(0, player.h, 0);
   if (fly) player.knockT = 1.2;
   Audio.play('door', 0.6);
@@ -3631,6 +3697,13 @@ function updatePoliceDispatch(dt) {
   if (s === 0 && patrol < 2 && Math.random() < 0.3) spawnTrafficCar(160, 280, 'police');
   for (const v of [...vehicles]) if (v.kind === 'police' && !v.mission && (v.ai?.leaving || !v.driver || v.dead) && d2(v.x, v.z, player.x, player.z) > 300 * 300 && !inView(v.x, 1, v.z, 3)) v.remove();
   for (const p of [...peds]) if (p.cop && !p.inCar && Wanted.stars === 0 && d2(p.x, p.z, player.x, player.z) > 200 * 200) p.remove();
+  // voitures volées abandonnées pendant une poursuite : la police les reprend
+  for (const v of [...vehicles]) {
+    if (!v.hot || v.dead || v.driver || v === player.vehicle) { if (v.hot && v === player.vehicle) v.leftAt = gameClock; continue; }
+    const d = Math.hypot(v.x - player.x, v.z - player.z), away = gameClock - (v.leftAt || 0);
+    if ((d > 45 && away > 8) || (G.wasInside && away > 5) || (away > 30 && d > 12)) reclaimCar(v);
+  }
+  G.wasInside = false;
   // hélico
   if (s >= 3 && !heli) heli = new Heli();
   // barrages
@@ -3812,6 +3885,14 @@ function respawnAt(key) {
   player.model.root.visible = true; Cam.init = false;
   for (const p of [...peds]) if (p.cop && !p.inCar) p.remove();
   requestTilesAround(player.x, player.z, 750);
+}
+
+function reclaimCar(v) {
+  v.hot = false; v.stolen = false; v.reported = false; v.owned = false;
+  if (inView(v.x, 1, v.z, 3)) {
+    const d = v.doorPos(1); const cop = new Ped(d.x, d.z, { kind: 'cop' }); cop.enterVehicle(v); v.kind = 'traffic'; setupTrafficAI(v, { mode: 'traffic', leaving: true });
+  } else v.remove();
+  notify('🚓 La police a récupéré la voiture volée que tu avais laissée.', '#4fa3ff');
 }
 // ==== 09_missions.js ====
 
@@ -4512,7 +4593,7 @@ const Room = {
   goOut() {
     this.fade(() => {
       const r = this.ret; player.x = r.x; player.z = r.z; player.h = r.h; player.y = GROUND_Y; player.vx = player.vz = 0;
-      G.inside = false; Indoor = null; for (const L of this.lights) L.visible = false; this.root.visible = false; Cam.pitch = 0.25; Cam.yaw = player.h; Cam.init = false;
+      G.inside = false; Indoor = null; G.wasInside = true; for (const L of this.lights) L.visible = false; this.root.visible = false; Cam.pitch = 0.25; Cam.yaw = player.h; Cam.init = false;
     });
   },
 };
@@ -5019,7 +5100,7 @@ const MapTiles = {
   get(z, x, y) {
     const k = z + '/' + x + '/' + y; let t = this.cache.get(k);
     if (!t) {
-      const img = new Image(); t = { img, ok: false }; img.onload = () => t.ok = true; img.onerror = () => { t.fail = true; this.failed++; };
+      const img = new Image(); t = { img, ok: false }; img.onload = () => { t.ok = true; this.ver = (this.ver || 0) + 1; }; img.onerror = () => { t.fail = true; this.failed++; };
       img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
       this.cache.set(k, t); if (this.cache.size > 900) this.cache.delete(this.cache.keys().next().value);
     }
@@ -5106,25 +5187,38 @@ function drawMinimap() {
 // ---------- grande carte ----------
 const BigMap = {
   open: false, cx: 0, cz: 0, k: 0.5, drag: null,
-  toggle() { this.open = !this.open; $('mapview').classList.toggle('hidden', !this.open); G.ui = this.open; if (this.open) { if (document.exitPointerLock) document.exitPointerLock(); this.cx = player.x; this.cz = player.z; this.resize(); this.draw(); } },
+  toggle() { this.open = !this.open; $('mapview').classList.toggle('hidden', !this.open); G.ui = this.open; if (this.open) { if (document.exitPointerLock) document.exitPointerLock(); this.cx = player.x; this.cz = player.z; this.base = null; this.resize(); this.draw(); } },
   resize() { const c = $('bigmap'); c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio; },
   w2s(x, z) { const c = $('bigmap'); return [c.width / 2 + (x - this.cx) * this.k * devicePixelRatio, c.height / 2 + (z - this.cz) * this.k * devicePixelRatio]; },
   s2w(sx, sy) { const c = $('bigmap'); return { x: this.cx + (sx * devicePixelRatio - c.width / 2) / (this.k * devicePixelRatio), z: this.cz + (sy * devicePixelRatio - c.height / 2) / (this.k * devicePixelRatio) }; },
-  draw() {
-    const c = $('bigmap'), g = c.getContext('2d'), K = this.k * devicePixelRatio;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d4466'; g.fillRect(0, 0, c.width, c.height);
-    g.setTransform(K, 0, 0, K, c.width / 2 - this.cx * K, c.height / 2 - this.cz * K);
-    const R = Math.max(c.width, c.height) / K;
+  req() { if (this._q) return; this._q = true; requestAnimationFrame(() => { this._q = false; if (this.open) this.draw(); }); },
+  // fond (rues, bâtiments, tuiles) dessiné dans un canevas caché, réutilisé tant qu'on ne zoome pas / ne sort pas de la zone
+  renderBase() {
+    const c = $('bigmap'), W = Math.ceil(c.width * 1.8), H = Math.ceil(c.height * 1.8);
+    const b = this.baseC || (this.baseC = document.createElement('canvas')); if (b.width !== W || b.height !== H) { b.width = W; b.height = H; }
+    const g = b.getContext('2d'), K = this.k * devicePixelRatio;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d4466'; g.fillRect(0, 0, W, H);
+    g.setTransform(K, 0, 0, K, W / 2 - this.cx * K, H / 2 - this.cz * K);
+    const R = Math.max(W, H) / K * 0.6;
     const roads = drawWorld(g, this.cx, this.cz, R, 1 / K * 1.4);
-    const tiles = MapTiles.draw(g, this.cx, this.cz, R * 0.6, 1 / K);
-    // noms de rues (si pas de tuiles)
+    const tiles = MapTiles.draw(g, this.cx, this.cz, R, 1 / K);
     if (!tiles && this.k > 0.25) {
       const seen = new Map(); const step = 260 / this.k;
       for (const e of [...roads.major, ...roads.minor]) { if (!e.name || e.len < 25) continue; const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2; const key = e.name + ':' + Math.floor(mx / step) + ':' + Math.floor(mz / step); if (seen.has(key)) continue; seen.set(key, e); }
-      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.font = 'bold ' + Math.round(11 * devicePixelRatio) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const e of seen.values()) { const [sx, sy] = this.w2s((e.a.x + e.b.x) / 2, (e.a.z + e.b.z) / 2); let ang = Math.atan2(e.b.z - e.a.z, e.b.x - e.a.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI; g.save(); g.translate(sx, sy); g.rotate(ang); g.lineWidth = 3 * devicePixelRatio; g.strokeStyle = 'rgba(20,26,36,.85)'; g.strokeText(e.name, 0, 0); g.fillStyle = '#fff'; g.fillText(e.name, 0, 0); g.restore(); }
-      g.restore(); g.setTransform(K, 0, 0, K, c.width / 2 - this.cx * K, c.height / 2 - this.cz * K);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.font = 'bold ' + Math.round(11 * devicePixelRatio) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const e of seen.values()) { const sx = W / 2 + ((e.a.x + e.b.x) / 2 - this.cx) * K, sy = H / 2 + ((e.a.z + e.b.z) / 2 - this.cz) * K; let ang = Math.atan2(e.b.z - e.a.z, e.b.x - e.a.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI; g.save(); g.translate(sx, sy); g.rotate(ang); g.lineWidth = 3 * devicePixelRatio; g.strokeStyle = 'rgba(20,26,36,.85)'; g.strokeText(e.name, 0, 0); g.fillStyle = '#fff'; g.fillText(e.name, 0, 0); g.restore(); }
     }
+    this.base = { cx: this.cx, cz: this.cz, k: this.k, ver: MapTiles.ver || 0, t: performance.now(), W, H };
+  },
+  draw() {
+    const c = $('bigmap'), g = c.getContext('2d'), K = this.k * devicePixelRatio;
+    const B = this.base, now = performance.now();
+    const off = B ? Math.max(Math.abs(this.cx - B.cx) * K - (B.W - c.width) / 2, Math.abs(this.cz - B.cz) * K - (B.H - c.height) / 2) : 1;
+    if (!B || B.k !== this.k || off > -4 || ((MapTiles.ver || 0) !== B.ver && now - B.t > 400 && !this.drag)) this.renderBase();
+    const b = this.base;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d4466'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(this.baseC, c.width / 2 - b.W / 2 - (this.cx - b.cx) * K, c.height / 2 - b.H / 2 - (this.cz - b.cz) * K);
+    g.setTransform(K, 0, 0, K, c.width / 2 - this.cx * K, c.height / 2 - this.cz * K);
     // quartiers
     g.lineWidth = 3 / K; g.setLineDash([12 / K, 8 / K]);
     for (const d of DISTRICTS) { const a = ll2w(d.n, d.w), b = ll2w(d.s, d.e); g.strokeStyle = d.open ? 'rgba(141,255,174,.7)' : 'rgba(255,255,255,.3)'; g.strokeRect(a.x, a.z, b.x - a.x, b.z - a.z); }
@@ -5147,7 +5241,7 @@ const BigMap = {
 (() => {
   const c = $('bigmap');
   c.addEventListener('mousedown', e => { BigMap.drag = { x: e.clientX, y: e.clientY, cx: BigMap.cx, cz: BigMap.cz, moved: false }; });
-  addEventListener('mousemove', e => { const d = BigMap.drag; if (!d || !BigMap.open) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true; BigMap.cx = d.cx - dx / BigMap.k; BigMap.cz = d.cz - dy / BigMap.k; BigMap.draw(); });
+  addEventListener('mousemove', e => { const d = BigMap.drag; if (!d || !BigMap.open) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true; BigMap.cx = d.cx - dx / BigMap.k; BigMap.cz = d.cz - dy / BigMap.k; BigMap.req(); });
   addEventListener('mouseup', e => {
     const d = BigMap.drag; BigMap.drag = null; if (!d || !BigMap.open || d.moved) return;
     if (e.button === 2) { HUD.waypoint = null; if (!Missions.active || !Missions.active.tgt) HUD.gps = null; BigMap.draw(); return; }
@@ -5155,7 +5249,7 @@ const BigMap = {
     setTimeout(() => BigMap.draw(), 60); HUD.update(0); setTimeout(() => BigMap.draw(), 300);
   });
   c.addEventListener('contextmenu', e => e.preventDefault());
-  c.addEventListener('wheel', e => { e.preventDefault(); const w = BigMap.s2w(e.clientX, e.clientY); BigMap.k = clamp(BigMap.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 0.05, 2.5); const w2 = BigMap.s2w(e.clientX, e.clientY); BigMap.cx += w.x - w2.x; BigMap.cz += w.z - w2.z; BigMap.draw(); }, { passive: false });
+  c.addEventListener('wheel', e => { e.preventDefault(); const w = BigMap.s2w(e.clientX, e.clientY); BigMap.k = clamp(BigMap.k * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 0.05, 2.5); const w2 = BigMap.s2w(e.clientX, e.clientY); BigMap.cx += w.x - w2.x; BigMap.cz += w.z - w2.z; BigMap.req(); }, { passive: false });
 })();
 // ==== 11_main.js ====
 
@@ -5253,9 +5347,8 @@ const KEYS_HTML = `<div class="keys">
 <span>R</span><span>Changer de station radio</span><span>C</span><span>Changer de caméra</span>
 <span>M</span><span>Carte (clic : repère GPS)</span><span>Entrée</span><span>Passer un dialogue / une cinématique</span><span>P / Échap</span><span>Pause</span></div>`;
 function openPause() {
-  openPanel(`<h2>Pause</h2><p>${G.story ? 'Mode Histoire' : 'Mode Libre'} · ${fmtMoney(save.money)} · ${save.stats.stolen || 0} véhicules volés</p>
+  openPanel(`<h2>Pause</h2><p>Mode Histoire · ${fmtMoney(save.money)} · ${save.stats.stolen || 0} véhicules volés</p>
   <button class="btn primary" data-a="close">Reprendre</button>
-  <button class="btn" data-a="mode">Passer en ${G.story ? 'Mode Libre' : 'Mode Histoire'}</button>
   <button class="btn" data-a="time">Avancer l'heure (+3 h)</button>
   <button class="btn" data-a="quality">Qualité : ${save.settings.quality === 'high' ? 'Haute' : 'Basse'}</button>
   <div class="row"><button class="btn" data-a="hero" data-h="rpm">Perso : Gentleman</button><button class="btn" data-a="hero" data-h="michelle">Perso : Michelle</button><button class="btn" data-a="hero" data-h="perso">Perso : Casquette</button></div>
@@ -5331,13 +5424,12 @@ async function startGame(story) {
   if (!startGame.custom) { startGame.custom = true; sleep(12000).then(loadCustomCars).then(() => { const n = Object.keys(CustomCars).length; if (n) { notify(n + ' voitures hyper rares sont maintenant cachées dans la ville… bonne chasse !', '#ffb020'); for (const id in CustomCars) { const c = MODEL_BY_ID[id]; const v = spawnParkedCar(c.cat, player, [350, 900], id); if (v) { v.keep = true; v.locked = true; } } } }); }
   const fake = [...Tiles.map.values()].some(T => T.fake);
   notify('Flèches : bouger · deux doigts sur le trackpad : caméra · F : voler/monter · E : interagir · M : carte', '#ffd36b');
-  if (story) notify(availableStory().length ? 'Mode Histoire : rejoins le marqueur ★ (voir la carte, M).' : 'Toutes les missions écrites sont terminées — on écrit la suite ensemble !', '#ffd36b');
+  if (story) notify(availableStory().length ? 'Mode Histoire : rejoins le marqueur ★ (voir la carte, M).' : 'L\'histoire arrive bientôt (on l\'écrit ensemble). En attendant : vole, gagne de l\'argent, meuble ton studio…', '#ffd36b');
   if (G.limited) showLimited();
   if (fake) notify('OpenStreetMap injoignable : quartier généré en attendant (relance avec internet pour les vraies rues).', '#ff9f1a');
   if (Assets.log.length) console.info('[assets]', Assets.log.join(' | '));
 }
 $('btnStory').onclick = () => startGame(true);
-$('btnFree').onclick = () => startGame(false);
 $('btnKeys').onclick = () => { openPanel('<h2>Commandes</h2>' + KEYS_HTML); G.ui = false; };
 $('btnQuality').textContent = 'Qualité : ' + (save.settings.quality === 'high' ? 'Haute' : 'Basse');
 $('btnQuality').onclick = toggleQuality;
@@ -5363,7 +5455,7 @@ function frame(now) {
   if (G.mode !== 'play') { renderer.render(scene, camera); Input.pressed.clear(); return; }
   $('camhint').classList.toggle('hidden', G.ui || gameClock > 40 || Cam.lastMouse > 0);
   handleKeys();
-  if (G.ui) { if (BigMap.open && (fpsN % 20 === 0)) BigMap.draw(); renderFrame(); Input.pressed.clear(); Input.click = false; Input.mdx = Input.mdy = 0; return; }
+  if (G.ui) { if (BigMap.open && (fpsN % 20 === 0)) BigMap.req(); renderFrame(); Input.pressed.clear(); Input.click = false; Input.mdx = Input.mdy = 0; return; }
   if (G.inside) { // dans la maison : le reste du monde est en pause
     gameClock += dt; Env.update(dt); updatePlayerFoot(dt); if (Indoor) Indoor.update(dt); updateCamera(dt); camera.updateMatrixWorld(); updateFrustum();
     sky.position.copy(camera.position); HUD.update(dt); Audio.update(dt); renderFrame(); Input.pressed.clear(); Input.click = false; return;
@@ -5400,6 +5492,193 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.__game = { __ne: (x, z) => nearestEdge(x, z, e => e.drive, 60), inOpenArea, Shops, get Indoor() { return Indoor; }, House, Account, Guards, Login, G, player, vehicles, peds, World, Tiles, Wanted, Missions, STORY, PLACES, Env, setTime: t => timeOfDay = t, money, startGame };
+// ==== 12_mobile.js ====
+// =====================================================================
+//  MODE MOBILE / PC : choix au démarrage, commandes tactiles
+// =====================================================================
+const Device = {
+  KEY: 'dxa-device',
+  get mode() { try { return localStorage.getItem(this.KEY); } catch (e) { return null; } },
+  set(m) {
+    try { localStorage.setItem(this.KEY, m); } catch (e) { }
+    document.body.classList.toggle('mobile', m === 'mobile');
+    if (m === 'mobile' && !this.mode0) { save.settings.quality = 'low'; persist(); $('btnQuality').textContent = 'Qualité : Basse'; }
+    this.mode0 = m; const b = $('btnDevice'); if (b) b.textContent = 'Appareil : ' + (m === 'mobile' ? '📱 Mobile' : '💻 PC');
+  },
+  guess() { return ('ontouchstart' in window || matchMedia('(pointer:coarse)').matches) && Math.min(screen.width, screen.height) < 900 ? 'mobile' : 'pc'; },
+  chooser(then) {
+    const g = this.guess();
+    const o = document.createElement('div'); o.id = 'devpick'; o.className = 'overlay';
+    o.innerHTML = `<div class="card glass" style="text-align:center;max-width:460px"><div class="dxlogo sm" style="justify-content:center"><span class="dx">DX</span><span class="ang">Angeles</span></div>
+      <p style="margin:16px 0 6px;font-weight:700">Tu joues sur quoi ?</p>
+      <div class="mrow"><button class="mbtn s ${g === 'pc' ? 'hot' : ''}" data-m="pc" style="font-size:17px;padding:18px">💻 Ordinateur<br><small style="opacity:.7">clavier + souris / trackpad</small></button>
+      <button class="mbtn s ${g === 'mobile' ? 'hot' : ''}" data-m="mobile" style="font-size:17px;padding:18px">📱 Mobile / tablette<br><small style="opacity:.7">commandes tactiles</small></button></div>
+      <p style="font-size:12px;opacity:.6;margin-top:12px">Tu pourras changer dans le menu (Appareil).</p></div>`;
+    document.body.appendChild(o);
+    o.onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; this.set(b.dataset.m); o.remove(); then && then(); };
+  },
+};
+
+// ---------- commandes tactiles ----------
+const Touch = {
+  stick: null, cam: null, pinch: null, keys: new Set(),
+  press(code, key) { Input.code[code] = true; if (key) { Input.key[key] = true; Input.pressed.add(key); } Input.pressed.add(code); },
+  release(code, key) { Input.code[code] = false; if (key) Input.key[key] = false; },
+  tap(code, key) { this.press(code, key); setTimeout(() => this.release(code, key), 90); },
+  build() {
+    const el = document.createElement('div'); el.id = 'touchui';
+    el.innerHTML = `<div id="tstick"><div id="tknob"></div></div>
+      <div id="tbtns">
+        <button data-k="KeyF" data-hold="1" data-key="f" class="big">F<small>voler / monter</small></button>
+        <button data-k="Space" data-hold="1" data-key=" ">⤒<small>saut · drift</small></button>
+        <button data-k="KeyE" data-key="e">E<small>interagir</small></button>
+        <button data-k="ShiftLeft" data-hold="1" data-key="shift">»<small>sprint</small></button>
+        <button data-k="KeyG" data-key="g">👊<small>frapper</small></button>
+        <button data-k="KeyH" data-key="h">📢<small>klaxon</small></button>
+      </div>
+      <div id="ttop"><button data-k="KeyM" data-key="m">🗺</button><button data-k="KeyR" data-key="r">📻</button><button data-k="KeyC" data-key="c">🎥</button><button data-k="KeyP" data-key="p">⏸</button></div>`;
+    document.body.appendChild(el);
+    for (const b of el.querySelectorAll('button[data-k]')) {
+      const k = b.dataset.k, key = b.dataset.key, hold = b.dataset.hold;
+      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); Audio.init(); if (hold) this.press(k, key); else this.tap(k, key); b.classList.add('on'); }, { passive: false });
+      b.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); if (hold) this.release(k, key); b.classList.remove('on'); }, { passive: false });
+      b.addEventListener('touchcancel', () => { if (hold) this.release(k, key); b.classList.remove('on'); });
+    }
+    // joystick (flèches)
+    const st = $('tstick'), kn = $('tknob');
+    const setDir = (dx, dy) => {
+      const L = Math.hypot(dx, dy), dead = 14; const on = (c, v) => { if (v) this.press(c); else this.release(c); };
+      on('ArrowUp', L > dead && dy < -L * 0.38); on('ArrowDown', L > dead && dy > L * 0.38); on('ArrowLeft', L > dead && dx < -L * 0.38); on('ArrowRight', L > dead && dx > L * 0.38);
+    };
+    st.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; const r = st.getBoundingClientRect(); this.stick = { id: t.identifier, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; }, { passive: false });
+    const moveStick = t => { const s = this.stick; let dx = t.clientX - s.cx, dy = t.clientY - s.cy; const L = Math.hypot(dx, dy), M = 55; if (L > M) { dx *= M / L; dy *= M / L; } kn.style.transform = `translate(${dx}px,${dy}px)`; setDir(dx, dy); };
+    addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) {
+        if (this.stick && t.identifier === this.stick.id) moveStick(t);
+        else if (this.cam && t.identifier === this.cam.id) { Input.mdx += (t.clientX - this.cam.x) * 1.6; Input.mdy += (t.clientY - this.cam.y) * 1.1; this.cam.x = t.clientX; this.cam.y = t.clientY; Cam.lastMouse = gameClock; }
+      }
+      if (this.pinch && e.touches.length >= 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); Cam.zoom = clamp(this.pinch.z * this.pinch.d / d, 0.55, 2.2); }
+    }, { passive: true });
+    const end = e => { for (const t of e.changedTouches) { if (this.stick && t.identifier === this.stick.id) { this.stick = null; kn.style.transform = ''; setDir(0, 0); } if (this.cam && t.identifier === this.cam.id) this.cam = null; } if (e.touches.length < 2) this.pinch = null; };
+    addEventListener('touchend', end); addEventListener('touchcancel', end);
+    // caméra : glisser n'importe où ailleurs sur l'écran de jeu ; pincer = zoom
+    canvas.addEventListener('touchstart', e => {
+      if (G.mode !== 'play' || G.ui) return; e.preventDefault(); Audio.init();
+      const t = e.changedTouches[0]; if (!this.cam) this.cam = { id: t.identifier, x: t.clientX, y: t.clientY };
+      if (e.touches.length >= 2) this.pinch = { d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), z: Cam.zoom || 1 };
+    }, { passive: false });
+    // carte : glisser pour se déplacer, toucher pour poser un repère
+    const bm = $('bigmap'); let mt = null;
+    bm.addEventListener('touchstart', e => { const t = e.touches[0]; mt = { x: t.clientX, y: t.clientY, cx: BigMap.cx, cz: BigMap.cz, moved: false }; if (e.touches.length === 2) mt.pd = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), mt.k = BigMap.k; }, { passive: true });
+    bm.addEventListener('touchmove', e => { if (!mt) return; e.preventDefault(); if (e.touches.length === 2 && mt.pd) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); BigMap.k = clamp(mt.k * d / mt.pd, 0.05, 2.5); mt.moved = true; BigMap.req(); return; } const t = e.touches[0], dx = t.clientX - mt.x, dy = t.clientY - mt.y; if (Math.abs(dx) + Math.abs(dy) > 8) mt.moved = true; BigMap.cx = mt.cx - dx / BigMap.k; BigMap.cz = mt.cz - dy / BigMap.k; BigMap.req(); }, { passive: false });
+    bm.addEventListener('touchend', e => { if (mt && !mt.moved) { const t = e.changedTouches[0]; const w = BigMap.s2w(t.clientX, t.clientY); HUD.waypoint = w; if (!Missions.active || !Missions.active.tgt) HUD.gps = { x: w.x, z: w.z }; HUD.routeT = 0; HUD.routeKey = ''; BigMap.req(); } mt = null; });
+    setInterval(() => { const show = document.body.classList.contains('mobile') && G.mode === 'play' && !G.ui; el.classList.toggle('hidden', !show); $('tbtns').classList.toggle('drive', !!player.vehicle); }, 150);
+  },
+};
+Touch.build();
+// bouton « Appareil » dans le menu + choix au tout premier lancement
+$('btnDevice').onclick = () => Device.set(Device.mode0 === 'mobile' ? 'pc' : 'mobile');
+if (Device.mode) Device.set(Device.mode); else Device.chooser();
+// ==== 13_presence.js ====
+// =====================================================================
+//  DATA LOG (comme DX) : qui joue, depuis quand, combien de temps — en direct
+//  + compte admin réservé « Paulnareff »
+// =====================================================================
+// Empreinte du mot de passe admin (PBKDF2). Le mot de passe lui-même n'est jamais écrit ici.
+const ADMIN = { name: 'Paulnareff', salt: '', hash: '' };
+const isAdminName = n => (n || '').toLowerCase() === ADMIN.name.toLowerCase();
+async function adminHash(pass, saltB64) { const k = await deriveKey(pass, b64d(saltB64)); return b64e(new Uint8Array(await crypto.subtle.exportKey('raw', k))); }
+
+const Presence = {
+  BASE: 'sunsetdrive-la/v1/log/', client: null, rec: null, timer: 0, lastT: 0,
+  async idFor() {
+    if (Account.name) return 'a_' + (await sha256hex('acc:' + Account.name.toLowerCase())).slice(0, 24);
+    let g; try { g = localStorage.getItem('dxa-guest'); if (!g) { g = 'g_' + Math.random().toString(36).slice(2, 12); localStorage.setItem('dxa-guest', g); } } catch (e) { g = 'g_' + Math.random().toString(36).slice(2, 12); }
+    return g;
+  },
+  async begin() {
+    if (this.client) return;
+    const id = await this.idFor(), now = Date.now(); save.stats = save.stats || {};
+    if (!save.stats.firstSeen) save.stats.firstSeen = now; save.stats.sess = (save.stats.sess || 0) + 1; persist();
+    this.rec = { id, n: Account.name || ('Invité-' + id.slice(-4)), acc: !!Account.name, first: save.stats.firstSeen, last: now, start: now, play: save.stats.play || 0, sess: save.stats.sess, dev: Device.mode0 || 'pc', online: true };
+    this.topic = this.BASE + id; this.lastT = performance.now();
+    let lib; try { lib = await Cloud.mqtt(); } catch (e) { return; }
+    try {
+      this.client = lib.connect(Cloud.BROKERS[0], { reconnectPeriod: 8000, keepalive: 30, clientId: 'sdp_' + Math.random().toString(36).slice(2, 10), will: { topic: this.topic, payload: JSON.stringify({ ...this.rec, online: false }), retain: true, qos: 1 } });
+      this.client.on('connect', () => this.push());
+      this.client.on('error', () => { });
+    } catch (e) { }
+    this.timer = setInterval(() => this.tick(), 20000);
+    addEventListener('pagehide', () => { this.tick(); this.push(false); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { this.lastT = performance.now(); this.push(); } else { this.tick(); this.push(false); } });
+  },
+  tick() {
+    if (!this.rec) return; const t = performance.now();
+    if (document.visibilityState === 'visible') { const d = (t - this.lastT) / 1000; this.rec.play += d; save.stats.play = this.rec.play; }
+    this.lastT = t; this.rec.last = Date.now(); this.push();
+  },
+  push(online = true) { if (!this.client || !this.client.connected) return; try { this.client.publish(this.topic, JSON.stringify({ ...this.rec, online }), { qos: 1, retain: true }); } catch (e) { } },
+};
+
+// ---------- panneau admin en direct ----------
+const DataLog = {
+  sub: null, list: {}, iv: 0,
+  async open() {
+    this.list = {};
+    const lib = await Cloud.mqtt().catch(() => null);
+    if (lib && !this.sub) {
+      this.sub = lib.connect(Cloud.BROKERS[0], { reconnectPeriod: 5000, clientId: 'sda_' + Math.random().toString(36).slice(2, 10) });
+      this.sub.on('connect', () => this.sub.subscribe(Presence.BASE + '+', { qos: 1 }));
+      this.sub.on('message', (t, p) => { try { const r = JSON.parse(new TextDecoder().decode(p)); if (r && r.id) this.list[r.id] = r; } catch (e) { } this.render(); });
+    }
+    this.render(true);
+    clearInterval(this.iv); this.iv = setInterval(() => { if ($('panel').classList.contains('hidden') || !$('dlog')) { clearInterval(this.iv); if (this.sub) { try { this.sub.end(true); } catch (e) { } this.sub = null; } return; } this.render(); }, 3000);
+  },
+  render(first) {
+    const now = Date.now(), fmtD = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; };
+    const ago = t => { const s = (now - t) / 1000; return s < 60 ? 'à l\'instant' : s < 3600 ? `il y a ${Math.round(s / 60)} min` : s < 86400 ? `il y a ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86400)} j`; };
+    const date = t => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) + ' ' + new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const rows = Object.values(this.list).map(r => ({ ...r, on: r.online && now - r.last < 75000 })).sort((a, b) => (b.on - a.on) || (b.last - a.last));
+    const live = r => r.play + (r.on ? Math.max(0, (now - r.last) / 1000) : 0);
+    const online = rows.filter(r => r.on).length, total = rows.reduce((a, r) => a + live(r), 0);
+    const html = `<h2>📊 Data log — DX - Angeles</h2><div id="dlog"><div class="dls"><div><b>${rows.length}</b><span>joueurs</span></div><div><b style="color:#5f5">${online}</b><span>en ligne</span></div><div><b>${fmtD(total)}</b><span>temps de jeu total</span></div></div>
+      <table class="dlt"><tr><th></th><th>Joueur</th><th>Statut</th><th>Temps de jeu</th><th>Sessions</th><th>Appareil</th><th>1re venue</th></tr>
+      ${rows.map(r => `<tr><td>${r.on ? '🟢' : '⚪'}</td><td><b>${(r.n || '?').replace(/</g, '&lt;')}</b>${r.acc ? '' : ' <small>(invité)</small>'}</td><td>${r.on ? '<span style="color:#5f5">en jeu</span>' : ago(r.last)}</td><td>${fmtD(live(r))}</td><td>${r.sess || 1}</td><td>${r.dev === 'mobile' ? '📱' : '💻'}</td><td>${r.first ? date(r.first) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" style="opacity:.6;padding:14px">Connexion au serveur… (ou personne pour l\'instant)</td></tr>'}</table>
+      <p style="font-size:11.5px;opacity:.55;margin-top:8px">Mis à jour en direct. Statut « en jeu » = activité il y a moins d'1 min 15.</p></div>`;
+    if (first || !$('dlog')) openPanel(html); else { const d = $('dlog'); const tmp = document.createElement('div'); tmp.innerHTML = html; d.replaceWith(tmp.querySelector('#dlog')); }
+  },
+};
+
+// ---------- connexion du compte admin ----------
+const _origGo = Login.go.bind(Login);
+Login.go = async function () {
+  const n = $('lgUser').value.trim(), p = $('lgPass').value;
+  if (!isAdminName(n)) return _origGo();
+  if (this.mode === 'new') return this.msg('Ce pseudo est réservé.', 'err');
+  if (!p) return this.msg('Mot de passe ?', 'err');
+  if (!ADMIN.hash) {
+    // première fois : on fabrique l'empreinte à mettre dans le jeu (le mot de passe ne sort pas d'ici)
+    const salt = b64e(crypto.getRandomValues(new Uint8Array(16))), h = await adminHash(p, salt);
+    this.msg('', ''); $('lgMsg').innerHTML = `<span class="ok">Compte admin pas encore activé. Envoie ce code à Claude (pas ton mot de passe) :</span><textarea readonly style="width:100%;margin-top:6px;font:12px monospace;height:54px;background:#111;color:#8f8;border-radius:6px">ADMIN:${salt}:${h}</textarea>`;
+    return;
+  }
+  this.busy = true; this.msg('Connexion admin…', 'ok');
+  try {
+    if (await adminHash(p, ADMIN.salt) !== ADMIN.hash) throw new Error('Mot de passe incorrect.');
+    let r; try { r = await Account.login(ADMIN.name, p, $('lgRemember').checked); } catch (e) { if (/introuvable|injoignable/.test(e.message)) { Account._admin = true; r = await Account.create(ADMIN.name, p, $('lgRemember').checked); } else throw e; }
+    Account.admin = true; this.msg('Bienvenue, admin ' + ADMIN.name + ' !', 'ok'); setTimeout(() => this.done(), 500);
+  } catch (e) { this.msg(e.message, 'err'); }
+  this.busy = false;
+};
+// création de compte : pseudo réservé
+const _origCreate = Account.create.bind(Account);
+Account.create = function (n, p, r) { if (isAdminName(n) && !this._admin) return Promise.reject(new Error('Ce pseudo est réservé.')); this._admin = false; return _origCreate(n, p, r); };
+const _origDone = Login.done.bind(Login);
+Login.done = function () { if (isAdminName(Account.name)) Account.admin = !!ADMIN.hash; _origDone(); $('btnDatalog').classList.toggle('hidden', !Account.admin); };
+$('btnDatalog').onclick = () => DataLog.open();
+// le temps de jeu commence à compter quand on entre dans la ville
+const _origStart = startGame;
+$('btnStory').onclick = () => { Presence.begin(); _origStart(true); };
 </script>
 </body>
 </html>
