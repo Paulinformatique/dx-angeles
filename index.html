@@ -149,6 +149,18 @@ body.mobile #minimap{transform:scale(.8);transform-origin:top left}
 /* ---------- data log ---------- */
 .dls{display:flex;gap:10px;margin:8px 0 12px}.dls div{flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:8px 12px}.dls b{display:block;font-size:20px}.dls span{font-size:11.5px;opacity:.65}
 .dlt{width:100%;border-collapse:collapse;font-size:13px}.dlt th{text-align:left;font-size:11px;letter-spacing:1px;opacity:.6;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.15)}.dlt td{padding:6px;border-bottom:1px solid rgba(255,255,255,.06)}
+
+/* ---------- panneaux & pause (style DX) ---------- */
+#panel.overlay{background:radial-gradient(ellipse at 50% 120%,rgba(255,61,119,.25),transparent 60%),rgba(10,4,22,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#panelcard{background:rgba(14,8,28,.82)!important;border:1px solid rgba(255,140,200,.28)!important;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 40px rgba(255,61,170,.12)!important}
+#panelcard h2{font:900 italic 30px system-ui;background:linear-gradient(180deg,#fff,#ffd36b 50%,#ff7a3d);-webkit-background-clip:text;background-clip:text;color:transparent;margin:0 0 6px}
+#panel.pausemode #panelcard{background:transparent!important;border:none!important;box-shadow:none!important;max-width:1000px;width:94vw;max-height:94vh}
+.pwrap{display:flex;gap:34px;align-items:flex-start;justify-content:center}.pleft{flex:1;max-width:480px}.pright{width:330px;display:flex;flex-direction:column;gap:14px}
+.ptitle{font:900 italic 46px/1 system-ui;letter-spacing:-1px;color:#fff;text-shadow:0 0 24px rgba(255,61,170,.6);margin-bottom:8px}
+@media (max-width:760px){.pwrap{flex-direction:column}.pright{width:100%}}
+#limit{position:absolute;left:-58px;top:4px;width:44px;height:44px;border-radius:50%;background:#fff;border:5px solid #d62828;color:#111;font:900 17px/34px system-ui;text-align:center}
+#limit.over{animation:lblink .5s infinite}@keyframes lblink{50%{background:#ffd0d0}}
+#cruise{font:800 10px system-ui;letter-spacing:2px;color:#5f5;margin-bottom:2px}
 #whoami{position:fixed;top:10px;left:12px;z-index:31;font:700 13px system-ui;color:#fff;background:rgba(10,14,24,.6);padding:5px 10px;border-radius:6px;pointer-events:none}
 #menu .logo{font-size:56px;font-weight:900;font-style:italic;line-height:.95;background:linear-gradient(180deg,#ffd36b,#ff7a3d 55%,#ff3d77);-webkit-background-clip:text;background-clip:text;color:transparent}
 #menu .sub{letter-spacing:6px;font-size:13px;font-weight:700;opacity:.8;margin:8px 0 18px}
@@ -183,7 +195,7 @@ body.mobile #minimap{transform:scale(.8);transform-origin:top left}
     <div id="bars"><div class="bar" id="hp"><i></i></div><div class="bar" id="armor"><i style="width:0"></i></div></div>
     <div id="zone"></div><div id="street"></div>
   </div>
-  <div id="speedo" class="sh hidden"><div id="spd">0</div><div class="unit">KM/H</div><div id="vname"></div><div class="bar" id="vhp"><i></i></div></div>
+  <div id="speedo" class="sh hidden"><div id="limit">50</div><div id="cruise" class="hidden">RÉGULATEUR</div><div id="spd">0</div><div class="unit">KM/H</div><div id="vname"></div><div class="bar" id="vhp"><i></i></div></div>
   <div id="prompt"></div>
   <div id="progress" class="hidden sh"><div class="lbl"></div><div class="bar"><i></i></div></div>
   <div id="subtitle" class="sh"></div>
@@ -472,7 +484,7 @@ function losFrac(ax, az, bx, bz) {
 const los = (ax, az, bx, bz) => losFrac(ax, az, bx, bz) >= 0.999;
 
 // ---------- infos routes ----------
-const ROADINFO = {
+const ROADINFO_RAW = {
   motorway: { w: 15, drive: 1, spd: 27, cls: 5, mark: 'major', side: 0 },
   motorway_link: { w: 7, drive: 1, spd: 15, cls: 3, mark: 'minor', side: 0 },
   trunk: { w: 14, drive: 1, spd: 21, cls: 5, mark: 'major', side: 1 },
@@ -495,6 +507,8 @@ const ROADINFO = {
   steps: { w: 2.2, drive: 0, foot: 1, spd: 0, cls: 0, mark: 'path', side: 0 },
   track: { w: 3, drive: 0, foot: 1, spd: 0, cls: 0, mark: 'path', side: 0 },
 };
+const ROADINFO = ROADINFO_RAW; for (const k in ROADINFO) ROADINFO[k].spd *= 1.15;
+const speedLimit = e => e && e.drive ? Math.max(30, Math.round(e.spd * 3.6 / 10) * 10) : 40;
 
 // ---------- graphe routier ----------
 function addNodeGrid(n) { const C = World.NCELL; const k = gkey(Math.floor(n.x / C), Math.floor(n.z / C)); let a = World.nodeGrid.get(k); if (!a) World.nodeGrid.set(k, a = []); a.push(n); }
@@ -1523,7 +1537,7 @@ const CATS = {
   moto: { name: 'Moto', len: 2.1, wid: 0.8, m: 300, P: 130e3, Fx: 3600, mu: 1.15, cs: 21000, br: 4300, vmax: 76, steer: 0.62, health: 420, value: 6500, dmgK: 1.4, roll: 0, bike: true, rearBias: 1.0,
     colors: ['#c0392b', '#111111', '#2980b9', '#f1c40f', '#ecf0f1', '#27ae60'] },
 };
-for (const k in CATS) { const C = CATS[k]; C.mass = C.m; C.maxSpeed = C.vmax; C.drag = C.P / Math.pow(C.vmax, 3); C.power = C.Fx / C.m; C.brake = C.br / C.m; C.grip = C.mu * 10; }
+for (const k in CATS) { const C = CATS[k]; if (k !== 'police') { C.vmax *= 1.12; C.P *= 1.18; } C.mass = C.m; C.maxSpeed = C.vmax; C.drag = C.P / Math.pow(C.vmax, 3); C.power = C.Fx / C.m; C.brake = C.br / C.m; C.grip = C.mu * 10; }
 for (const k in CATS) {
   const C = CATS[k]; C.id = k; C.rad = C.bike ? 0.45 : C.wid / 2;
   const n = C.bike ? 2 : 3, span = C.len / 2 - C.rad; C.circ = [];
@@ -3043,6 +3057,24 @@ const fwdKey = () => Input.down('KeyW') || Input.down('ArrowUp');
 const backKey = () => Input.down('KeyS') || Input.down('ArrowDown');
 const leftKey = () => Input.down('KeyA') || Input.down('ArrowLeft');
 const rightKey = () => Input.down('KeyD') || Input.down('ArrowRight');
+// ---------- limitations de vitesse, régulateur (O), excès de vitesse ----------
+const Drive = {
+  limit: 50, cruise: 0, t: 0, warned: false,
+  update(v, inp, dt) {
+    if ((this.t -= dt) <= 0) { this.t = 0.4; const ne = nearestEdge(v.x, v.z, e => e.drive, 20); if (ne) this.limit = speedLimit(ne.e); this.checkSpeeding(v); }
+    if (Input.hit('o')) { if (this.cruise) { this.cruise = 0; notify('Régulateur coupé'); } else { this.cruise = this.limit; notify('Régulateur : ' + this.cruise + ' km/h (suit les limitations · ↓ pour couper)', '#5f5'); } }
+    if (this.cruise) {
+      if (inp.brk || inp.hb || v.vf < -0.5) { this.cruise = 0; return; }
+      this.cruise = this.limit; // suit la limitation de la rue
+      if (!inp.thr) { const err = this.cruise / 3.6 - v.vf; inp.thr = err > 0.3 ? clamp(err * 0.5, 0.15, 1) : 0; if (err < -1.5) inp.brk = clamp(-err * 0.15, 0, 0.6); }
+    }
+  },
+  checkSpeeding(v) {
+    const kmh = Math.abs(v.vf) * 3.6, over = kmh - this.limit;
+    if (over > 20 && !this.warned) { this.warned = true; notify('Limitation ' + this.limit + ' km/h : trop vite devant la police = poursuite ! (O = régulateur)', '#ffcc00'); }
+    if (over > 30 && Wanted.stars === 0 && v.kind !== 'police' && copsCanSee(v.x, v.z, 0.75)) { applyStars(CRIMES.speeding, 'La police t\'a flashé'); Wanted.seen = true; Wanted.lastSeen = { x: v.x, z: v.z }; }
+  },
+};
 const fHeld = () => Input.down('KeyF') || Input.held('f');
 
 // =====================================================================
@@ -3201,9 +3233,9 @@ function witnessReport(p) {
 
 let pedSpawnT = 0;
 function updatePedSpawning(dt) {
-  pedSpawnT -= dt; if (pedSpawnT > 0) return; pedSpawnT = 0.4;
+  pedSpawnT -= dt; if (pedSpawnT > 0) return; pedSpawnT = 0.25;
   const night = Env.night > 0.6 && (timeOfDay > 1 && timeOfDay < 5.5);
-  const target = (save.settings.quality === 'high' ? 34 : 20) * (night ? 0.4 : 1);
+  const target = (save.settings.quality === 'high' ? 58 : 34) * (night ? 0.4 : 1);
   for (const p of [...peds]) {
     const d = Math.hypot(p.x - player.x, p.z - player.z);
     if (p.inCar || p.keep) continue;
@@ -3211,8 +3243,8 @@ function updatePedSpawning(dt) {
   }
   const civ = peds.filter(p => !p.inCar && !p.cop).length;
   if (civ < target) {
-    for (let tries = 0; tries < 6; tries++) {
-      const a = rnd(TAU), r = rnd(45, 140); const x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r;
+    for (let tries = 0; tries < 10; tries++) {
+      const a = rnd(TAU), r = rnd(30, 130); const x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r;
       const ne = nearestEdge(x, z, e => e.foot || (e.side && e.cls >= 2), 40); if (!ne) continue;
       const e = ne.e; const dx = e.b.x - e.a.x, dz = e.b.z - e.a.z, l = e.len; const side = Math.random() < 0.5 ? 1 : -1, off = e.side ? (e.w || 8) / 2 + 1.8 : 0;
       const px = ne.px + dz / l * off * side, pz = ne.pz - dx / l * off * side;
@@ -3410,6 +3442,7 @@ function updatePlayerVehicle(dt) {
   if (controlsLocked() || v.dead) { inp.thr = 0; inp.brk = 0; inp.steer = 0; inp.hb = Cutscene.active ? 1 : 0; }
   else {
     inp.thr = fwdKey() ? 1 : 0; inp.brk = backKey() ? 1 : 0; inp.steer = (leftKey() ? 1 : 0) - (rightKey() ? 1 : 0); inp.hb = Input.down('Space') ? 1 : 0;
+    Drive.update(v, inp, dt);
     if (Input.hit('h')) { if (v.cat === 'police') { v.siren = !v.siren; notify(v.siren ? 'Sirène activée' : 'Sirène coupée'); } else { Audio.play('horn'); addEvent(v.x, v.z, 25, 'horn'); } }
   }
   player.x = v.x; player.z = v.z; player.y = v.y; player.h = v.h;
@@ -3436,7 +3469,10 @@ function updateCamera(dt) {
   dist *= Cam.zoom || 1;
   const cp = Math.cos(Cam.pitch), sp = Math.sin(Cam.pitch);
   let cx = tx - Math.sin(Cam.yaw) * cp * dist, cz = tz - Math.cos(Cam.yaw) * cp * dist, cy = ty + sp * dist + 0.25;
-  const f = G.inside ? 1 : losFrac(tx, tz, cx, cz); if (f < 1) { const k = Math.max(0.12, f - 0.1); cx = tx + (cx - tx) * k; cz = tz + (cz - tz) * k; }
+  // mur entre la caméra et le perso : on rapproche en douceur et on monte un peu pour voir par-dessus (au lieu de coller au perso)
+  const f = G.inside ? 1 : losFrac(tx, tz, cx, cz); const want = f < 1 ? Math.max(0.3, f - 0.08) : 1;
+  Cam.colK = Cam.colK === undefined ? want : lerp(Cam.colK, want, Math.min(1, dt * (want < Cam.colK ? 12 : 2.5)));
+  if (Cam.colK < 0.999) { const k = Cam.colK; cx = tx + (cx - tx) * k; cz = tz + (cz - tz) * k; cy += (1 - k) * (v ? 4 : 2.5); }
   cy = Math.max(cy, (player.swim ? WATER_Y : GROUND_Y) + 0.4);
   if (!Cam.init) { Cam.x = cx; Cam.y = cy; Cam.z = cz; Cam.init = true; }
   const k = v ? Math.min(1, dt * 9) : 1; Cam.x = lerp(Cam.x, cx, k); Cam.y = lerp(Cam.y, cy, Math.min(1, dt * 6)); Cam.z = lerp(Cam.z, cz, k);
@@ -3615,6 +3651,7 @@ const CRIMES = {
   explosion: { inc: 1, min: 2, cop: 80, wit: 50, label: 'Explosion' },
   stolenSpotted: { inc: 0, min: 1, label: 'Véhicule volé repéré' },
   escalate: { inc: 1, min: 0, label: 'Renforts' },
+  speeding: { inc: 0, min: 1, cop: 999, wit: 0, label: 'Excès de vitesse' },
 };
 const Wanted = { stars: 0, lastSeen: null, seen: false, searchT: 0, lastIncT: -99, pursuitT: 0, rbT: 15, checkT: 0, arrestT: 0, dispatchT: 0 };
 function copUnits() {
@@ -3948,13 +3985,14 @@ const ObjMarker = { g: null, ring: null, next: null,
 };
 
 // ---------- panneaux (garage / carrosserie / commandes) ----------
-function openPanel(html, bind) {
+function openPanel(html, bind, pause) {
   G.ui = true; if (document.exitPointerLock) document.exitPointerLock();
-  $('panelcard').innerHTML = html + '<button class="btn" data-a="close" style="margin-top:16px">Fermer (Échap)</button>';
+  $('panel').classList.toggle('pausemode', !!pause);
+  $('panelcard').innerHTML = html + (pause ? '' : '<button class="mbtn s" data-a="close" style="margin-top:16px">Fermer (Échap)</button>');
   $('panel').classList.remove('hidden');
   $('panelcard').onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; Audio.play('blip'); const a = b.dataset.a; if (a === 'close') return closePanel(); bind && bind(a, b.dataset); };
 }
-function closePanel() { $('panel').classList.add('hidden'); G.ui = false; }
+function closePanel() { $('panel').classList.add('hidden'); $('panel').classList.remove('pausemode'); G.ui = false; }
 const PAINTS = ['#e8e8e8', '#111111', '#c0392b', '#e1261c', '#ff7f11', '#ffcc00', '#7bdc2a', '#1b4332', '#1e90ff', '#023e8a', '#8e44ad', '#ff6b81', '#6c584c', '#bdc3c7'];
 function openShop() {
   const v = player.vehicle; if (!v) return openContracts();
@@ -3984,11 +4022,12 @@ function repairVehicle(v) {
   if (v.deformed) { const old = v.mesh; scene.remove(old.root); for (const m of old.meshes) m.geometry.dispose(); v.mesh = makeCarMesh(v.cat, v.color); scene.add(v.mesh.root); v.deformed = false; }
   v.updateDamageLook(); v.sync(0);
 }
+function garageCap() { return (save.homeTier || 0) >= 1 ? 6 : 2; }
 function openGarage() {
   const v = player.vehicle;
   if (v) {
     if (Wanted.stars) return notify('Impossible de rentrer au garage avec la police aux trousses.', '#ff5a3c');
-    if (save.garage.length >= 6) return notify('Garage plein (6 places).');
+    if (save.garage.length >= garageCap()) return notify('Garage plein (' + garageCap() + ' places). Une maison plus grande = plus de places.');
     if (v.mission) return notify('Ce véhicule est lié à une mission.');
     save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health }); persist();
     ejectPlayer(false); v.remove(); notify(v.C.name + ' rangée au garage.', '#8dffae'); return;
@@ -4842,7 +4881,7 @@ const House = Object.assign(Object.create(Room), {
   },
   findLot() {
     const P = PLACES.home, c0 = ll2w(P.lat, P.lon); let best = null, bs = 1e9;
-    const W = 15, D = 12; // parcelle (assez grande pour la maison)
+    const W = 22, D = 12; // parcelle : maison + garage
     for (const e of World.edges) {
       if (!e.drive || e.cls < 1 || e.cls > 3) continue; const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2; if (Math.hypot(mx - c0.x, mz - c0.z) > 320) continue;
       const ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len;
@@ -4865,11 +4904,11 @@ const House = Object.assign(Object.create(Room), {
     const L = this.lot, tier = this.tier; if (this.ext && this.extTier === tier) return true;
     if (this.ext) scene.remove(this.ext);
     const g = new THREE.Group(); g.position.set(L.cx, GROUND_Y, L.cz); g.rotation.y = Math.atan2(L.fx, L.fz); scene.add(g); this.ext = g; this.extTier = tier;
-    const og = this.group, oO = this.O, oT = this.T; this.group = g; this.T = null; this.O = { x: 0, z: 0 };
+    const og = this.group, oO = this.O, oT = this.T; const hg = new THREE.Group(); hg.position.x = -3.5; g.add(hg); this.group = hg; this.T = null; this.O = { x: 0, z: 0 }; let OX = -3.5;
     const yaw = g.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), W2 = (x, z) => ({ x: L.cx + x * c + z * s, z: L.cz - x * s + z * c });
-    const wsolid = (x, z, w, d) => { const pts = [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]].map(([a, b]) => W2(a, b)); for (let i = 0; i < 4; i++) { const p = pts[i], q = pts[(i + 1) % 4]; addWallSeg(p.x, p.z, q.x, q.z, 4); } };
+    const wsolid = (x, z, w, d) => { x += OX; const pts = [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]].map(([a, b]) => W2(a, b)); for (let i = 0; i < 4; i++) { const p = pts[i], q = pts[(i + 1) % 4]; addWallSeg(p.x, p.z, q.x, q.z, 4); } };
     // pelouse + allée + boîte aux lettres
-    const lawnM = this.mat(tier ? '#5f8f45' : '#8a8a5a', 1); this.plane(15, 12, lawnM, 0, 0.01, 0, 0, -Math.PI / 2);
+    const lawnM = this.mat(tier ? '#5f8f45' : '#8a8a5a', 1); this.plane(22, 12, lawnM, 3.5, 0.01, 0, 0, -Math.PI / 2);
     const conc = this.mat('#b9b4aa', 0.9);
     let doorX, wallZ;
     if (!tier) {
@@ -4897,9 +4936,18 @@ const House = Object.assign(Object.create(Room), {
     // boîte aux lettres avec ton nom
     this.cyl(0.05, 0.05, 1.1, this.mat('#333333', 0.6, 0.5), doorX + 1.8, 0.55, 5.7, 8); this.box(0.35, 0.3, 0.55, this.mat(tier ? '#1c2a3a' : '#6b6f72', 0.5, 0.4), doorX + 1.8, 1.2, 5.7);
     this.plate = this.plane(0.5, 0.18, this.mat('#ffffff', 0.6, 0, { map: this.texText('', { bg: '#1c2a3a' }) }), doorX + 1.8, 1.2, 5.99); this.label();
+    // garage à côté de la maison (petit et rouillé au début, plus beau ensuite)
+    this.group = g; OX = 0;
+    const gx = 7, gw = tier ? 5 : 4.2, gd = 6.5, gh = tier ? 3.1 : 2.8;
+    this.box(gw, gh, gd, this.mat('#ffffff', 0.9, 0, { map: tier ? null : this.texDirty('#b8aa8a') , color: tier ? '#efe6d6' : '#ffffff' }), gx, gh / 2, -1.2); wsolid(gx, -1.2, gw, gd);
+    this.box(gw + 0.3, 0.2, gd + 0.3, this.mat(tier ? '#b5532e' : '#4a4642', 0.8), gx, gh + 0.1, -1.2);
+    const doorTex = canvasTex(128, 128, (c, w, h) => { c.fillStyle = tier ? '#e8e4dc' : '#8c8f91'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 1; i < 8; i++) c.fillRect(0, i * 16, w, 2); }, false);
+    this.box(gw - 0.7, gh - 0.5, 0.06, this.mat('#ffffff', 0.6, 0.3, { map: doorTex }), gx, (gh - 0.5) / 2 + 0.05, -1.2 + gd / 2 + 0.03);
+    this.plane(gw - 0.4, 6, conc, gx, 0.025, -1.2 + gd / 2 + 3, 0, -Math.PI / 2);
     this.group = og; this.O = oO; this.T = oT;
-    // point d'entrée = devant la porte
-    const d = W2(doorX, wallZ + 1.1); const P = PLACES.home; P.pos = { x: d.x, z: d.z }; P.h = Math.atan2(L.fx, L.fz); P.door = d;
+    // point d'entrée = devant la porte ; garage = devant la porte du garage
+    const d = W2(doorX - 3.5, wallZ + 1.1); const P = PLACES.home; P.pos = { x: d.x, z: d.z }; P.h = Math.atan2(L.fx, L.fz); P.door = d;
+    const gp = W2(gx, -1.2 + gd / 2 + 3.2), GP = PLACES.garage; GP.pos = { x: gp.x, z: gp.z }; GP.h = P.h; GP.noRing = true; GP.name = 'Ton garage (' + garageCap() + ' places)'; if (GP.marker) { scene.remove(GP.marker); GP.marker = null; }
     return true;
   },
   winMats: [],
@@ -4927,8 +4975,8 @@ const Shops = {
     for (; this.idx < B.length; this.idx++) {
       const b = B[this.idx], P = b.pts; if (P.length < 8 || b.h < 3.2) continue;
       let cx = 0, cz = 0; for (let i = 0; i < P.length; i += 2) { cx += P[i]; cz += P[i + 1]; } cx /= P.length / 2; cz /= P.length / 2;
-      const hsh = this.hash(cx, cz); if (hsh % 3) continue;
-      if (this.list.some(s => d2(s.x, s.z, cx, cz) < 130 * 130)) continue;
+      const hsh = this.hash(cx, cz); if (hsh % 2) continue;
+      if (this.list.some(s => d2(s.x, s.z, cx, cz) < 100 * 100)) continue;
       // côté qui donne sur une rue
       let best = null;
       for (let i = 0; i < P.length; i += 2) {
@@ -4944,7 +4992,7 @@ const Shops = {
       const T = SHOP_TYPES[type], name = T.names[(hsh >>> 8) % T.names.length];
       const S = { type, name, x: best.mx + best.nx * 1.4, z: best.mz + best.nz * 1.4, h: Math.atan2(best.nx, best.nz), b, w: Math.min(best.l - 1, 8) };
       this.list.push(S); this.storefront(S, best);
-      PLACES['shop_' + this.list.length] = { name: name + ' (' + T.label + ')', icon: T.icon, color: T.color, pos: { x: S.x, z: S.z }, noRing: true };
+      PLACES['shop_' + this.list.length] = { name: name + ' (' + T.label + ')', shopName: name, shop: true, icon: T.icon, color: T.color, pos: { x: S.x, z: S.z }, noRing: true };
     }
   },
   storefront(S, E) {
@@ -5068,7 +5116,7 @@ const HUD = {
     const hp = Math.round(player.hp); if (this.last.hp !== hp) { this.last.hp = hp; $('hp').firstElementChild.style.width = hp + '%'; $('hp').firstElementChild.style.background = hp < 30 ? '#ff4d4d' : '#4cd964'; }
     const ar = Math.round(player.armor); if (this.last.ar !== ar) { this.last.ar = ar; $('armor').firstElementChild.style.width = ar + '%'; }
     const v = player.vehicle; $('speedo').classList.toggle('hidden', !v);
-    if (v) { this.set('spd', String(Math.round(Math.abs(v.vf) * 3.6))); this.set('vname', (v.md ? `<span style="color:${RARITY[v.md.rarity].color}">◆ ${RARITY[v.md.rarity].name}</span><br>` : '') + v.C.name + (v.reported ? ' · signalée' : '') + (v.siren ? ' · sirène' : ''), 'innerHTML'); const f = Math.round(clamp(v.health / v.C.health, 0, 1) * 100); if (this.last.vhp !== f) { this.last.vhp = f; $('vhp').firstElementChild.style.width = f + '%'; $('vhp').firstElementChild.style.background = f < 25 ? '#ff4d4d' : '#ffcc00'; } }
+    if (v) { const lim = Drive.limit, kmh = Math.round(Math.abs(v.vf) * 3.6); this.set('limit', String(lim)); $('limit').classList.toggle('over', kmh > lim + 20); this.set('cruise', Drive.cruise ? 'RÉGULATEUR ' + Drive.cruise + ' km/h' : ''); $('cruise').classList.toggle('hidden', !Drive.cruise); this.set('spd', String(kmh)); this.set('vname', (v.md ? `<span style="color:${RARITY[v.md.rarity].color}">◆ ${RARITY[v.md.rarity].name}</span><br>` : '') + v.C.name + (v.reported ? ' · signalée' : '') + (v.siren ? ' · sirène' : ''), 'innerHTML'); const f = Math.round(clamp(v.health / v.C.health, 0, 1) * 100); if (this.last.vhp !== f) { this.last.vhp = f; $('vhp').firstElementChild.style.width = f + '%'; $('vhp').firstElementChild.style.background = f < 25 ? '#ff4d4d' : '#ffcc00'; } }
     this.hurt = Math.max(0, this.hurt - dt * 0.8); $('vignette').style.boxShadow = `inset 0 0 ${120 + this.hurt * 80}px rgba(220,0,0,${(this.hurt * 0.7 + (player.hp < 25 ? 0.25 + Math.sin(performance.now() / 200) * 0.1 : 0)).toFixed(2)})`;
     this.streetT -= dt; if (this.streetT <= 0) { this.streetT = 0.5; this.set('zone', zoneName(player.x, player.z)); const ne = nearestEdge(player.x, player.z, e => e.name, 30); this.set('street', ne ? ne.e.name : ''); }
     // invite contextuelle
@@ -5127,26 +5175,30 @@ const MapTiles = {
 };
 // ---------- dessin carte (commun minimap / grande carte) ----------
 const MM = { cv: null, g: null, t: 0 };
-function drawWorld(g, cx, cz, R, lineK) {
-  g.fillStyle = '#323b47';
+function drawWorld(g, cx, cz, R, lineK, big) {
+  // terre (translucide sur la grande carte : le fond de carte reste visible hors des zones chargées)
+  g.fillStyle = big ? 'rgba(44,52,64,.82)' : '#323b47';
   if (Land.poly) { g.beginPath(); const P = Land.poly; g.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) g.lineTo(P[i], P[i + 1]); g.closePath(); g.fill(); }
   for (const a of World.areas) {
     const P = a.pts; if (!P || P.length < 6) continue; if (Math.abs(P[0] - cx) > R + 400 || Math.abs(P[1] - cz) > R + 400) continue;
-    if (a.k === 'pier') { g.strokeStyle = '#8a6a4a'; g.lineWidth = 9; g.beginPath(); g.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) g.lineTo(P[i], P[i + 1]); if (a.closed) { g.closePath(); g.fillStyle = '#8a6a4a'; g.fill(); } else g.stroke(); continue; }
-    g.fillStyle = a.k === 'park' ? '#3d5c3a' : a.k === 'sand' ? '#a8976a' : a.k === 'water' ? '#2b5d86' : '#3b434e';
+    if (a.k === 'pier') { g.strokeStyle = '#9a7a55'; g.lineWidth = 9; g.beginPath(); g.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) g.lineTo(P[i], P[i + 1]); if (a.closed) { g.closePath(); g.fillStyle = '#9a7a55'; g.fill(); } else g.stroke(); continue; }
+    g.fillStyle = a.k === 'park' ? '#3f6b3a' : a.k === 'sand' ? '#c9b27a' : a.k === 'water' ? '#2f6a9a' : '#3b434e';
     g.beginPath(); g.moveTo(P[0], P[1]); for (let i = 2; i < P.length; i += 2) g.lineTo(P[i], P[i + 1]); g.closePath(); g.fill();
   }
   // bâtiments
   { const B = World.BCELL, a0 = Math.floor((cx - R) / B), a1 = Math.floor((cx + R) / B), b0 = Math.floor((cz - R) / B), b1 = Math.floor((cz + R) / B);
-    g.fillStyle = '#4b5666'; g.strokeStyle = '#3a4351'; g.lineWidth = 0.8 * lineK; g.beginPath();
+    g.fillStyle = big ? '#56606f' : '#4b5666'; g.beginPath();
     for (let i = a0; i <= a1; i++) for (let j = b0; j <= b1; j++) { const arr = World.bGrid.get(gkey(i, j)); if (!arr) continue; for (const b of arr) { const P = b.pts; g.moveTo(P[0], P[1]); for (let k = 2; k < P.length; k += 2) g.lineTo(P[k], P[k + 1]); g.closePath(); } }
     g.fill(); }
   const C = World.ECELL, i0 = Math.floor((cx - R) / C), i1 = Math.floor((cx + R) / C), j0 = Math.floor((cz - R) / C), j1 = Math.floor((cz + R) / C);
   const st = ++World.stamp; const major = [], minor = [], foot = [];
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = World.edgeGrid.get(gkey(i, j)); if (!a) continue; for (const e of a) { if (e.st === st) continue; e.st = st; (e.drive ? (e.cls >= 3 ? major : minor) : foot).push(e); } }
-  const strokeSet = (L, col, wk, min) => { g.strokeStyle = col; for (const e of L) { g.lineWidth = Math.max(min, (e.w || 6) * wk); g.beginPath(); g.moveTo(e.a.x, e.a.z); g.lineTo(e.b.x, e.b.z); g.stroke(); } };
-  g.lineCap = 'round';
-  strokeSet(foot, '#5d6878', 0.8, 1.5 * lineK); strokeSet(minor, '#aab3be', 1.05, 3.5 * lineK); strokeSet(major, '#e8edf2', 1.15, 5 * lineK);
+  // une seule passe par couleur (beaucoup plus rapide qu'un trait par segment)
+  const pass = (L, col, wk, min, extra = 0) => { if (!L.length) return; const byW = new Map(); for (const e of L) { const w = Math.max(min, (e.w || 6) * wk) + extra; const k = Math.round(w * 4) / 4; let a = byW.get(k); if (!a) byW.set(k, a = []); a.push(e); } g.strokeStyle = col; for (const [w, a] of byW) { g.lineWidth = w; g.beginPath(); for (const e of a) { g.moveTo(e.a.x, e.a.z); g.lineTo(e.b.x, e.b.z); } g.stroke(); } };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  pass(foot, big ? '#6b7686' : '#5d6878', 0.8, 1.5 * lineK);
+  if (big) { pass(minor, '#1c222b', 1.05, 3.5 * lineK, 2.2 * lineK); pass(major, '#1c222b', 1.15, 5 * lineK, 2.6 * lineK); }
+  pass(minor, '#c3cad3', 1.05, 3.5 * lineK); pass(major, big ? '#f2c94c' : '#e8edf2', 1.15, 5 * lineK);
   return { major, minor };
 }
 function drawMinimap() {
@@ -5171,7 +5223,7 @@ function drawMinimap() {
     g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#000'; g.stroke();
     if (txt) { g.fillStyle = '#000'; g.font = 'bold ' + (r * 1.3 | 0) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, sx, sy + 1); }
   };
-  for (const key in PLACES) { const P = PLACES[key]; if (P.icon && P.pos) blip(P.pos.x, P.pos.z, P.color, 13, P.icon === '⚑' ? 'C' : P.icon, key === 'garage' || key === 'shop'); }
+  for (const key in PLACES) { const P = PLACES[key]; if (P.icon && P.pos) blip(P.pos.x, P.pos.z, P.color, P.shop ? 8 : 13, P.icon === '⚑' ? 'C' : P.icon, key === 'garage' || key === 'shop'); }
   for (const m of availableStory()) if (m._pos) blip(m._pos.x, m._pos.z, '#ffd23f', 13, '★', true);
   for (const v2 of vehicles) if (v2.kind === 'police' && !v2.dead && v2.driver) blip(v2.x, v2.z, (performance.now() % 500) < 250 ? '#ff3b3b' : '#3b7bff', 6);
   for (const p of peds) if (p.cop && !p.inCar && !p.dead && Wanted.stars) blip(p.x, p.z, '#4fa3ff', 4);
@@ -5190,20 +5242,20 @@ function drawMinimap() {
 const BigMap = {
   open: false, cx: 0, cz: 0, k: 0.5, drag: null,
   toggle() { this.open = !this.open; $('mapview').classList.toggle('hidden', !this.open); G.ui = this.open; if (this.open) { if (document.exitPointerLock) document.exitPointerLock(); this.cx = player.x; this.cz = player.z; this.base = null; this.resize(); this.draw(); } },
-  resize() { const c = $('bigmap'); c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio; },
+  resize() { const c = $('bigmap'); c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio; this.base = null; },
   w2s(x, z) { const c = $('bigmap'); return [c.width / 2 + (x - this.cx) * this.k * devicePixelRatio, c.height / 2 + (z - this.cz) * this.k * devicePixelRatio]; },
   s2w(sx, sy) { const c = $('bigmap'); return { x: this.cx + (sx * devicePixelRatio - c.width / 2) / (this.k * devicePixelRatio), z: this.cz + (sy * devicePixelRatio - c.height / 2) / (this.k * devicePixelRatio) }; },
   req() { if (this._q) return; this._q = true; requestAnimationFrame(() => { this._q = false; if (this.open) this.draw(); }); },
   // fond (rues, bâtiments, tuiles) dessiné dans un canevas caché, réutilisé tant qu'on ne zoome pas / ne sort pas de la zone
   renderBase() {
-    const c = $('bigmap'), W = Math.ceil(c.width * 1.8), H = Math.ceil(c.height * 1.8);
+    const c = $('bigmap'), W = Math.ceil(c.width * 1.5), H = Math.ceil(c.height * 1.5);
     const b = this.baseC || (this.baseC = document.createElement('canvas')); if (b.width !== W || b.height !== H) { b.width = W; b.height = H; }
     const g = b.getContext('2d'), K = this.k * devicePixelRatio;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d4466'; g.fillRect(0, 0, W, H);
     g.setTransform(K, 0, 0, K, W / 2 - this.cx * K, H / 2 - this.cz * K);
     const R = Math.max(W, H) / K * 0.6;
-    const roads = drawWorld(g, this.cx, this.cz, R, 1 / K * 1.4);
     const tiles = MapTiles.draw(g, this.cx, this.cz, R, 1 / K);
+    const roads = drawWorld(g, this.cx, this.cz, R, 1 / K * 1.4, true);
     if (!tiles && this.k > 0.25) {
       const seen = new Map(); const step = 260 / this.k;
       for (const e of [...roads.major, ...roads.minor]) { if (!e.name || e.len < 25) continue; const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2; const key = e.name + ':' + Math.floor(mx / step) + ':' + Math.floor(mz / step); if (seen.has(key)) continue; seen.set(key, e); }
@@ -5216,7 +5268,7 @@ const BigMap = {
     const c = $('bigmap'), g = c.getContext('2d'), K = this.k * devicePixelRatio;
     const B = this.base, now = performance.now();
     const off = B ? Math.max(Math.abs(this.cx - B.cx) * K - (B.W - c.width) / 2, Math.abs(this.cz - B.cz) * K - (B.H - c.height) / 2) : 1;
-    if (!B || B.k !== this.k || off > -4 || ((MapTiles.ver || 0) !== B.ver && now - B.t > 400 && !this.drag)) this.renderBase();
+    if (!B || B.k !== this.k || off > -4 || ((MapTiles.ver || 0) !== B.ver && now - B.t > 1500 && !this.drag)) this.renderBase();
     const b = this.base;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d4466'; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(this.baseC, c.width / 2 - b.W / 2 - (this.cx - b.cx) * K, c.height / 2 - b.H / 2 - (this.cz - b.cz) * K);
@@ -5230,14 +5282,14 @@ const BigMap = {
     const dot = (x, z, col, r, txt, label) => { const [sx, sy] = this.w2s(x, z); g.beginPath(); g.arc(sx, sy, r * devicePixelRatio, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#000'; g.stroke(); if (txt) { g.fillStyle = '#000'; g.font = 'bold ' + (r * 1.2 * devicePixelRatio | 0) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, sx, sy + 1); } if (label) { g.fillStyle = '#fff'; g.font = 'bold ' + (12 * devicePixelRatio) + 'px Arial'; g.textAlign = 'left'; g.fillText(label, sx + r * devicePixelRatio + 5, sy); } };
     for (const z of ZONES.slice(0, 7)) { const a = ll2w((z.n + z.s) / 2, (z.w + z.e) / 2); const [sx, sy] = this.w2s(a.x, a.z); g.fillStyle = 'rgba(255,211,107,.9)'; g.font = 'italic bold ' + Math.round(15 * devicePixelRatio) + 'px Arial'; g.textAlign = 'center'; g.fillText(z.name.toUpperCase(), sx, sy); }
     for (const d of DISTRICTS) { const a = ll2w((d.n + d.s) / 2, (d.w + d.e) / 2); const [sx, sy] = this.w2s(a.x, a.z); if (!d.open) { g.fillStyle = 'rgba(255,255,255,.45)'; g.font = 'bold ' + (14 * devicePixelRatio) + 'px Arial'; g.textAlign = 'center'; g.fillText(d.name + ' — bientôt', sx, sy); } }
-    for (const key in PLACES) { const P = PLACES[key]; if (P.icon && P.pos) dot(P.pos.x, P.pos.z, P.color, 11, P.icon === '⚑' ? 'C' : P.icon, P.name); }
+    for (const key in PLACES) { const P = PLACES[key]; if (!P.icon || !P.pos) continue; if (P.shop) dot(P.pos.x, P.pos.z, P.color, 8, P.icon, this.k > 0.9 ? P.shopName : ''); else dot(P.pos.x, P.pos.z, P.color, 11, P.icon === '⚑' ? 'C' : P.icon, P.name); }
     for (const m of availableStory()) if (m._pos) dot(m._pos.x, m._pos.z, '#ffd23f', 12, '★', m.title);
     for (const v of vehicles) if (v.owned && !v.dead) dot(v.x, v.z, '#8dffae', 6);
     if (HUD.waypoint) dot(HUD.waypoint.x, HUD.waypoint.z, '#c56cf0', 10, '', 'Repère');
     const A = Missions.active; if (A && A.tgt) dot(A.tgt.x, A.tgt.z, '#ffd23f', 10, '', 'Objectif');
     if (A && A.hint) { const [sx, sy] = this.w2s(A.hint.x, A.hint.z); g.beginPath(); g.arc(sx, sy, A.hint.r * K, 0, TAU); g.fillStyle = 'rgba(255,210,63,.22)'; g.fill(); }
     const [px, py] = this.w2s(player.x, player.z); g.save(); g.translate(px, py); g.rotate(Math.PI - player.h); g.beginPath(); g.moveTo(0, -14); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 3; g.stroke(); g.restore();
-    $('maplegend').innerHTML = Object.values(PLACES).filter(p => p.icon).map(p => `<span style="color:${p.color}">●</span> ${p.name}`).join('<br>') + '<br><span style="color:#ffd23f">★</span> Mission d\'histoire<br><span style="color:#c56cf0">●</span> Repère GPS';
+    $('maplegend').innerHTML = Object.values(PLACES).filter(p => p.icon && !p.shop).map(p => `<span style="color:${p.color}">●</span> ${p.name}`).join('<br>') + '<br>' + Object.values(SHOP_TYPES).map(t => `<span style="color:${t.color}">●</span> ${t.icon} ${t.label}`).join('<br>') + '<br><span style="color:#ffd23f">★</span> Mission d\'histoire<br><span style="color:#c56cf0">●</span> Repère GPS';
   },
 };
 (() => {
@@ -5345,22 +5397,44 @@ const KEYS_HTML = `<div class="keys">
 <span>Flèches ou ZQSD</span><span>Se déplacer · conduire (↑ accélère, ↓ freine / recule)</span><span>Trackpad / souris</span><span>Caméra : glisse deux doigts sur le trackpad (ou clic-glisser) · pincer pour zoomer</span>
 <span>Maj / Alt</span><span>Sprinter / marcher lentement (on court par défaut)</span><span>Espace</span><span>Sauter · frein à main (drift)</span>
 <span>F</span><span>Monter / descendre · sortir le conducteur · maintenir pour crocheter</span><span>Clic gauche / G</span><span>Coup de poing</span>
-<span>E</span><span>Interagir (maison, garage, carrosserie, missions, courses, livraisons)</span><span>H</span><span>Klaxon (sirène en voiture de police)</span>
+<span>E</span><span>Interagir (maison, garage, magasins, missions, courses, livraisons)</span><span>O</span><span>Régulateur de vitesse (à la limitation)</span><span>H</span><span>Klaxon (sirène en voiture de police)</span>
 <span>R</span><span>Changer de station radio</span><span>C</span><span>Changer de caméra</span>
 <span>M</span><span>Carte (clic : repère GPS)</span><span>Entrée</span><span>Passer un dialogue / une cinématique</span><span>P / Échap</span><span>Pause</span></div>`;
-function openPause() {
-  openPanel(`<h2>Pause</h2><p>Mode Histoire · ${fmtMoney(save.money)} · ${save.stats.stolen || 0} véhicules volés</p>
-  <button class="btn primary" data-a="close">Reprendre</button>
-  <button class="btn" data-a="time">Avancer l'heure (+3 h)</button>
-  <button class="btn" data-a="quality">Qualité : ${save.settings.quality === 'high' ? 'Haute' : 'Basse'}</button>
-  <div class="row"><button class="btn" data-a="hero" data-h="rpm">Perso : Gentleman</button><button class="btn" data-a="hero" data-h="michelle">Perso : Michelle</button><button class="btn" data-a="hero" data-h="perso">Perso : Casquette</button></div>
-  <h3>Commandes</h3>${KEYS_HTML}
-  <h3>Assets</h3><p style="font-size:12px">${Assets.log.join('<br>') || 'Modèles .glb chargés depuis /assets.'}</p>`, (a, d) => {
-    if (a === 'mode') { G.story = !G.story; closePanel(); notify(G.story ? 'Mode Histoire : les missions ★ apparaissent sur la carte.' : 'Mode Libre.'); }
-    if (a === 'time') { timeOfDay = (timeOfDay + 3) % 24; closePanel(); }
-    if (a === 'quality') { toggleQuality(); closePanel(); }
-    if (a === 'hero') { save.settings.hero = d.h; persist(); const vis = player.model.root.visible; makePlayerModel(); player.model.root.visible = vis; closePanel(); }
-  });
+function saveNow(silent) { persist(); if (Account.name) Account.sync(); if (!silent) notify('💾 Partie sauvegardée' + (Account.name ? ' (en ligne)' : ' (sur ce navigateur)'), '#8dffae'); }
+function openPause(view = 'main') {
+  const z = zoneName(player.x, player.z), hh = Math.floor(timeOfDay), mm = Math.floor((timeOfDay % 1) * 60);
+  const H = HOMES[save.homeTier || 0];
+  const side = `<div class="pcard"><div class="who">${Account.name ? '👤 ' + Account.name : '👤 Invité'}</div><div class="tag2">${z.toUpperCase()} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</div>
+    <div class="stats"><div><b>${fmtMoney(save.money)}</b><span>argent</span></div><div><b>${'★'.repeat(Wanted.stars) || '—'}</b><span>recherché</span></div>
+    <div><b>${H.name}</b><span>logement</span></div><div><b>${save.stats.stolen || 0}</b><span>voitures volées</span></div>
+    <div><b>${(save.garage || []).length}/${garageCap()}</b><span>garage</span></div><div><b>${Math.round((save.stats.play || 0) / 60)} min</b><span>temps de jeu</span></div></div></div>`;
+  let left = '';
+  if (view === 'main') left = `<div class="ptitle">PAUSE</div>
+    <button class="mbtn hot" data-a="close"><i>▶</i><b>Reprendre</b><small>Échap</small></button>
+    <button class="mbtn" data-a="save"><i>💾</i><b>Sauvegarder</b><small>${Account.name ? 'sur ton compte, en ligne' : 'sur ce navigateur'}</small></button>
+    <button class="mbtn" data-a="map"><i>🗺</i><b>Carte</b><small>M</small></button>
+    <button class="mbtn" data-a="settings"><i>⚙</i><b>Paramètres</b><small>qualité, appareil, perso, heure</small></button>
+    <button class="mbtn" data-a="keys"><i>⌨</i><b>Commandes</b><small>toutes les touches</small></button>
+    <button class="mbtn" data-a="menu"><i>⏏</i><b>Sauvegarder et quitter</b><small>retour au menu principal</small></button>`;
+  if (view === 'settings') left = `<div class="ptitle">PARAMÈTRES</div>
+    <button class="mbtn" data-a="quality"><i>✨</i><b>Qualité : ${save.settings.quality === 'high' ? 'Haute' : 'Basse'}</b><small>basse = plus fluide</small></button>
+    <button class="mbtn" data-a="device"><i>${Device.mode0 === 'mobile' ? '📱' : '💻'}</i><b>Appareil : ${Device.mode0 === 'mobile' ? 'Mobile' : 'PC'}</b><small>commandes tactiles ou clavier</small></button>
+    <div class="mrow"><button class="mbtn s ${save.settings.hero === 'rpm' || !save.settings.hero ? 'hot' : ''}" data-a="hero" data-h="rpm">Gentleman</button><button class="mbtn s ${save.settings.hero === 'michelle' ? 'hot' : ''}" data-a="hero" data-h="michelle">Michelle</button><button class="mbtn s ${save.settings.hero === 'perso' ? 'hot' : ''}" data-a="hero" data-h="perso">Casquette</button></div>
+    <button class="mbtn" data-a="time"><i>🌅</i><b>Avancer l'heure</b><small>+3 h</small></button>
+    <button class="mbtn s" data-a="back">← Retour</button>`;
+  if (view === 'keys') left = `<div class="ptitle">COMMANDES</div>${KEYS_HTML}<button class="mbtn s" data-a="back" style="margin-top:12px">← Retour</button>`;
+  openPanel(`<div class="pwrap"><div class="pleft">${left}</div><div class="pright"><div class="dxlogo sm"><span class="dx">DX</span><span class="ang">Angeles</span></div>${side}</div></div>`, (a, d) => {
+    if (a === 'save') { saveNow(); openPause(); }
+    if (a === 'map') { closePanel(); BigMap.toggle(); }
+    if (a === 'settings') openPause('settings');
+    if (a === 'keys') openPause('keys');
+    if (a === 'back') openPause();
+    if (a === 'menu') { saveNow(true); Presence.tick && Presence.tick(); setTimeout(() => location.reload(), Account.name ? 900 : 150); $('panelcard').innerHTML = '<div class="ptitle">Sauvegarde…</div>'; }
+    if (a === 'time') { timeOfDay = (timeOfDay + 3) % 24; openPause('settings'); }
+    if (a === 'quality') { toggleQuality(); openPause('settings'); }
+    if (a === 'device') { Device.set(Device.mode0 === 'mobile' ? 'pc' : 'mobile'); openPause('settings'); }
+    if (a === 'hero') { save.settings.hero = d.h; persist(); const vis = player.model.root.visible; makePlayerModel(); player.model.root.visible = vis; openPause('settings'); }
+  }, true);
 }
 function toggleQuality() {
   save.settings.quality = save.settings.quality === 'high' ? 'low' : 'high'; persist();
@@ -5376,7 +5450,7 @@ let remoteDone = false;
 function onHumansReady() { if (booted && !Assets.character && player.model && !(player.model instanceof RealHuman)) { makePlayerModel(); if (player.vehicle) player.model.root.visible = false; } }
 function showLimited() {
   if ($('limited')) return;
-  const b = document.createElement('div'); b.id = 'limited'; b.innerHTML = '⚠️ <b>Mode limité</b> : internet est bloqué ici (aperçu dans l\'app Claude ?). Pas de vraies rues, ni de vrais persos, ni des voitures DX.<br>👉 Ouvre <b>index.html depuis ton dossier du Bureau</b> (double-clic, dans Chrome). <u>OK</u>'; b.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(160,40,20,.95);color:#fff;padding:10px 16px;border-radius:8px;font:600 14px system-ui;max-width:640px;text-align:center;cursor:pointer'; b.onclick = () => b.remove(); document.body.appendChild(b);
+  const b = document.createElement('div'); b.id = 'limited'; b.innerHTML = '⚠️ <b>Connexion limitée</b> : les rues réelles, les persos et certaines voitures n\'ont pas pu être chargés. Vérifie ta connexion puis relance. <u>OK</u>'; b.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(160,40,20,.95);color:#fff;padding:10px 16px;border-radius:8px;font:600 14px system-ui;max-width:640px;text-align:center;cursor:pointer'; b.onclick = () => b.remove(); document.body.appendChild(b);
 }
 async function boot() {
   const t0 = performance.now(); const secs = () => Math.round((performance.now() - t0) / 1000);
@@ -5449,7 +5523,7 @@ function updateCarLODs() {
   cand.forEach(([d, v], i) => setCarLOD(v.mesh, i < maxHi && d < 75 * 75 || v === player.vehicle));
 }
 // ---------- boucle ----------
-let lastT = performance.now(), tileT = 0, sigT = 0, fpsA = 0, fpsN = 0, fpsT = 0;
+let autoT = 60, lastT = performance.now(), tileT = 0, sigT = 0, fpsA = 0, fpsN = 0, fpsT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now;
@@ -5457,12 +5531,13 @@ function frame(now) {
   if (G.mode !== 'play') { renderer.render(scene, camera); Input.pressed.clear(); return; }
   $('camhint').classList.toggle('hidden', G.ui || gameClock > 40 || Cam.lastMouse > 0);
   handleKeys();
-  if (G.ui) { if (BigMap.open && (fpsN % 20 === 0)) BigMap.req(); renderFrame(); Input.pressed.clear(); Input.click = false; Input.mdx = Input.mdy = 0; return; }
+  if (G.ui) { if (BigMap.open) { if (fpsN % 30 === 0) BigMap.req(); } else renderFrame(); Input.pressed.clear(); Input.click = false; Input.mdx = Input.mdy = 0; return; }
   if (G.inside) { // dans la maison : le reste du monde est en pause
     gameClock += dt; Env.update(dt); updatePlayerFoot(dt); if (Indoor) Indoor.update(dt); updateCamera(dt); camera.updateMatrixWorld(); updateFrustum();
     sky.position.copy(camera.position); HUD.update(dt); Audio.update(dt); renderFrame(); Input.pressed.clear(); Input.click = false; return;
   }
   gameClock += dt; Env.update(dt);
+  if ((autoT -= dt) <= 0) { autoT = 60; saveNow(true); }
   if (player.vehicle) updatePlayerVehicle(dt); else updatePlayerFoot(dt);
   updateTrafficAI(dt);
   updateVehicles(dt);
@@ -5538,7 +5613,7 @@ const Touch = {
         <button data-k="KeyG" data-key="g">👊<small>frapper</small></button>
         <button data-k="KeyH" data-key="h">📢<small>klaxon</small></button>
       </div>
-      <div id="ttop"><button data-k="KeyM" data-key="m">🗺</button><button data-k="KeyR" data-key="r">📻</button><button data-k="KeyC" data-key="c">🎥</button><button data-k="KeyP" data-key="p">⏸</button></div>`;
+      <div id="ttop"><button data-k="KeyO" data-key="o">⏱</button><button data-k="KeyM" data-key="m">🗺</button><button data-k="KeyR" data-key="r">📻</button><button data-k="KeyC" data-key="c">🎥</button><button data-k="KeyP" data-key="p">⏸</button></div>`;
     document.body.appendChild(el);
     for (const b of el.querySelectorAll('button[data-k]')) {
       const k = b.dataset.k, key = b.dataset.key, hold = b.dataset.hold;
@@ -5661,7 +5736,7 @@ Login.go = async function () {
   if (!ADMIN.hash) {
     // première fois : on fabrique l'empreinte à mettre dans le jeu (le mot de passe ne sort pas d'ici)
     const salt = b64e(crypto.getRandomValues(new Uint8Array(16))), h = await adminHash(p, salt);
-    this.msg('', ''); $('lgMsg').innerHTML = `<span class="ok">Compte admin pas encore activé. Envoie ce code à Claude (pas ton mot de passe) :</span><textarea readonly style="width:100%;margin-top:6px;font:12px monospace;height:54px;background:#111;color:#8f8;border-radius:6px">ADMIN:${salt}:${h}</textarea>`;
+    this.msg('', ''); $('lgMsg').innerHTML = `<span class="ok">Compte admin pas encore activé. Code d'activation (ne contient pas ton mot de passe) :</span><textarea readonly style="width:100%;margin-top:6px;font:12px monospace;height:54px;background:#111;color:#8f8;border-radius:6px">ADMIN:${salt}:${h}</textarea>`;
     return;
   }
   this.busy = true; this.msg('Connexion admin…', 'ok');
