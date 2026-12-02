@@ -53,7 +53,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
 #bigmsg.show{opacity:1}
 #bigmsg .t{font-size:72px;font-weight:900;letter-spacing:2px;font-style:italic}
 #bigmsg .s{font-size:22px;font-weight:700;margin-top:6px}
-#subtitle{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);max-width:70vw;text-align:center;font-size:21px;font-weight:600;line-height:1.35}
+#subtitle{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:max-content;max-width:min(860px,86vw);text-align:center;font-size:clamp(15px,2.1vw,21px);font-weight:600;line-height:1.35;z-index:46;box-sizing:border-box}
+#subtitle:not(:empty){background:rgba(0,0,0,.62);padding:9px 16px;border-radius:10px}
+body:has(#letterbox.on) #subtitle{bottom:calc(11vh + 14px)}
 #subtitle b{font-weight:900}
 #notify{position:absolute;left:22px;top:18px;width:330px;display:flex;flex-direction:column;gap:6px}
 #notify div{background:rgba(10,14,24,.82);border-left:4px solid #ffcc00;padding:8px 12px;font-size:14px;font-weight:600;border-radius:4px;animation:nin .3s}
@@ -361,18 +363,27 @@ const DISTRICTS = [
 ];
 // Sous-zones affichées sous la minimap
 const ZONES = [
-  // quartiers de DX Angeles (noms du jeu) — le premier qui contient le point gagne
-  { name: 'Bakou Pier', s: 34.0065, n: 34.0105, w: -118.5005, e: -118.4955, real: 'Santa Monica Pier' },
-  { name: 'Vozinhato', s: 33.979, n: 33.990, w: -118.470, e: -118.460, real: 'Venice Canals' },
-  { name: 'Kujota', s: 33.976, n: 33.995, w: -118.485, e: -118.470, real: 'Venice Beach' },
-  { name: 'Easydort', s: 33.976, n: 34.000, w: -118.470, e: -118.452, real: 'Venice' },
-  { name: 'Monocoule', s: 33.995, n: 34.0065, w: -118.500, e: -118.470, real: 'Ocean Park' },
-  { name: 'Cristiano', s: 34.0105, n: 34.022, w: -118.502, e: -118.485, real: 'Downtown Santa Monica' },
-  { name: 'Fumbulane', s: 34.0065, n: 34.024, w: -118.485, e: -118.468, real: 'Mid-City' },
-  { name: 'Bafisson', s: 34.000, n: 34.024, w: -118.468, e: -118.452, real: 'Sunset Park' },
-  { name: 'Thorson', s: 34.022, n: 34.034, w: -118.518, e: -118.470, real: 'North of Montana' },
-  { name: 'Palmeira', s: 34.0065, n: 34.022, w: -118.518, e: -118.502, real: 'Front de mer nord' },
-  { name: 'Lincoln Heights', s: 34.022, n: 34.034, w: -118.470, e: -118.452, real: 'Wilshire' },
+  // 20 quartiers : 3 de DX Grand Prix (Kujota, Cristiano, Fumbulane) + 17 vrais quartiers — le premier qui contient le point gagne
+  { name: 'Santa Monica Pier', s: 34.0065, n: 34.0105, w: -118.5005, e: -118.4955 },
+  { name: 'Civic Center', s: 34.0085, n: 34.0125, w: -118.4955, e: -118.4880 },
+  { name: 'Cristiano', s: 34.0125, n: 34.0220, w: -118.5020, e: -118.4850, real: 'Downtown Santa Monica' },
+  { name: 'Palisades Park', s: 34.0125, n: 34.0300, w: -118.5180, e: -118.5020 },
+  { name: 'North of Montana', s: 34.0260, n: 34.0340, w: -118.5180, e: -118.4800 },
+  { name: 'Wilshire-Montana', s: 34.0220, n: 34.0340, w: -118.5020, e: -118.4520 },
+  { name: 'Pico', s: 34.0060, n: 34.0150, w: -118.4820, e: -118.4680 },
+  { name: 'Fumbulane', s: 34.0100, n: 34.0220, w: -118.4880, e: -118.4680, real: 'Mid-City' },
+  { name: 'Santa Monica Airport', s: 34.0100, n: 34.0220, w: -118.4560, e: -118.4520 },
+  { name: 'Sunset Park', s: 34.0040, n: 34.0220, w: -118.4680, e: -118.4520 },
+  { name: 'Main Street', s: 33.9990, n: 34.0065, w: -118.4900, e: -118.4820 },
+  { name: 'Rose Avenue', s: 33.9950, n: 34.0040, w: -118.4820, e: -118.4680 },
+  { name: 'Ocean Park', s: 33.9950, n: 34.0125, w: -118.5050, e: -118.4680 },
+  { name: 'Kujota', s: 33.9760, n: 33.9950, w: -118.4850, e: -118.4700, real: 'Venice Beach' },
+  { name: 'Venice Canals', s: 33.9790, n: 33.9900, w: -118.4700, e: -118.4600 },
+  { name: 'Marina Peninsula', s: 33.9700, n: 33.9790, w: -118.4700, e: -118.4520 },
+  { name: 'Silver Triangle', s: 33.9790, n: 33.9900, w: -118.4600, e: -118.4520 },
+  { name: 'Abbot Kinney', s: 33.9900, n: 34.0000, w: -118.4700, e: -118.4600 },
+  { name: 'Oakwood', s: 33.9900, n: 34.0000, w: -118.4600, e: -118.4520 },
+  { name: 'Penmar', s: 34.0000, n: 34.0040, w: -118.4680, e: -118.4520 },
 ];
 const TILE_LAT = 0.01, TILE_LON = 0.012;
 const COAST_BBOX = { s: 33.950, w: -118.560, n: 34.065, e: -118.420 };
@@ -6877,8 +6888,8 @@ Missions.complete = function () { const A = this.active; if (A) { if (A.def.kind
 // ---------- gangs ----------
 const GANGS = [
   { id: 'vipers', name: 'Kujota Vipers', col: '#2ecc71', zone: 'Kujota', lat: 33.9868, lon: -118.4722, rival: 'kings', car: 'muscle' },
-  { id: 'kings', name: 'Monocoule Kings', col: '#9b59b6', zone: 'Monocoule', lat: 34.0035, lon: -118.4795, rival: 'vipers', car: 'sports' },
-  { id: 'canal', name: 'Los Canaleros', col: '#ff8c1a', zone: 'Vozinhato', lat: 33.9842, lon: -118.4648, rival: 'kings', car: 'suv' },
+  { id: 'kings', name: 'Ocean Park Kings', col: '#9b59b6', zone: 'Ocean Park', lat: 34.0090, lon: -118.4860, rival: 'vipers', car: 'sports' },
+  { id: 'canal', name: 'Los Canaleros', col: '#ff8c1a', zone: 'Venice Canals', lat: 33.9842, lon: -118.4648, rival: 'kings', car: 'suv' },
 ];
 for (const g of GANGS) PLACES['gang_' + g.id] = { name: g.name + ' (QG)', lat: g.lat, lon: g.lon, icon: '✪', color: g.col, noRing: true };
 // des tenues qu'on reconnaît de loin
@@ -7000,7 +7011,7 @@ const Fair = {
     if (this.wheel) { this.wheel.rotation.z += dt * 0.08; for (const c of this.cabs) c.rotation.z = -this.wheel.rotation.z; this.lightM.color.setHSL(isNight() ? (gameClock * 0.05) % 1 : 0.13, 0.9, isNight() ? 0.6 : 0.75); }
     if (this.gymT > 0) { this.gymT -= dt; HUD.progress('💪 Séance à Muscle Beach…', 1 - this.gymT / 5); if (this.gymT <= 0) { HUD.progress(null); player.lock = false; save.fit = Math.min(10, (save.fit || 0) + 1); persist(); Rep.add(20, 'sport'); notify('💪 Forme ' + save.fit + '/10 — tu sprintes plus vite.', '#ff8fab'); } }
     // la Promenade (3e rue) : piétonne et bondée
-    if (!player.vehicle && !G.inside && (this.pt = (this.pt || 0) - dt) <= 0) { this.pt = 0.8; const z = zoneName(player.x, player.z); if (z === 'Cristiano' || z === 'Bakou Pier' || z === 'Kujota') { const n = peds.filter(p => !p.cop && !p.removed && d2(p.x, p.z, player.x, player.z) < 70 * 70).length; if (n < 26) { const s = walkSpot(player.x, player.z, 22, 65); if (s && !inView(s.x, 1, s.z, 2)) { const p = new Ped(s.x, s.z, { state: 'loiter' }); p.home = { x: s.x, z: s.z }; p.t = -rnd(1, 8); } } } }
+    if (!player.vehicle && !G.inside && (this.pt = (this.pt || 0) - dt) <= 0) { this.pt = 0.8; const z = zoneName(player.x, player.z); if (z === 'Cristiano' || z === 'Santa Monica Pier' || z === 'Kujota') { const n = peds.filter(p => !p.cop && !p.removed && d2(p.x, p.z, player.x, player.z) < 70 * 70).length; if (n < 26) { const s = walkSpot(player.x, player.z, 22, 65); if (s && !inView(s.x, 1, s.z, 2)) { const p = new Ped(s.x, s.z, { state: 'loiter' }); p.home = { x: s.x, z: s.z }; p.t = -rnd(1, 8); } } } }
   },
   ride() {
     if (save.money < 5) return notify('Un tour de grande roue : 5 $.'); money(-5, 'manège'); const w = this.W; player.lock = true;
@@ -7141,7 +7152,7 @@ const Guide = {
     // flèche plate (pointe vers +z), faite à la main
     const T = [0, 0, 1.1, 0.75, 0, -0.1, -0.75, 0, -0.1, -0.28, 0, -0.1, 0.28, 0, -0.1, 0.28, 0, -0.9, -0.28, 0, -0.1, 0.28, 0, -0.9, -0.28, 0, -0.9];
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(T, 3));
-    this.mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.92, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.renderOrder = 20; this.mesh.visible = false; scene.add(this.mesh);
   },
   target() {
@@ -7163,9 +7174,11 @@ const Guide = {
     if (R && R.length > 1) { for (let i = 0; i < Math.min(R.length, 25); i++) { const n = R[i]; if (Math.hypot(n.x - player.x, n.z - player.z) > 28) { tx = n.x; tz = n.z; break; } } }
     const a = Math.atan2(tx - player.x, tz - player.z);
     this.mesh.visible = true; this.mat.color.set(T.m ? 0xffd23f : 0xc56cf0);
-    const px = v ? v.x : player.x, pz = v ? v.z : player.z, y = (v ? GROUND_Y + 3.1 : player.y + 2.55) + Math.sin(gameClock * 4) * 0.08;
-    this.mesh.position.set(px, y, pz); this.mesh.rotation.y = lerpAngle(this.mesh.rotation.y, a, Math.min(1, dt * 8));
-    const sc = v ? 1.25 : 0.7; this.mesh.scale.set(sc, sc, sc);
+    // flèche peinte au sol, juste devant toi (elle ne vole plus)
+    this.mesh.rotation.y = lerpAngle(this.mesh.rotation.y, a, Math.min(1, dt * 8)); const ra = this.mesh.rotation.y;
+    const ahead = v ? 6.5 + Math.min(v.speed * 0.25, 6) : 2.6, px = (v ? v.x : player.x) + Math.sin(ra) * ahead, pz = (v ? v.z : player.z) + Math.cos(ra) * ahead;
+    this.mesh.position.set(px, GROUND_Y + 0.06, pz); this.mat.opacity = 0.55 + Math.sin(gameClock * 5) * 0.2;
+    const sc = v ? 1.5 : 0.75; this.mesh.scale.set(sc, sc, sc);
   },
 };
 const _stadUpd2 = Stadium.update;
@@ -7190,7 +7203,7 @@ Object.assign(STORY.characters, {
   sms: { name: '📱 Numéro inconnu', color: '#8dffae' },
 });
 PLACES.cristiano = { name: 'Parking de la Famille (Cristiano)', lat: 34.0158, lon: -118.4928 };
-PLACES.famille = { name: 'Garage de la Famille DX', lat: 34.0136, lon: -118.4772 };
+PLACES.famille = { name: 'Garage de la Famille DX', lat: 34.0178, lon: -118.4776 };
 const ENZO_LOOK = { female: false, skin: '#c99a6e', shirt: '#f2f2f2', jacket: '#141414', pants: '#141414', hairStyle: 'short', hair: '#1b1b1b', beard: true, glasses: true, shoes: '#3a2416', chain: '#ffd700', tank: false };
 const GUARD_LOOK = { female: false, shirt: '#111111', jacket: '#1d1d1d', pants: '#111111', hairStyle: 'bald', glasses: true, beard: false, shoes: '#111111', tank: false };
 function furnCount() { return FURN.filter(f => ownedFurn(f.id)).length; }
@@ -7339,17 +7352,17 @@ const Story = {
       title: 'L\'épreuve', kind: 'story',
       steps: [
         { type: 'dialogue', lines: [
-          { who: 'enzo', text: 'Il y a trois jours, les Monocoule Kings nous ont volé un coffre. Dedans, un carnet. Les comptes de la Famille.' },
+          { who: 'enzo', text: 'Il y a trois jours, les Ocean Park Kings nous ont volé un coffre. Dedans, un carnet. Les comptes de la Famille.' },
           { who: 'enzo', text: 'Si les flics tombent dessus, on tombe tous. Ramène-le-moi avant l\'aube. C\'est ça, ton épreuve.' },
-          { who: 'enzo', text: 'Commence par Paco, l\'indic du Bakou Pier. Il traîne vers la grande roue. Il sait tout, il vend tout.' },
+          { who: 'enzo', text: 'Commence par Paco, l\'indic du Santa Monica Pier. Il traîne vers la grande roue. Il sait tout, il vend tout.' },
         ] },
         { type: 'fn', fn: () => { for (const k in prev) if (prev[k] && !prev[k].removed && prev[k].remove) { prev[k].keep = false; if (prev[k].flee) prev[k].flee(player.x, player.z, 3); } S.paco = spawnNear('wheel', { female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true, glasses: false, jacket: false, tank: false }); Missions.active.S = S; } },
         // 1. l'indic
-        { type: 'goto', dyn: () => S.paco, radius: 2.6, onFoot: true, text: '1/5 — Trouve Paco, l\'indic du Bakou Pier (près de la grande roue), à pied' },
+        { type: 'goto', dyn: () => S.paco, radius: 2.6, onFoot: true, text: '1/5 — Trouve Paco, l\'indic du Santa Monica Pier (près de la grande roue), à pied' },
         { type: 'fn', fn: () => face(S.paco, player.x, player.z) },
         { type: 'dialogue', lines: [
           { who: 'paco', text: 'Guido t\'envoie ? Ça va te coûter… non, laisse, pour lui c\'est gratuit.' },
-          { who: 'paco', text: 'Le coffre est au QG des Kings, à Monocoule. Un coffre-fort à code, derrière leur cour.' },
+          { who: 'paco', text: 'Le coffre est au QG des Kings, à Ocean Park. Un coffre-fort à code, derrière leur cour.' },
           { who: 'paco', text: 'Le code, c\'est Tony « la Fonte » qui l\'a. Il soulève à Muscle Beach toute la journée. Il ne va pas te le donner gentiment.' },
         ] },
         { type: 'fn', fn: () => { S.paco.keep = false; S.tony = spawnNear('musclebeach', { female: false, shirt: '#ffffff', pants: '#1c1c1c', hairStyle: 'bald', beard: true, tank: true, jacket: false, chain: '#ffd700', scale: 1.12, glasses: false }); S.tony.hp = 220; S.tony.hp0 = 220; } },
@@ -7367,7 +7380,7 @@ const Story = {
           { who: 'heros', text: 'On verra.' },
         ] },
         { type: 'fn', fn: () => {
-          S.tony.keep = false; const at = resolveAt({ lat: 34.0028, lon: -118.4812 }) || farSpot(player.x, player.z, 500, 900);
+          S.tony.keep = false; const at = resolveAt({ lat: 34.0092, lon: -118.4842 }) || farSpot(player.x, player.z, 500, 900);
           const sp = walkSpot(at.x, at.z, 4, 20) || at; S.safeAt = { x: sp.x, z: sp.z };
           const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x2d3436, metalness: 0.7, roughness: 0.35 })); box.position.y = 0.55; g.add(box);
           const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 16), new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.9, roughness: 0.2 })); dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.62, 0.42); g.add(dial);
@@ -7376,7 +7389,7 @@ const Story = {
           Missions.active.hint = { x: sp.x + rnd(-30, 30), z: sp.z + rnd(-30, 30), r: 70 };
         } },
         // 3. le QG des Kings
-        { type: 'goto', dyn: () => S.safeAt, radius: 30, text: '3/5 — Va au QG des Monocoule Kings (zone jaune). Ils sont trois, armés de leurs poings.' },
+        { type: 'goto', dyn: () => S.safeAt, radius: 30, text: '3/5 — Va au QG des Ocean Park Kings (zone jaune). Ils sont trois, armés de leurs poings.' },
         { type: 'safe', S, text: '3/5 — Mets les Kings K.-O. ou esquive-les, puis maintiens E au coffre (code 4-7-1-9)' },
         { type: 'setWanted', stars: 2 },
         { type: 'message', title: '🚨 ALARME', text: 'Le coffre était piégé — la police arrive !', time: 2.5 },
@@ -7778,7 +7791,7 @@ Object.assign(PLACES, {
   casino: { name: 'Casino Bakou', lat: 34.0122, lon: -118.4962, icon: '🎰', color: '#ffd700', noRing: true },
   bowling: { name: 'Bowling Cristiano Lanes', lat: 34.0178, lon: -118.4902, icon: '🎳', color: '#ff8fab', noRing: true },
   arcade: { name: 'Salle d\'arcade du pier', lat: 34.0094, lon: -118.4968, icon: '🕹', color: '#b388ff', noRing: true },
-  tennis: { name: 'Courts de tennis de Thorson', lat: 34.0248, lon: -118.4935, icon: '🎾', color: '#c6ff4f', noRing: true },
+  tennis: { name: 'Courts de tennis de Wilshire-Montana', lat: 34.0248, lon: -118.4935, icon: '🎾', color: '#c6ff4f', noRing: true },
   tattoo: { name: 'Ink Kujota (tatoueur)', lat: 33.9908, lon: -118.4776, icon: '✒', color: '#ff6b6b', noRing: true },
 });
 
@@ -7898,7 +7911,7 @@ const CityJobs = {
         { type: 'fn', fn: () => { const p = farSpot(player.x, player.z, 300, 650); const w = walkSpot(p.x, p.z, 3, 12) || p; S.pat = new Ped(w.x, w.z, { kind: 'npc' }); S.pat.keep = true; S.pat.knock(9999); S.patAt = { x: w.x, z: w.z }; v.siren = true; } },
         { type: 'goto', dyn: () => S.patAt, radius: 8, inVehicle: true, text: `Blessé ${k + 1}/${N} — fonce le récupérer (sirène allumée)`, timeLimit: 120 },
         { type: 'fn', fn: () => { if (S.pat && !S.pat.removed) S.pat.remove(); notify('🚑 Le blessé est à bord !', '#ff6b6b'); } },
-        { type: 'goto', at: 'hospital', radius: 12, inVehicle: true, text: `Blessé ${k + 1}/${N} — emmène-le à l'hôpital (Thorson)`, timeLimit: 180 },
+        { type: 'goto', at: 'hospital', radius: 12, inVehicle: true, text: `Blessé ${k + 1}/${N} — emmène-le à l'hôpital (North of Montana)`, timeLimit: 180 },
         { type: 'reward', money: 220 + k * 80 });
       if (kind === 'fire') steps.push(
         { type: 'fn', fn: () => { const p = farSpot(player.x, player.z, 300, 700); S.f = FireSpots.add(p.x + 3, p.z + 3); S.fAt = { x: S.f.x, z: S.f.z }; v.siren = true; } },
