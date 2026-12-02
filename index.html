@@ -3644,7 +3644,7 @@ function updatePlayerFoot(dt) {
   if (!G.inside && !G.set && !inOpenArea(player.x, player.z)) { player.x = ox; player.z = oz; notifyOnce('zone', 'Ce quartier n\'est pas encore ouvert.', 6); }
   player.speed = Math.hypot(player.vx, player.vz);
   if (player.swim && Math.random() < dt * 3) Particles.emit(0, player.x, WATER_Y + 0.05, player.z, 0, 0.2, 0, 0.8, 0.4, 0.8, 1, 1, 1, 0.4);
-  syncPlayerModel(dt, { speed: player.knockT > 0 ? 0 : player.speed, air: !player.onGround, punch: player.punch, lie: player.knockT > 0.25, swim: player.swim, work: !!player.lock && fHeld() });
+  syncPlayerModel(dt, { sitGround: !!player.sitG, speed: player.knockT > 0 || player.sitG ? 0 : player.speed, air: !player.onGround, punch: player.punch, lie: player.knockT > 0.25, swim: player.swim, work: !!player.lock && fHeld() });
 }
 function updatePlayerVehicle(dt) {
   const v = player.vehicle; const inp = v.input;
@@ -8409,7 +8409,7 @@ const Test = {
     if (S.van && !S.van.removed) S.van.keep = false;
     if (failed && DrainSet.built && DrainSet.root.visible) DrainSet.show(false);
     if (failed && ParkingSet.built && ParkingSet.root && ParkingSet.root.visible) STEPS.parking.cleanup(S.fin || {});
-    if (this.n >= 5 && !failed) return; Comp.pause = false; if (Comp.jo && !Comp.jo.removed && Comp.jo.state === 'knocked') { Comp.jo.state = 'scripted'; Comp.jo.knockT = 0; } Comp.show();
+    if (this.n >= 4 && !failed) return; Comp.pause = false; if (Comp.jo && !Comp.jo.removed && Comp.jo.state === 'knocked') { Comp.jo.state = 'scripted'; Comp.jo.knockT = 0; } Comp.show();
     if (failed) G.set = false;
   },
   // « Aaaah… mauvais rêve » : tu te réveilles chez toi, on reprend l'étape
@@ -8427,7 +8427,7 @@ const Test = {
   },
   loop(dt) {
     if (Missions.active || Cutscene.active || player.dead || gameClock < this.dreamAt) return;
-    const n = this.n; if (n >= 6) return;
+    const n = this.n; if (n >= 5) return;
     let j = Comp.jo; if (!j || j.removed) { const D = homeDoor(); j = Comp.spawn(D.x + 1.4, D.z + 1.2); }
     Comp.on = true;
     const d = Math.hypot(player.x - j.x, player.z - j.z);
@@ -8497,15 +8497,11 @@ const Test = {
         { type: 'levers', S },
         { type: 'say', lines: [SAY('', '<i>La porte blindée se lève dans un grincement.</i>', { dur: 2 }), SAY('josephy', 'Le code du coffre… Regarde, au dos des quatre morceaux : 0, 7, 1, 9.'), SAY('heros', 'Comme la plaque. DX-0719.'), SAY('josephy', 'Ouvre. Vite.')] },
         { type: 'safeDX' },
-        { type: 'say', lines: [SAY('josephy', 'La Clé DX… Guido va halluciner.'), SAY('josephy', 'On sort. Et on file au parking de Cristiano.')] },
-        { type: 'fn', fn: () => this.exitDrain() },
-        { type: 'wait', time: 0.8 },
-      ]);
-    }
-    if (n === 5) {
-      return this.base('L\'épreuve — retour à Cristiano', [
-        { type: 'goto', at: 'cristiano', radius: 14, text: 'Rapporte la Clé DX à Guido, au parking de Cristiano' },
-        { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } S.fin = S.fin || {}; S.fin.ret = { x: player.x, z: player.z, h: player.h }; Comp.hide(); Comp.pause = true; } },
+        { type: 'fn', fn: () => { const j = S.jo2, A = DrainSet.w(0, -16.4); if (j && !j.removed) { j.x = A.x + 0.9; j.z = A.z + 0.6; face(j, player.x, player.z); face(player, j.x, j.z); } } },
+        { type: 'say', shot: () => camOnW(S.jo2, 1.6), at: () => ({ x: 0, z: 0 }), lines: [SAY('josephy', 'La Clé DX… On l\'a fait. On l\'a vraiment fait.'), SAY('josephy', 'Écoute… J\'ai été un peu dur avec toi depuis hier. Désolé, le zig. T\'es réglo.')] },
+        { type: 'say', shot: () => camOnW(player, 2.1, -0.6), at: () => ({ x: 0, z: 0 }), lines: [SAY('heros', 'T\'inquiète. Par contre ton écharpe, ça, je te le pardonne pas.')] },
+        { type: 'say', shot: () => camOnW(S.jo2, 1.5), at: () => ({ x: 0, z: 0 }), lines: [SAY('josephy', 'Hahaha ! Allez, viens. On va fêter ça au parking.')] },
+        { type: 'fn', fn: () => { if (Cutscene.active) Cutscene.end(); S.fin = S.fin || {}; S.fin.ret = null; Comp.hide(); Comp.pause = true; } },
         { type: 'final', S: (S.fin = {}) },
       ], { after: () => this.chapterDone() });
     }
@@ -8565,39 +8561,90 @@ STEPS.final = Object.assign({}, STEPS.parking, {
   start(s, c) {
     const S = s.S, P = ParkingSet; c.i = -1; c.t = 0;
     Room.fade(() => {
-      P.show(true); timeOfDay = 23.1;
+      const T = Test.S; if (T.jo2 && !T.jo2.removed) { T.jo2.remove(); T.jo2 = null; } for (const g of T.guards || []) if (!g.removed) g.remove(); T.guards = null; if (DrainSet.built) DrainSet.show(false);
+      P.show(true); timeOfDay = 23.2;
       const w = P.w.bind(P);
-      player.x = w(0, 11).x; player.z = w(0, 11).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.auto = { x: w(-0.2, 0.6).x, z: w(-0.2, 0.6).z, sp: 1.6 };
+      player.x = w(-0.3, 9.5).x; player.z = w(-0.3, 9.5).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.auto = { x: w(-0.3, 0.6).x, z: w(-0.3, 0.6).z, sp: 1.6 };
       const mk = (x, z, look, h = 0) => { const q = npc(P.O.x + x, P.O.z + z, look); q.state = 'scripted'; q.getUp = function () { this.state = 'scripted'; }; q.h = h; return q; };
-      S.guido = mk(0.5, -3.2, ENZO_LOOK); S.paco = mk(-1.9, -4.3, { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true }, 0.3);
-      S.ra = mk(2.2, -4.2, { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' }, -0.3);
-      S.jo = mk(1.0, 11.6, JO_LOOK, Math.PI); S.walkJo = w(1.0, 0.9);
-      c.i = 0; c.t = 0; this.beat(S, c);
+      S.guido = mk(0.6, -3.4, ENZO_LOOK); S.paco = mk(-1.9, -4.4, { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true }, 0.3);
+      S.ra = mk(2.2, -4.3, { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' }, -0.3);
+      S.thor = mk(-3.6, -6.4, { skin3d: 'thor', female: false, shirt: '#7a1f1f', pants: '#333333', hairStyle: 'short' }, 0.5);
+      S.jo = mk(0.9, 10, JO_LOOK, Math.PI); S.walkJo = w(0.9, 0.9);
+      S.laugh = true; c.i = 0; c.t = 0; this.beat(S, c);
     });
   },
   beats(S) {
-    const pl = player, L = SAY;
+    const pl = player, L = SAY, nm = (typeof Account !== 'undefined' && Account.name) || 'le nouveau', W = ParkingSet.w.bind(ParkingSet);
     return [
-      { shot: { from: [0.4, 6, 14], to: [0, 2.6, 10], look: [0, 1.3, -4], dur: 99 }, min: 5.5, lines: [L('', '<i>Minuit. Parking de Cristiano.</i>', { dur: 2.6 }), L('', '<i>Guido, Paco et Raphasson vous attendent.</i>', { dur: 2.6 })] },
-      { shot: () => camOn(S.guido, { d: 1.8, side: -0.35 }), min: 1, act: () => { player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; }, lines: [L('enzo', 'Alors ?')] },
-      { shot: () => camOver(S.guido, pl, { side: 0.5 }), min: 1, lines: [L('heros', 'La Clé DX.'), L('', '<i>Tu lui lances la clé. Il la rattrape sans la regarder.</i>', { dur: 2.6 })] },
-      { shot: () => camOn(S.guido, { d: 1.6, side: -0.35 }), min: 1, lines: [L('enzo', '… À deux. C\'est exactement ce que je voulais voir.')] },
-      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, act: () => face(S.paco, player.x, player.z), lines: [L('paco', 'Attends… il a réussi ? Le p\'tit nouveau ?')] },
-      { shot: () => camOn(S.jo, { d: 1.6, side: -0.3 }), min: 1, act: () => face(S.jo, S.guido.x, S.guido.z), lines: [L('josephy', 'Il est réglo. Il m\'a sorti des griffes des Kings.'), L('josephy', '… Voilà. C\'est dit. Me regardez pas comme ça.')] },
-      { shot: () => camOn(S.ra, { d: 1.5 }), min: 1, act: () => face(S.ra, S.jo.x, S.jo.z), lines: [L('raph', 'Mon frère qui fait un compliment ?! Notez la date !')] },
-      { shot: () => camOn(S.guido, { d: 1.8, side: 0.35 }), min: 1, lines: [L('enzo', 'Bienvenue dans la bande, petit.'), L('enzo', 'Le Grand Boss entendra parler de toi.')] },
-      { shot: { from: [3.4, 2.4, 6.5], to: [4.2, 3.4, 9], look: [0, 1.3, -2], dur: 99 }, min: 3, act: () => { S.laugh = true; }, lines: [L('', '<i>Chapitre 1 — Repartir de zéro.</i>', { dur: 3 })] },
+      { shot: { from: [0.4, 6, 14], to: [0, 2.6, 10], look: [0, 1.3, -4], dur: 99 }, min: 5.5, lines: [L('', '<i>Un peu plus tard. Parking de Cristiano.</i>', { dur: 2.6 }), L('', '<i>Toute la bande est déjà là.</i>', { dur: 2.4 })] },
+      { shot: () => camOn(S.jo, { d: 1.7, side: -0.3 }), min: 1, act: () => { player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; S.laugh = false; face(S.jo, S.guido.x, S.guido.z); for (const q of [S.guido, S.paco, S.ra, S.thor]) face(q, player.x, player.z); }, lines: [L('josephy', 'Et voilà : ' + nm + ', nouveau membre du gang !')] },
+      { shot: () => camTwo(S.paco, S.ra, { d: 3, h: 1.55, lh: 1.35 }), min: 1, act: () => { S.cheer = 2.5; }, lines: [L('raph', 'OUAIIIS ! Le zig !', { dur: 1.8 }), L('paco', 'Le p\'tit nouveau, hein ?! Qui l\'eût cru !', { dur: 2.4 })] },
+      { shot: () => ({ from: [1.8, 1.4, 2.6], to: [1.5, 1.35, 2.2], look: [-0.3, 0.8, 0.6], dur: 99 }), min: 2.6, act: () => { player.sitG = true; S.walkThor = W(-1.4, -0.6); }, lines: [L('', '<i>Tu t\'assois. Un grand type en manteau rouge s\'approche, un pack de bières à la main.</i>', { dur: 3 })] },
+      { shot: () => camOn(S.thor, { d: 1.7, side: 0.35 }), min: 1, act: () => face(S.thor, player.x, player.z), lines: [L('thor', 'Alors c\'est toi, le nouveau. Moi, c\'est Thorfun.', { reveal: 'thor' }), L('thor', 'Désolé pour hier. J\'étais en retard… comme d\'hab.')] },
+      { shot: () => camOn(S.ra, { d: 1.5 }), min: 1, lines: [L('raph', 'COMME D\'HAB !', { dur: 1.6 })] },
+      { shot: () => camOn(S.thor, { d: 1.6, side: -0.35 }), min: 1, act: () => { S.cheer = 2.5; }, lines: [L('thor', 'J\'ai ramené des bières. Fêtons ça !'), L('', '<i>Les bouteilles s\'entrechoquent. Tout le monde rigole.</i>', { dur: 2.6 })] },
+      { shot: () => camOn(S.guido, { d: 1.8, side: -0.35 }), min: 1, act: () => face(S.guido, player.x, player.z), lines: [L('enzo', 'Bon. Maintenant que t\'es des nôtres, écoute bien, petit.'), L('enzo', 'Le clan DX, tout le monde le connaît dans cette ville. On est une cinquantaine.'), L('enzo', 'Et à la tête de tout ça, il y a Kaimaxus. Le Grand Boss.')] },
+      { shot: () => camOver(pl, S.guido, { side: 0.55, h: 1.25, lh: 1.5 }), min: 1, lines: [L('enzo', 'Des rivaux ? Il y a bien les Kings, les Vipers, les Canaleros…'), L('enzo', 'Mais personne ne s\'y frotte vraiment. Kaimaxus fait peur à tout le monde.')] },
+      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, lines: [L('paco', 'Même à nous.', { dur: 1.8 })] },
+      { shot: () => camOn(S.guido, { d: 1.6, side: 0.35 }), min: 1, lines: [L('enzo', nm + '. Dis-moi pourquoi.'), L('enzo', 'Pourquoi as-tu choisi ce job, comme ça ?')] },
+      { shot: () => ({ from: [0.9, 1.1, -0.7], to: [0.7, 1.05, -0.3], look: [-0.3, 0.95, 0.6], dur: 99 }), min: 1, lines: [L('heros', 'Je veux grimper les échelons. Tout en haut.'), L('heros', 'Un jour, c\'est moi qui serai le Big Boss de cette ville.')] },
+      { shot: () => camTwo(S.jo, S.ra, { d: 2.6, h: 1.55 }), min: 2.2, lines: [L('', '<i>Silence. Raphasson siffle.</i>', { dur: 2 }), L('raph', 'Ouh… Il a de l\'ambition, le zig.', { dur: 2.2 })] },
+      { shot: () => camOn(S.guido, { d: 1.7, side: -0.35 }), min: 1, lines: [L('enzo', '… Ouais.', { dur: 2.2 }), L('enzo', 'On verra bien, petit. Pour ce soir, profite.')] },
+      { shot: { from: [3.4, 2.4, 6.5], to: [4.2, 3.4, 9], look: [0, 1.1, -2], dur: 99 }, min: 3, act: () => { S.laugh = true; }, lines: [L('', '<i>Chapitre 1 — Repartir de zéro. Terminé.</i>', { dur: 3.2 })] },
     ];
   },
   update(s, c, dt) {
-    const S = s.S; if (S.jo && S.walkJo) { if (S.jo.moveTo(S.walkJo.x, S.walkJo.z, 1.6, dt) < 0.15) { S.jo.vx = S.jo.vz = 0; S.walkJo = null; face(S.jo, S.guido.x, S.guido.z); } }
+    const S = s.S;
+    if (S.jo && S.walkJo) { if (S.jo.moveTo(S.walkJo.x, S.walkJo.z, 1.6, dt) < 0.15) { S.jo.vx = S.jo.vz = 0; S.walkJo = null; face(S.jo, S.guido.x, S.guido.z); } }
+    if (S.thor && S.walkThor) { if (S.thor.moveTo(S.walkThor.x, S.walkThor.z, 1.4, dt) < 0.15) { S.thor.vx = S.thor.vz = 0; S.walkThor = null; face(S.thor, player.x, player.z); } }
+    if (S.cheer > 0) { S.cheer -= dt; const tt = performance.now() / 1000; for (const [q, k] of [[S.paco, 0], [S.ra, 1], [S.jo, 2], [S.thor, 3]]) if (q && q.model && !q.walkTo) { q.model.root.position.y += Math.abs(Math.sin(tt * 9 + k)) * 0.12; if (Math.sin(tt * 4 + k) > 0.97) q.punch = 0.001; } }
+    for (const q of [S.thor]) if (q && q.model && S.laugh) { const tt = performance.now() / 1000; q.model.root.rotation.x = Math.sin(tt * 11 + 3) * 0.06; }
     return STEPS.parking.update.call(this, s, c, dt);
   },
   finish(S, c) {
-    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null;
-    Room.fade(() => { for (const k of ['paco', 'jo', 'ra', 'guido']) if (S[k] && !S[k].removed) S[k].remove(); ParkingSet.show(false); G.set = false; const r = S.ret || player; player.x = r.x; player.z = r.z; player.h = r.h || 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
+    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null; player.sitG = false;
+    save.story.known = save.story.known || {}; save.story.known.thor = true; persist();
+    Room.fade(() => { for (const k of ['paco', 'jo', 'ra', 'guido', 'thor']) if (S[k] && !S[k].removed) S[k].remove(); ParkingSet.show(false); G.set = false; const r = placePos('cristiano') || player; player.x = r.x; player.z = r.z; player.h = 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
   },
 });
+
+// =====================================================================
+//  LE PARKING DE LA BANDE : un vrai lieu sur la carte (après le chapitre 1)
+//  On entre à pied par la ruelle (E), la bande traîne là, on ressort par où on est venu.
+// =====================================================================
+const Hangout = {
+  on: false, crew: [],
+  ready() { return G.story && save.story && (save.story.ch1 || 0) >= 5; },
+  enter() {
+    const P = ParkingSet; this.ret = placePos('cristiano');
+    Room.fade(() => {
+      P.show(true); this.on = true; const w = P.w.bind(P);
+      player.x = w(0, 9).x; player.z = w(0, 9).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      const mk = (x, z, look, h, name, lines) => { const q = npc(P.O.x + x, P.O.z + z, look); q.state = 'scripted'; q.getUp = function () { this.state = 'scripted'; }; q.h = h; q.hp = 99999; q.talk = { name, lines }; this.crew.push(q); return q; };
+      mk(-1.7, -8.55, { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true }, 0.35, 'paco', ['Le Grand Boss ? Personne l\'a jamais vu en vrai. Paraît.', 'Si t\'as besoin d\'un tuyau, demande à Paco.', 'T\'as vu la tête des Kings quand ils ont appris pour la Clé ? Hahaha.']);
+      mk(-0.2, -8.6, JO_LOOK, 0, 'josephy', ['Tu reviens déjà ? T\'as rien de mieux à faire, le zig ?', 'Touche pas à mon écharpe.', '… Content de te voir. Dis-le à personne.']);
+      mk(1.3, -8.55, { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' }, -0.35, 'raph', ['Le zig ! Bien ou bien ?', 'Mon frère t\'aime bien, tu sais. Il le dira jamais.', 'Big Boss de la ville… Hahaha, j\'adore.']);
+      mk(-3.4, -6.2, { skin3d: 'thor', female: false, shirt: '#7a1f1f', pants: '#333333', hairStyle: 'short' }, 0.6, 'thor', ['Une bière ? Ah non, j\'ai tout bu.', 'Je suis en retard ? Non… cette fois je suis en avance.', 'Il fait froid ici, non ? Ah, c\'est que moi.']);
+      notify('🅿 Le parking de la bande. Approche-toi de quelqu\'un et appuie sur E pour discuter.', '#ffd36b');
+    });
+  },
+  exit() {
+    Room.fade(() => { for (const q of this.crew) if (!q.removed) q.remove(); this.crew = []; ParkingSet.show(false); this.on = false; G.set = false; const r = this.ret || placePos('cristiano'); player.x = r.x; player.z = r.z; player.h = 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
+  },
+  update(dt) {
+    if (!this.on) return; ParkingSet.update(dt);
+    const tt = performance.now() / 1000; for (const [i, q] of this.crew.entries()) if (q.model) { if (Math.hypot(q.x - player.x, q.z - player.z) < 3.5) face(q, player.x, player.z); else q.model.root.rotation.x = -0.09 + Math.sin(tt * 1.5 + i) * 0.01; }
+    if (player.z - ParkingSet.O.z > 10.4 && !this.leaving) { this.leaving = true; this.exit(); setTimeout(() => this.leaving = false, 800); }
+  },
+};
+const _stadUpdH = Stadium.update;
+Stadium.update = function (dt) { _stadUpdH.call(this, dt); try { Hangout.update(dt); if (Hangout.ready() && PLACES.cristiano && !PLACES.cristiano.icon) { PLACES.cristiano.icon = '🅿'; PLACES.cristiano.color = '#ff2d55'; PLACES.cristiano.name = 'Parking de la bande (Cristiano)'; } } catch (e) { if (!Hangout.err) { Hangout.err = true; console.error('parking', e); } } };
+const _nearbyH = nearbyInteraction;
+nearbyInteraction = function () {
+  if (Hangout.on && !Missions.active) { for (const q of Hangout.crew) if (Math.hypot(q.x - player.x, q.z - player.z) < 2.2) { const ch = STORY.characters[q.talk.name]; return { label: 'Parler à ' + ch.name, fn: () => { face(q, player.x, player.z); Subs.say([SAY(q.talk.name, pick(q.talk.lines), { dur: 3 })]); } }; } return null; }
+  if (Hangout.ready() && !Missions.active && !player.vehicle) { const p = placePos('cristiano'); if (p && Math.hypot(player.x - p.x, player.z - p.z) < 9) return { label: '🅿 Entrer dans le parking de la bande', fn: () => Hangout.enter() }; }
+  return _nearbyH();
+};
 
 // l'épreuve démarre quand Josephsson a fini d'expliquer (10 h) : Story.update → Test.loop
 const _storyUpdT = Story.update;
@@ -8605,7 +8652,7 @@ Story.update = function (dt) {
   if (G.story && G.mode === 'play' && booted && save.story && save.story.ch1 === 4 && save.story.j10) { if ((this.tT = (this.tT || 0) - dt) <= 0) { this.tT = 0.4; try { Test.loop(dt); this.hud && this.hud(); } catch (e) { console.error('épreuve', e); } } return; }
   return _storyUpdT.call(this, dt);
 };
-window.__game.Test = Test; window.__game.Comp = Comp; window.__game.DrainSet = DrainSet;
+window.__game.Hangout = Hangout; window.__game.Test = Test; window.__game.Comp = Comp; window.__game.DrainSet = DrainSet;
 // ==== 19_city.js ====
 // =====================================================================
 //  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
