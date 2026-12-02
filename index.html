@@ -5813,7 +5813,7 @@ function frame(now) {
   handleKeys();
   if (G.ui) { if (BigMap.open) { if (fpsN % 30 === 0) BigMap.req(); } else renderFrame(); Input.pressed.clear(); Input.click = false; Input.mdx = Input.mdy = 0; return; }
   if (G.inside) { // dans la maison : le reste du monde est en pause
-    gameClock += dt; Env.update(dt); updatePlayerFoot(dt); if (Indoor) Indoor.update(dt); updateCamera(dt); camera.updateMatrixWorld(); updateFrustum();
+    gameClock += dt; Env.update(dt); updatePlayerFoot(dt); if (Indoor) Indoor.update(dt); indoorTick(dt); updateCamera(dt); camera.updateMatrixWorld(); updateFrustum();
     sky.position.copy(camera.position); HUD.update(dt); Audio.update(dt); renderFrame(); Input.pressed.clear(); Input.click = false; return;
   }
   gameClock += dt; Env.update(dt); Weather.update(dt);
@@ -7124,7 +7124,7 @@ const Districts = {
     save.zones = save.zones || []; const Z = ZONES.find(q => q.name === z); if (!Z) return;
     if (!save.zones.includes(z)) {
       save.zones.push(z); persist(); BigMap.base = null; Audio.play('checkpoint');
-      HUD.big('NOUVEAU QUARTIER', z.toUpperCase() + ' · ' + save.zones.length + '/' + ZONES.length, 3.5, '#ffd36b');
+      HUD.big('NOUVEAU QUARTIER', z.toUpperCase(), 3.5, '#ffd36b');
       if (save.zones.length > 1 && typeof Rep !== 'undefined') Rep.add(60, 'quartier');
     } else this.banner(z);
   },
@@ -7212,6 +7212,8 @@ const Story = {
     const show = G.story && this.obj && !Missions.active && !G.ui && !Cutscene.active && !Stadium.race;
     el.style.display = show ? '' : 'none'; if (show) el.innerHTML = `<span style="color:#ff6b8b">HISTOIRE · CHAPITRE 1</span><br>${this.obj}`;
     const gl = $('goalline'); if (gl && show) gl.style.display = 'none';
+    // l'objectif de l'histoire s'affiche aussi en haut de l'écran (comme une mission)
+    if (!Missions.active) { const plain = show ? this.obj.split('<br>')[0].replace(/<[^>]+>/g, '') : ''; HUD.objective(plain); }
   },
   update(dt) {
     if (!G.story || G.mode !== 'play' || !booted) { this.gps = null; return; }
@@ -7505,6 +7507,35 @@ const _stadUpd3 = Stadium.update;
 Stadium.update = function (dt) { _stadUpd3.call(this, dt); try { Story.update(dt); } catch (e) { if (!Story.err) { Story.err = true; console.error('histoire', e); } } };
 window.__game.Story = Story;
 window.__game.enterVehicle = enterVehicle; window.__game.Subs = Subs; window.__game.Cutscene = Cutscene; window.__game.BigMap = BigMap;
+
+// ---------- à l'intérieur (maison, magasins…) : le jeu continue à suivre l'histoire ----------
+function indoorTick(dt) {
+  try {
+    if (Guide.mesh) Guide.mesh.visible = false; const gd = $('gpsdist'); if (gd) gd.textContent = '';
+    Story.update(dt);
+    // passer la porte = sortir (avant, on pouvait marcher dans le vide)
+    const R = Indoor; if (!R || !R.spots || R.leaving) return;
+    const ex = R.spots.find(s => /^Sortir/.test(s.label) && !/cellule/.test(s.label)); if (!ex) return;
+    const dx = ex.x - R.O.x, dz = ex.z - R.O.z, L = Math.hypot(dx, dz) || 1, out = ((player.x - ex.x) * dx + (player.z - ex.z) * dz) / L;
+    if (out > 0.5) { R.leaving = true; ex.fn(); setTimeout(() => { R.leaving = false; }, 900); }
+  } catch (e) { if (!indoorTick.err) { indoorTick.err = true; console.error('intérieur', e); } }
+}
+// ---------- garage : réparer sa voiture ----------
+const _nearby7 = nearbyInteraction;
+nearbyInteraction = function () {
+  const pv = player.vehicle, P = PLACES.garage && PLACES.garage.pos;
+  if (pv && P && !Missions.active && Math.hypot(pv.x - P.x, pv.z - P.z) < 7) {
+    const hpF = pv.health / pv.C.health, cost = Math.round((1 - hpF) * 380 + (pv.deformed ? 50 : 0));
+    return { label: 'Garage : ranger' + (cost >= 5 ? ' · réparer (' + fmtMoney(cost) + ')' : ''), fn: () => {
+      if (cost < 5) return openGarage();
+      openPanel(`<h2>🔧 Ton garage</h2><p>${pv.md ? pv.md.name : pv.C.name} · état ${Math.round(hpF * 100)} %</p><button class="btn" data-a="fix">Réparer — ${fmtMoney(cost)}<small>Carrosserie et moteur comme neufs</small></button><button class="btn" data-a="store">Ranger la voiture</button>`, a => {
+        if (a === 'store') { closePanel(); return openGarage(); }
+        if (a === 'fix') { if (save.money < cost) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-cost, 'réparation'); repairVehicle(pv); closePanel(); notify('🔧 Voiture réparée.', '#8dffae'); }
+      });
+    } };
+  }
+  return _nearby7();
+};
 // ==== 19_city.js ====
 // =====================================================================
 //  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
