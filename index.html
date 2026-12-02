@@ -7318,7 +7318,7 @@ const Story = {
           S.enzo = npc(w.x, w.z, ENZO_LOOK); S.enzo.state = 'scripted'; S.enzo.getUp = function () { this.state = 'scripted'; this.vx = this.vz = 0; this.speed = 0; };
           S.case = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.5 }));
           const hand = p => p.model && p.model.el && p.model.el[1]; if (hand(S.enzo)) { S.case.position.set(0, -0.48, 0); hand(S.enzo).add(S.case); }
-          const tw = walkSpot(w.x, w.z, 12, 18) || { x: w.x + 12, z: w.z };
+          const tw = walkSpot(w.x, w.z, 5, 8) || { x: w.x + 6, z: w.z };
           S.thief = new Ped(tw.x, tw.z, { kind: 'npc', look: { female: false } }); S.thief.keep = true; S.thief.state = 'scripted';
           const ms = roadSpot(w.x, w.z, 8, 22, 1) || { x: w.x + 9, z: w.z, h: 0 };
           S.moto = new Vehicle('moto', ms.x, ms.z, ms.h, { kind: 'abandoned', locked: false, color: '#e63946', keep: true });
@@ -7328,7 +7328,7 @@ const Story = {
           S.shots = [
             { from: [5, 2.0, 5], to: [3.5, 1.8, 3.2], look: [0, 1.5, 0], dur: 3.2 },
             { from: [-3.5, 2.6, 3.5], to: [-2.5, 2.2, 2.4], look: [0, 1.1, 0], dur: 2.6 },
-            { from: [mx * 0.4 + 6, 7, mz * 0.4 + 6], to: [mx * 0.6 + 8, 9, mz * 0.6 + 4], look: [mx, 0.8, mz], dur: 3.6 },
+            { from: [-mx * 0.25 + mz * 0.15, 2.8, -mz * 0.25 - mx * 0.15], to: [-mx * 0.15 + mz * 0.2, 3.4, -mz * 0.15 - mx * 0.2], look: [mx, 0.9, mz], dur: 3.8 },
           ];
           Missions.active.S = S; player.lock = true;
         } },
@@ -7468,11 +7468,11 @@ const Story = {
 // ---------- étapes spéciales ----------
 // mise en scène du vol de la mallette (pendant la cinématique)
 STEPS.scene = {
-  start(s, c) { c.t = 0; c.snatch = false; c.mounted = false; const S = s.S; Cutscene.play(S.shots, S.at, () => { c.done = true; }); },
+  start(s, c) { c.t = 0; c.snatch = false; c.mounted = false; const S = s.S; HUD.bigT = 0.01; Wanted.stars && clearWanted(); Cutscene.play(S.shots, S.at, () => { c.done = true; }); },
   update(s, c, dt) {
     const S = s.S, th = S.thief, g = S.enzo; c.t += dt;
     const behind = { x: g.x - Math.sin(g.h) * 0.9, z: g.z - Math.cos(g.h) * 0.9 };
-    if (!c.snatch) { if (th.moveTo(behind.x, behind.z, 1.7, dt) < 0.5 || c.t > 3.2) this.snatch(S, c); }
+    if (!c.snatch) { const d = th.moveTo(behind.x, behind.z, 2.4, dt); if (c.t > 3.6 && d > 0.6) { th.x = behind.x; th.z = behind.z; } if (d < 0.6 || c.t > 3.8) this.snatch(S, c); }
     else if (!c.mounted) { if (th.moveTo(S.moto.x, S.moto.z, 5.8, dt) < 1.4 || c.t > 7) this.mount(S, c); }
     if (c.done) { if (!c.snatch) this.snatch(S, c); if (!c.mounted) this.mount(S, c); return true; }
     return false;
@@ -7653,7 +7653,7 @@ respawnAt = function (key) {
   if (save.outfit && save.outfit._home && !G.inside) { delete save.outfit._home; makePlayerModel(); }
 };
 const _report0 = reportCrime; reportCrime = function (type, x, z, o) { if (gameClock < (Wanted.grace || 0)) return; return _report0(type, x, z, o); };
-const _stars0 = applyStars; applyStars = function (def, msg) { if (gameClock < (Wanted.grace || 0) && !(Missions.active && Missions.active.def.kind === 'story')) return; return _stars0(def, msg); };
+const _stars0 = applyStars; applyStars = function (def, msg) { if (Missions.active && Missions.active.def.noCrime) return; if (gameClock < (Wanted.grace || 0) && !(Missions.active && Missions.active.def.kind === 'story')) return; return _stars0(def, msg); };
 
 // ---------- rejouer la mallette (depuis le retour à la maison) ----------
 Story.replay2 = function () {
@@ -8396,7 +8396,7 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
     try { if (!Device.mode0) Device.set('pc'); const dp = document.getElementById('devpick'); if (dp) dp.remove(); } catch (e) { }
     const lg = document.getElementById('login'); if (lg && !lg.classList.contains('hidden')) { try { Login.done(); } catch (e) { } }
     const b = document.getElementById('btnStory'); if (!b || b.offsetParent === null) return setTimeout(go, 250);
-    save = Object.assign(fresh(), {}); persist = function () { }; G.cine = cine;
+    save = Object.assign(fresh(), {}); persist = function () { }; G.cine = cine; try { Account.name = null; } catch (e) { }
     b.click();
   };
   setTimeout(go, 600);
