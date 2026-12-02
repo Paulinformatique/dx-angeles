@@ -2389,7 +2389,7 @@ class RealHuman {
       if (guard > 0.01 && !(s === 'Right' && pk > 0.2)) { aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), 0.9 * guard); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), 0.9 * guard); }
     }
   }
-  play(n, fade = 0.25) { const a = this.act[n] || this.act.idle; if (!a || a === this.cur) return; a.reset(); a.play(); a.setEffectiveWeight(1); if (this.cur) { this.cur.crossFadeTo(a, fade, false); } this.cur = a; }
+  play(n, fade = 0.25) { const a = this.act[n] || this.act.idle; if (!a || a === this.cur) return; if (!(a.isRunning() && a.getEffectiveWeight() > 0.05)) a.reset(); a.enabled = true; a.play(); a.setEffectiveWeight(1); if (this.cur) { this.cur.crossFadeTo(a, fade, false); } this.cur = a; }
   animate(dt, st) {
     const R = this.root, M = this.model; const sp = st.speed || 0;
     R.rotation.x = 0; M.rotation.set(0, this.rotY, 0); M.position.z = 0; let yOff = 0;
@@ -2399,7 +2399,7 @@ class RealHuman {
     else if (st.cower) { yOff = -0.5; M.rotation.x = 0.45 * (this.rotY ? -1 : 1); this.play('idle'); }
     else if (sp > 3.4) this.play('run'); else if (sp > 0.3) this.play('walk'); else this.play('idle');
     if (this.cur === this.act.walk) this.cur.timeScale = clamp(sp / 1.5, 0.6, 1.6); else if (this.cur === this.act.run) this.cur.timeScale = clamp(sp / 5.5, 0.75, 1.35); else if (this.cur) this.cur.timeScale = 1;
-    if (st.punch > 0) { const k = st.punch < 0.4 ? st.punch / 0.4 : 1 - (st.punch - 0.4) / 0.6; M.position.z = k * 0.25; M.rotation.y = this.rotY - k * 0.5; }
+    { const k0 = st.punch > 0 ? Math.sin(Math.min(1, st.punch) * Math.PI) : 0; this.lgS = (this.lgS || 0) + (k0 - (this.lgS || 0)) * Math.min(1, dt * 18); const k = this.lgS; if (k > 0.002) { M.position.z = k * 0.22; M.rotation.y = this.rotY - k * 0.45; } }
     if (st.air) yOff += 0.05;
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
@@ -3048,7 +3048,7 @@ function impact(v, imp, px, pz, other) {
   const now = gameClock; const C = v.C;
   if (now - (v.lastImpact || 0) > 0.15 || imp > (v.lastImp || 0) * 1.5) {
     v.lastImpact = now; v.lastImp = imp;
-    const dmg = Math.max(0, imp - 3.5) * 16 * C.dmgK; damageVehicle(v, dmg, px, pz, imp);
+    const pl = v.driver === player, dmg = Math.max(0, imp - (pl ? 5.5 : 3.5)) * (pl ? 8 : 16) * C.dmgK; // voiture du joueur plus solide damageVehicle(v, dmg, px, pz, imp);
     const vol = Audio.vol(px, pz, 140) * clamp(imp / 14, 0.15, 1); Audio.play(imp > 8 ? 'crash' : 'bump', vol);
     if (imp > 7) Particles.sparks(px, GROUND_Y + 0.5, pz, Math.min(20, imp | 0));
     if (v.driver === player) {
@@ -3751,12 +3751,27 @@ function aiTraffic(v, dt) {
   }
   // obstacles
   const ob = obstacleAhead(v, 28);
-  if (ob.who) {
+  let dodge = 0;
+  if (ob.who && fleeing) {
+    // en fuite : on contourne au lieu de s'arrêter derrière
+    const fx = Math.sin(v.h), fz = Math.cos(v.h), lat = (ob.who.x - v.x) * fz - (ob.who.z - v.z) * fx;
+    dodge = (lat > 0 ? -1 : 1) * clamp(1 - ob.d / 18, 0.15, 0.6); desired = Math.min(desired, Math.max(6, ob.d * 1.2));
+  } else if (ob.who) {
     desired = Math.min(desired, Math.max(0, (ob.d - 2.2) * 0.85));
     if (ob.d < 3 && v.speed < 1) { ai.blocked += dt; if ((ob.who === player || ob.who === player.vehicle) && ai.blocked > 2 && (ai.honkT -= dt) <= 0) { ai.honkT = rnd(2, 4); Audio.play('horn', Audio.vol(v.x, v.z, 70)); } }
     else ai.blocked = Math.max(0, ai.blocked - dt);
   } else ai.blocked = 0;
-  setInputs(v, ang, desired);
+  // joueur à contresens en face : on se serre à droite, on freine et on klaxonne
+  const pv = player.vehicle;
+  if (pv && pv !== v && !ai.racer && !fleeing && pv.speed > 4) {
+    const fx = Math.sin(v.h), fz = Math.cos(v.h), rx = pv.x - v.x, rz = pv.z - v.z, fd = rx * fx + rz * fz, lat = rx * fz - rz * fx;
+    const head = Math.sin(pv.h) * fx + Math.cos(pv.h) * fz;
+    if (fd > 3 && fd < 24 + (v.speed + pv.speed) * 1.2 && Math.abs(lat) < 4.2 && head < -0.45) {
+      const k = clamp(1 - Math.abs(lat) / 4.2, 0.25, 1); dodge = (lat > -1.2 ? -1 : 1) * 0.42 * k;
+      desired = Math.min(desired, Math.max(2, fd * 0.35)); if (!ai.dodgeHonk || gameClock - ai.dodgeHonk > 3) { ai.dodgeHonk = gameClock; Audio.play('horn', Audio.vol(v.x, v.z, 80)); }
+    }
+  }
+  setInputs(v, wrapA(ang + dodge), desired);
 }
 function updateTrafficAI(dt) {
   for (const v of vehicles) {
@@ -5616,12 +5631,12 @@ function drawMinimap() {
     g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#000'; g.stroke();
     if (txt) { g.fillStyle = '#000'; g.font = 'bold ' + (r * 1.3 | 0) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, sx, sy + 1); }
   };
-  for (const key in PLACES) { const P = PLACES[key]; if (P.icon && P.pos) blip(P.pos.x, P.pos.z, P.color, P.shop ? 8 : 12, P.icon === '⚑' ? 'C' : P.icon, false); }
+  for (const key in PLACES) { const P = PLACES[key]; if (!P.icon || !P.pos) continue; const dd = Math.hypot(P.pos.x - player.x, P.pos.z - player.z); if (P.shop ? dd > 70 : (A && dd > 90)) continue; blip(P.pos.x, P.pos.z, P.color, P.shop ? 7 : 10, P.icon === '⚑' ? 'C' : P.icon, false); } // carte allégée : magasins seulement tout près, lieux masqués pendant une mission
   for (const m of availableStory()) if (m._pos) blip(m._pos.x, m._pos.z, '#ffd23f', 13, '★', false);
-  for (const v2 of vehicles) if (v2.kind === 'police' && !v2.dead && v2.driver) blip(v2.x, v2.z, (performance.now() % 500) < 250 ? '#ff3b3b' : '#3b7bff', 6);
+  if (Wanted.stars) for (const v2 of vehicles) if (v2.kind === 'police' && !v2.dead && v2.driver) blip(v2.x, v2.z, (performance.now() % 500) < 250 ? '#ff3b3b' : '#3b7bff', 6);
   for (const p of peds) if (p.cop && !p.inCar && !p.dead && Wanted.stars) blip(p.x, p.z, '#4fa3ff', 4);
   if (heli) blip(heli.x, heli.z, '#ff3b3b', 9, 'H');
-  for (const v2 of vehicles) if (v2.owned && v2 !== player.vehicle && !v2.dead) blip(v2.x, v2.z, '#8dffae', 6);
+  if (!A) for (const v2 of vehicles) if (v2.owned && v2 !== player.vehicle && !v2.dead && Math.hypot(v2.x - player.x, v2.z - player.z) < 120) blip(v2.x, v2.z, '#8dffae', 5);
   if (A) { if (A.tracked && !A.tracked.removed) blip(A.tracked.x, A.tracked.z, '#ffd23f', 9, '', true); if (A.tgt) blip(A.tgt.x, A.tgt.z, '#ffd23f', 10, '', true); if (Race.st) for (const r of Race.st.racers) if (!r.v.removed) blip(r.v.x, r.v.z, '#ff7a3d', 6); }
   if (HUD.waypoint) blip(HUD.waypoint.x, HUD.waypoint.z, '#c56cf0', 9, '', true);
   else if (!A && HUD.gps && HUD.gps.story) blip(HUD.gps.x, HUD.gps.z, '#ffd23f', 10, '', true);
@@ -5678,9 +5693,9 @@ const BigMap = {
     const dot = (x, z, col, r, txt, label) => { const [sx, sy] = this.w2s(x, z); g.beginPath(); g.arc(sx, sy, r * devicePixelRatio, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = '#000'; g.stroke(); if (txt) { g.fillStyle = '#000'; g.font = 'bold ' + (r * 1.2 * devicePixelRatio | 0) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, sx, sy + 1); } if (label) { g.fillStyle = '#fff'; g.font = 'bold ' + (12 * devicePixelRatio) + 'px Arial'; g.textAlign = 'left'; g.fillText(label, sx + r * devicePixelRatio + 5, sy); } };
     for (const z of ZONES) { const a = ll2w((z.n + z.s) / 2, (z.w + z.e) / 2); const [sx, sy] = this.w2s(a.x, a.z); const seen = (save.zones || []).includes(z.name); g.font = 'italic 900 ' + Math.round((seen ? 17 : 14) * devicePixelRatio) + 'px Arial'; g.textAlign = 'center'; g.lineWidth = 4 * devicePixelRatio; g.strokeStyle = 'rgba(10,14,20,.85)'; const t = seen ? z.name.toUpperCase() : '??? — à découvrir'; g.strokeText(t, sx, sy); g.fillStyle = seen ? 'rgba(255,211,107,.95)' : 'rgba(255,255,255,.45)'; g.fillText(t, sx, sy); }
     for (const d of DISTRICTS) { const a = ll2w((d.n + d.s) / 2, (d.w + d.e) / 2); const [sx, sy] = this.w2s(a.x, a.z); if (!d.open) { g.fillStyle = 'rgba(255,255,255,.45)'; g.font = 'bold ' + (14 * devicePixelRatio) + 'px Arial'; g.textAlign = 'center'; g.fillText(d.name + ' — bientôt', sx, sy); } }
-    for (const key in PLACES) { const P = PLACES[key]; if (!P.icon || !P.pos) continue; if (P.shop && this.k < 0.22) continue; if (P.shop) dot(P.pos.x, P.pos.z, P.color, 8, P.icon, this.k > 0.9 ? P.shopName : ''); else dot(P.pos.x, P.pos.z, P.color, 11, P.icon === '⚑' ? 'C' : P.icon, P.name); }
+    for (const key in PLACES) { const P = PLACES[key]; if (!P.icon || !P.pos) continue; if (P.shop && this.k < 0.75) continue; if (P.shop) dot(P.pos.x, P.pos.z, P.color, 8, P.icon, this.k > 0.9 ? P.shopName : ''); else dot(P.pos.x, P.pos.z, P.color, 11, P.icon === '⚑' ? 'C' : P.icon, this.k > 0.45 ? P.name : ''); }
     for (const m of availableStory()) if (m._pos) dot(m._pos.x, m._pos.z, '#ffd23f', 12, '★', m.title);
-    for (const v of vehicles) if (v.owned && !v.dead) dot(v.x, v.z, '#8dffae', 6);
+    if (this.k > 0.45) for (const v of vehicles) if (v.owned && !v.dead) dot(v.x, v.z, '#8dffae', 6);
     if (HUD.waypoint) dot(HUD.waypoint.x, HUD.waypoint.z, '#c56cf0', 10, '', 'Repère');
     const A = Missions.active; if (A && A.tgt) dot(A.tgt.x, A.tgt.z, '#ffd23f', 10, '', 'Objectif');
     if (A && A.hint) { const [sx, sy] = this.w2s(A.hint.x, A.hint.z); g.beginPath(); g.arc(sx, sy, A.hint.r * K, 0, TAU); g.fillStyle = 'rgba(255,210,63,.22)'; g.fill(); }
@@ -7312,7 +7327,10 @@ Guide.pointer = function (T) {
   if (!T || Cutscene.active) { el.style.display = 'none'; return; }
   const v = new THREE.Vector3(T.x, GROUND_Y + 2, T.z).project(camera), W = innerWidth, H = innerHeight;
   const on = v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.88;
-  if (on) { el.style.display = 'none'; return; }
+  if (on) { // cible à l'écran : le triangle reste, posé au-dessus de la cible (sauf si le ▼ suit déjà une cible mobile)
+    if (trk) { el.style.display = 'none'; return; }
+    const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H - 34, d = Math.hypot(T.x - player.x, T.z - player.z);
+    el.style.display = ''; el.style.transform = `translate(${sx - 16}px, ${sy - 15}px)`; el.querySelector('.qa').style.transform = 'rotate(3.1416rad)'; el.querySelector('.qd').textContent = d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'; return; }
   let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -y; } const a = Math.atan2(-y, x), m = Math.max(Math.abs(Math.cos(a)) / 0.9, Math.abs(Math.sin(a)) / 0.8);
   const sx = W / 2 + Math.cos(a) / m * W / 2, sy = H / 2 + Math.sin(a) / m * H / 2, d = Math.hypot(T.x - player.x, T.z - player.z);
   el.style.display = ''; el.style.transform = `translate(${sx - 16}px, ${sy - 15}px)`; el.querySelector('.qa').style.transform = `rotate(${a + Math.PI / 2}rad)`; el.querySelector('.qd').textContent = d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
@@ -7592,7 +7610,7 @@ STEPS.scene = {
     Subs.say([{ who: 'enzo', text: 'HÉ ! MA MALLETTE !', dur: 1.8 }]);
   },
   mount(S, c) {
-    c.mounted = true; const th = S.thief, v = S.moto; th.x = v.x; th.z = v.z; th.enterVehicle(v); v.kind = 'traffic'; v.keep = true; setupTrafficAI(v, { spdK: 0.9, flee: 999, seed: Math.random() * 999 });
+    c.mounted = true; const th = S.thief, v = S.moto; th.x = v.x; th.z = v.z; th.enterVehicle(v); v.kind = 'traffic'; v.keep = true; setupTrafficAI(v, { spdK: 1.25, flee: 999, seed: Math.random() * 999 });
     Audio.play('door', 0.5);
   },
 };
@@ -7608,7 +7626,7 @@ STEPS.chase = {
       if (th.state === 'knocked') return this.brawl(S, c);
       if (c.t > 7 || d < 7) {
         const sp = roadSpot(th.x, th.z, 3, 25, 1);
-        if (sp) { const v = new Vehicle('moto', sp.x, sp.z, sp.h, { kind: 'traffic', locked: false, color: '#e63946' }); v.keep = true; th.x = v.x; th.z = v.z; th.enterVehicle(v); setupTrafficAI(v, { spdK: 1.05, flee: 999, seed: Math.random() * 999 }); S.moto = v; v.health = v.C.health; c.ph = 'moto'; c.ram = 0;
+        if (sp) { const v = new Vehicle('moto', sp.x, sp.z, sp.h, { kind: 'traffic', locked: false, color: '#e63946' }); v.keep = true; th.x = v.x; th.z = v.z; th.enterVehicle(v); setupTrafficAI(v, { spdK: 1.3, flee: 999, seed: Math.random() * 999 }); S.moto = v; v.health = v.C.health; c.ph = 'moto'; c.ram = 0;
           notify('🛵 Il saute sur un scooter ! Prends la voiture noire et percute-le !', '#ff5a3c'); Missions.objective('Percute le scooter du voleur pour le faire tomber'); }
       }
       if (d > 200) { Missions.fail('Le voleur s\'est échappé.'); return false; }
