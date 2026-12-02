@@ -12,7 +12,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hidden{display:none!important}
 .sh{text-shadow:0 2px 0 #000,0 0 6px #000}
-#hud{position:fixed;inset:0;pointer-events:none}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:1}
 #topright{position:absolute;top:16px;right:22px;text-align:right}
 #clock{font-size:14px;font-weight:700;letter-spacing:1px;opacity:.9}
 #money{font-size:30px;font-weight:900;color:#8dffae;font-variant-numeric:tabular-nums}
@@ -56,7 +56,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
 #subtitle{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:max-content;max-width:min(860px,86vw);text-align:center;font-size:clamp(15px,2.1vw,21px);font-weight:600;line-height:1.35;z-index:46;box-sizing:border-box}
 #subtitle:not(:empty){background:rgba(0,0,0,.62);padding:9px 16px;border-radius:10px}
 body:has(#letterbox.on) #subtitle,body.cine #subtitle{bottom:max(6px,1.2vh)!important;z-index:60!important;background:transparent!important;max-width:92vw;font-size:clamp(14px,1.9vw,20px);text-shadow:0 1px 2px #000}
-#letterbox{z-index:50}
+#letterbox{z-index:0}
 body.cine #objective,body.cine #camhint,body.cine #mmwrap,body.cine #speedo,body.cine #topright,body.cine #radio,body.cine #timer,body.cine #prompt,body.cine #gpsdist,body.cine #questarrow{visibility:hidden!important}
 body.cine #notify{top:calc(max(64px,11vh) + 10px)}
 #subtitle b{font-weight:900}
