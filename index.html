@@ -2296,7 +2296,10 @@ function prepHumans(mi, rp, so) {
 
 // ---------- skins uniques (modèles .glb riggés : Guido, le voleur, les gangsters, le vieux) ----------
 // gang = le mafieux au chapeau (c'est le skin de Guido) ; handAt = où il tient les objets (ses bras restent en pose « compte les billets »)
-const SKINS = { gang: 1.8, thief: 1.78, joseph: 1.88 }; const SKIN_HAND = { gang: [0, 1.02, 0.26] };
+const SKINS = { gang: 1.8, thief: 1.78, joseph: 1.88 };
+// la bande de Guido (pas encore dans l'histoire : chargés seulement dans la vitrine ?cine=3)
+const SKINS_LATER = { josephy: 1.86, raph: 1.84, thor: 1.82 };
+if (new URLSearchParams(location.search).get('cine') === '3') Object.assign(SKINS, SKINS_LATER); const SKIN_HAND = { gang: [0, 1.02, 0.26] };
 async function loadSkins() {
   const R = Remote.rtSrc; if (!R || Remote.skinsLoading) return; Remote.skinsLoading = true;
   // téléchargements en parallèle, préparation dès qu'un skin arrive
@@ -2366,6 +2369,22 @@ class RealHuman {
     for (const k in A.clips) if (A.clips[k]) this.act[k] = this.mixer.clipAction(A.clips[k]);
     this.cur = null; this.play('idle'); this.acc = 0; this.punchT = 0; this.mixer.update(Math.random() * 2);
   }
+  // coups de poing / garde pour les skins : on oriente les bras par-dessus l'animation
+  armPose(st) {
+    const pk = st.punch > 0 ? (st.punch < 0.4 ? st.punch / 0.4 : 1 - (st.punch - 0.4) / 0.6) : 0, guard = st.fight ? 1 : 0;
+    if (!pk && !guard) return;
+    if (!this.bones) { this.bones = {}; this.model.traverse(b => { if (b.isBone) { const m = b.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) this.bones[m[1] + m[2]] = b; } }); }
+    const B = this.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
+    this.root.updateMatrixWorld(true);
+    const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())), up = new THREE.Vector3(0, 1, 0);
+    const aim = (b, c, dir, w) => { if (w <= 0) return; b.updateWorldMatrix(true, false); const p0 = b.getWorldPosition(new THREE.Vector3()), p1 = c.getWorldPosition(new THREE.Vector3()); const cur = p1.sub(p0).normalize(); const q = new THREE.Quaternion().setFromUnitVectors(cur, dir.clone().normalize()); q.slerp(new THREE.Quaternion(), 1 - w); const bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.copy(pw.invert().multiply(q.multiply(bw))); b.updateWorldMatrix(false, true); };
+    for (const s of ['Left', 'Right']) {
+      const side = new THREE.Vector3().crossVectors(up, fw).multiplyScalar(s === 'Left' ? 1 : -1);
+      const A = B[s + 'Arm'], F = B[s + 'ForeArm'], H = B[s + 'Hand']; if (!A || !F || !H) continue;
+      if (s === 'Right' && pk > 0) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1)), Math.min(1, pk * 1.4)); }
+      else if (guard) { aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), 0.9); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), 0.9); }
+    }
+  }
   play(n, fade = 0.25) { const a = this.act[n] || this.act.idle; if (!a || a === this.cur) return; a.reset(); a.play(); a.setEffectiveWeight(1); if (this.cur) { this.cur.crossFadeTo(a, fade, false); } this.cur = a; }
   animate(dt, st) {
     const R = this.root, M = this.model; const sp = st.speed || 0;
@@ -2381,6 +2400,7 @@ class RealHuman {
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
     if (!far || this.acc > 0.1) { this.mixer.update(this.acc); this.acc = 0; }
+    if (this.handBone && !far) this.armPose(st);
     if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); if (this.spineBone) { const p = this.spineBone.localToWorld(this.handOff.clone()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.48, p.z); } else { const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); } }
   }
 }
@@ -8495,7 +8515,7 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
   const q = new URLSearchParams(location.search), cine = +q.get('cine'); if (!cine) return;
   persist = function () { }; acctHook = () => true; try { Account.sync = () => { }; Account.touch = () => { }; } catch (e) { } try { Presence.begin = () => { }; } catch (e) { }
   saveNow = function () { };
-  const fresh = () => ({ money: 900, garage: [], story: { done: {}, ch1: cine === 1 ? 0 : 2, f0: 0 }, settings: { quality: 'high', volume: 0.8 }, stats: { stolen: 0, firstSeen: Date.now() }, furniture: cine === 2 ? { lamp: true, plants: true, nightstand: true } : {}, zones: ['Kujota'], career: { c1: true }, cine: true, resetMallette1: 1, resetMallette2: 1 });
+  const fresh = () => ({ money: 900, garage: [], story: { done: {}, ch1: cine === 1 ? 0 : cine === 3 ? 5 : 2, f0: 0 }, settings: { quality: 'high', volume: 0.8 }, stats: { stolen: 0, firstSeen: Date.now() }, furniture: cine >= 2 ? { lamp: true, plants: true, nightstand: true } : {}, zones: ['Kujota'], career: { c1: true }, cine: true, resetMallette1: 1, resetMallette2: 1 });
   let tries = 0; const go = () => {
     if (++tries > 80) return;
     try { if (!Device.mode0) Device.set('pc'); const dp = document.getElementById('devpick'); if (dp) dp.remove(); } catch (e) { }
@@ -8509,6 +8529,44 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
     b.click();
   };
   setTimeout(go, 600);
+})();
+
+// ---------- vitrine des persos (?cine=3) : tous les skins côte à côte, animation par animation ----------
+(() => {
+  if (new URLSearchParams(location.search).get('cine') !== '3') return;
+  const LIST = [['gang', 'Guido'], ['thief', 'Le voleur'], ['joseph', 'Paco'], ['josephy', 'Josephsson'], ['raph', 'Raphasson'], ['thor', 'Thorfun']];
+  const ANIMS = [['idle', 'Immobile'], ['walk', 'Marche'], ['run', 'Course'], ['punch', 'Coup de poing'], ['fight', 'En garde'], ['sit', 'Assis'], ['lie', 'K.O. au sol']];
+  const V = { on: false, t: 0, models: [], ai: 0 };
+  window.__game.Vitrine = V;
+  const start = () => {
+    const c = { x: player.x + Math.sin(player.h || 0) * 6, z: player.z + Math.cos(player.h || 0) * 6 };
+    for (const p of [...peds]) if (!p.keep && Math.hypot(p.x - c.x, p.z - c.z) < 30) p.remove();
+    LIST.forEach(([k, n], i) => {
+      if (!Remote.humans[k]) return; const m = new RealHuman(k, { noTint: true }); const x = c.x + (i - (LIST.length - 1) / 2) * 1.35;
+      m.root.position.set(x, GROUND_Y, c.z); m.root.rotation.y = 0; scene.add(m.root);
+      const lab = document.createElement('div'); lab.textContent = n; lab.style.cssText = 'position:fixed;z-index:30;font:800 15px system-ui;color:#fff;text-shadow:0 2px 4px #000;transform:translate(-50%,0);pointer-events:none';
+      document.body.appendChild(lab); V.models.push({ m, lab, x, z: c.z });
+    });
+    const tt = document.createElement('div'); tt.id = 'vitrineT'; tt.style.cssText = 'position:fixed;z-index:30;left:50%;top:12%;transform:translateX(-50%);font:900 30px system-ui;color:#ffd23f;text-shadow:0 2px 6px #000;pointer-events:none'; document.body.appendChild(tt);
+    V.c = c; V.on = true; player.model.root.visible = false; player.lock = true;
+    Cutscene.play([{ from: [0, 1.6, 7.2], to: [0, 1.6, 7.2], look: [0, 1.0, 0], dur: 9999 }], c, () => { });
+    document.querySelectorAll('#hud,#minimap,#letterbox').forEach(e => e.style.visibility = 'hidden');
+  };
+  const _u = Stadium.update;
+  Stadium.update = function (dt) {
+    _u.call(this, dt);
+    try {
+      if (G.mode !== 'play') return;
+      if (!V.on) { if (LIST.every(([k]) => Remote.humans[k]) || (V.wait = (V.wait || 0) + dt) > 25) start(); return; }
+      V.t += dt; const D = 2.2; V.ai = Math.floor(V.t / D) % ANIMS.length; const [a, lbl] = ANIMS[V.ai], k = (V.t % D) / D;
+      document.getElementById('vitrineT').textContent = lbl;
+      for (const o of V.models) {
+        const st = { speed: a === 'walk' ? 1.6 : a === 'run' ? 5.5 : 0, punch: a === 'punch' ? (k * 2) % 1 + 0.001 : 0, fight: a === 'fight' || a === 'punch', sit: a === 'sit', lie: a === 'lie' };
+        o.m.root.position.set(o.x, GROUND_Y, o.z); o.m.animate(dt, st);
+        const v = new THREE.Vector3(o.x, GROUND_Y + 2.1, o.z).project(camera); o.lab.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; o.lab.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+      }
+    } catch (e) { if (!V.err) { V.err = 1; console.error('vitrine', e); } }
+  };
 })();
 </script>
 </body>
