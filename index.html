@@ -8394,8 +8394,12 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
   let tries = 0; const go = () => {
     if (++tries > 80) return;
     try { if (!Device.mode0) Device.set('pc'); const dp = document.getElementById('devpick'); if (dp) dp.remove(); } catch (e) { }
+    // attendre que la reconnexion automatique d'un compte soit finie (sinon elle remplacerait la sauvegarde de démo)
+    let hasSess = false; try { hasSess = !!localStorage.getItem(Account.LS_SESSION); } catch (e) { }
+    if (hasSess && !Account.name && tries < 40) return setTimeout(go, 250);
     const lg = document.getElementById('login'); if (lg && !lg.classList.contains('hidden')) { try { Login.done(); } catch (e) { } }
     const b = document.getElementById('btnStory'); if (!b || b.offsetParent === null) return setTimeout(go, 250);
+    try { Login.done = function () { }; Account.resume = async () => false; } catch (e) { }
     save = Object.assign(fresh(), {}); persist = function () { }; G.cine = cine; try { Account.name = null; } catch (e) { }
     b.click();
   };
