@@ -282,11 +282,11 @@ body.mobile #minimap{transform:scale(.8);transform-origin:top left}
     <div class="mright">
       <div class="pcard" id="pcard"></div>
       <div class="ncard"><div class="nt">NOUVEAU</div>
-        <div>🏠 Ta maison dans la ville — commence en studio, déménage plus tard</div>
-        <div>🛋 Magasins de meubles, 👕 vêtements, 🛒 supérettes, 🍔 fast-foods</div>
-        <div>🚓 Police plus coriace : sème-la si tu peux</div>
-        <div>🪖 Militaires devant les banques</div>
-        <div>🚕 Taxis, vans, camions de pompiers…</div>
+        <div>📖 Mode histoire : chapitre 1, la Famille DX et Guido</div>
+        <div>🗺 20 quartiers à découvrir (la carte est grise au début)</div>
+        <div>⭐ Réputation, carrière, garage d'occasion, commerces</div>
+        <div>🏁 Arena : championnats et rivaux (Kaimaxus…)</div>
+        <div>🎰 Casino, mini-jeux, boulots de service, tatoueur</div>
       </div>
     </div>
   </div>
@@ -5669,7 +5669,7 @@ const Ferris = {
 function handleKeys() {
   const hit = k => Input.hit(k);
   if (hit('escape') || hit('p')) {
-    if (BigMap.open) BigMap.toggle(); else if (!$('panel').classList.contains('hidden')) closePanel(); else if (!Cutscene.active) openPause();
+    if (BigMap.open) BigMap.toggle(); else if (!$('panel').classList.contains('hidden')) closePanel(); else if (Cutscene.active) { Subs.clear(); Cutscene.i = Cutscene.shots.length; } else openPause();
     return;
   }
   if (hit('m') || hit('Semicolon') && false) { if (!G.ui || BigMap.open) BigMap.toggle(); return; }
@@ -5903,7 +5903,7 @@ const Touch = {
         <button data-k="Space" data-hold="1" data-key=" " class="b-jump">⤒<small class="onfoot">sauter</small><small class="incar">drift</small></button>
         <button data-k="KeyG" data-key="g" class="b-hit onfoot">👊<small>frapper</small></button>
         <button data-k="ShiftLeft" data-hold="1" data-key="shift" class="b-run onfoot">»<small>sprint</small></button>
-        <button data-k="KeyE" data-key="e" class="b-e">E</button>
+        <button data-k="KeyE" data-hold="1" data-key="e" class="b-e">E</button>
         <button data-k="KeyH" data-key="h" class="b-horn incar">📢</button>
         <button data-k="KeyN" data-key="n" class="b-nitro incar">🔥</button>
       </div>
@@ -5975,9 +5975,9 @@ const Presence = {
     this.topic = this.BASE + id; this.lastT = performance.now();
     let lib; try { lib = await Cloud.mqtt(); } catch (e) { return; }
     try {
-      this.client = lib.connect(Cloud.BROKERS[0], { reconnectPeriod: 8000, keepalive: 30, clientId: 'sdp_' + Math.random().toString(36).slice(2, 10), will: { topic: this.topic, payload: JSON.stringify({ ...this.rec, online: false }), retain: true, qos: 1 } });
-      this.client.on('connect', () => this.push());
-      this.client.on('error', () => { });
+      // publié sur les deux serveurs : le data log marche même si l'un est en panne
+      this.clients = Cloud.BROKERS.map(u => { const c = lib.connect(u, { reconnectPeriod: 8000, keepalive: 30, clientId: 'sdp_' + Math.random().toString(36).slice(2, 10), will: { topic: this.topic, payload: JSON.stringify({ ...this.rec, online: false }), retain: true, qos: 1 } }); c.on('connect', () => this.push()); c.on('error', () => { }); return c; });
+      this.client = this.clients[0];
     } catch (e) { }
     this.timer = setInterval(() => this.tick(), 20000);
     addEventListener('pagehide', () => { this.tick(); this.push(false); });
@@ -5988,22 +5988,25 @@ const Presence = {
     if (document.visibilityState === 'visible') { const d = (t - this.lastT) / 1000; this.rec.play += d; save.stats.play = this.rec.play; }
     this.lastT = t; this.rec.last = Date.now(); this.push();
   },
-  push(online = true) { if (!this.client || !this.client.connected) return; try { this.client.publish(this.topic, JSON.stringify({ ...this.rec, online }), { qos: 1, retain: true }); } catch (e) { } },
+  push(online = true) { for (const c of this.clients || []) { if (!c.connected) continue; try { c.publish(this.topic, JSON.stringify({ ...this.rec, online }), { qos: 1, retain: true }); } catch (e) { } } },
 };
 
 // ---------- panneau admin en direct ----------
 const DataLog = {
   sub: null, list: {}, iv: 0,
+  // la liste reste en mémoire et la connexion reste ouverte : rouvrir le panneau ne la vide plus
   async open() {
-    this.list = {};
-    const lib = await Cloud.mqtt().catch(() => null);
-    if (lib && !this.sub) {
-      this.sub = lib.connect(Cloud.BROKERS[0], { reconnectPeriod: 5000, clientId: 'sda_' + Math.random().toString(36).slice(2, 10) });
-      this.sub.on('connect', () => this.sub.subscribe(Presence.BASE + '+', { qos: 1 }));
-      this.sub.on('message', (t, p) => { try { const r = JSON.parse(new TextDecoder().decode(p)); if (r && r.id) this.list[r.id] = r; } catch (e) { } this.render(); });
-    }
     this.render(true);
-    clearInterval(this.iv); this.iv = setInterval(() => { if ($('panel').classList.contains('hidden') || !$('dlog')) { clearInterval(this.iv); if (this.sub) { try { this.sub.end(true); } catch (e) { } this.sub = null; } return; } this.render(); }, 3000);
+    const lib = await Cloud.mqtt().catch(() => null);
+    if (lib && (!this.sub || (!this.sub.connected && !this.sub.reconnecting))) {
+      if (this.sub) { try { this.sub.end(true); } catch (e) { } }
+      const bi = this.bi || 0; this.sub = lib.connect(Cloud.BROKERS[bi % Cloud.BROKERS.length], { reconnectPeriod: 5000, connectTimeout: 8000, clientId: 'sda_' + Math.random().toString(36).slice(2, 10) });
+      this.sub.on('connect', () => this.sub.subscribe(Presence.BASE + '+', { qos: 1 }));
+      this.sub.on('message', (t, p) => { try { const r = JSON.parse(new TextDecoder().decode(p)); if (r && r.id) this.list[r.id] = r; } catch (e) { } if ($('dlog')) this.render(); });
+      // serveur muet au bout de 9 s : on essaie l'autre
+      const me = this.sub; setTimeout(() => { if (this.sub === me && !me.connected && Cloud.BROKERS.length > 1) { this.bi = bi + 1; try { me.end(true); } catch (e) { } this.sub = null; if ($('dlog')) this.open(); } }, 9000);
+    }
+    clearInterval(this.iv); this.iv = setInterval(() => { if ($('panel').classList.contains('hidden') || !$('dlog')) { clearInterval(this.iv); return; } this.render(); }, 3000);
   },
   render(first) {
     const now = Date.now(), fmtD = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; };
@@ -7234,6 +7237,7 @@ const Story = {
     if (!Missions.active) { const plain = show ? '📖 ' + this.obj.split('<br>')[0].replace(/<[^>]+>/g, '') : ''; HUD.objective(plain); if (show && plain !== this.lastObj) { this.lastObj = plain; const hint = this.obj.split('<br>')[1]; if (hint) notify(hint.replace(/<[^>]+>/g, ''), '#ffd36b'); } }
   },
   update(dt) {
+    if (G.mode === 'play' && !G.inside && save.outfit && save.outfit._home) { delete save.outfit._home; persist(); makePlayerModel(); }
     if (!G.story || G.mode !== 'play' || !booted) { this.gps = null; return; }
     if ((this.t -= dt) > 0) return; this.t = 0.5; this.hud();
     if (Missions.active || Cutscene.active || Stadium.race) return;
@@ -7533,6 +7537,8 @@ function indoorTick(dt) {
   try {
     if (Guide.mesh) Guide.mesh.visible = false; const gd = $('gpsdist'); if (gd) gd.textContent = '';
     Story.update(dt);
+    // sécurité : « à l'intérieur » mais loin de la pièce = état cassé, on répare
+    if (Indoor && Indoor.O && Math.hypot(player.x - Indoor.O.x, player.z - Indoor.O.z) > 80) { for (const L of Indoor.lights || []) L.visible = false; if (Indoor.root) Indoor.root.visible = false; G.inside = false; Indoor = null; return; }
     // passer la porte = sortir (avant, on pouvait marcher dans le vide)
     const R = Indoor; if (!R || !R.spots || R.leaving) return;
     const ex = R.spots.find(s => /^Sortir/.test(s.label) && !/cellule/.test(s.label)); if (!ex) return;
@@ -7581,6 +7587,8 @@ const _hOut = House.goOut; House.goOut = function () { Coat.on(); return _hOut.c
 // ---------- après une mort ou une arrestation : 30 s de répit, plus de poursuite fantôme ----------
 const _respawn0 = respawnAt;
 respawnAt = function (key) {
+  // mort / arrestation à l'intérieur : on sort proprement de la pièce (sinon le monde restait en pause)
+  if (G.inside && Indoor) { for (const L of Indoor.lights || []) L.visible = false; if (Indoor.root) Indoor.root.visible = false; G.inside = false; Indoor = null; }
   _respawn0(key); Wanted.grace = gameClock + 30; clearWanted(); Wanted.lastSeen = null;
   for (const v of [...vehicles]) if (v.kind === 'police' && v.driver && v.driver !== player && Math.hypot(v.x - player.x, v.z - player.z) < 300) { if (v.driver.remove) v.driver.remove(); v.remove(); }
   if (typeof heli !== 'undefined' && heli) heli.leaving = true;
@@ -7737,7 +7745,7 @@ const Dogs = {
 const Beach = {
   done: new Set(), t: 2, actors: [],
   update(dt) {
-    for (const a of this.actors) { a.ph += dt * a.sp; if (a.kind === 'surf') { a.g.position.y = WATER_Y + 0.05 + Math.sin(a.ph) * 0.18; a.g.rotation.z = Math.sin(a.ph * 0.7) * 0.12; a.g.position.x = a.x + Math.sin(a.ph * 0.2) * 3; } if (a.kind === 'volley') { a.h.root.position.y = Math.max(0, Math.sin(a.ph)) * 0.5; a.h.animate(dt, { speed: 0, punch: Math.sin(a.ph) > 0.9 ? 0.4 : 0 }); } }
+    for (const a of this.actors) { const ax = a.kind === 'surf' ? a.x : a.h.root.position.x, az = a.kind === 'surf' ? a.g.position.z : a.h.root.position.z; if (Math.abs(ax - player.x) > 160 || Math.abs(az - player.z) > 160) continue; a.ph += dt * a.sp; if (a.kind === 'surf') { a.g.position.y = WATER_Y + 0.05 + Math.sin(a.ph) * 0.18; a.g.rotation.z = Math.sin(a.ph * 0.7) * 0.12; a.g.position.x = a.x + Math.sin(a.ph * 0.2) * 3; } if (a.kind === 'volley') { a.h.root.position.y = Math.max(0, Math.sin(a.ph)) * 0.5; a.h.animate(dt, { speed: 0, punch: Math.sin(a.ph) > 0.9 ? 0.4 : 0 }); } }
     if (this.ball) { this.ball.ph += dt * 1.7; const k = (Math.sin(this.ball.ph) + 1) / 2; this.ball.m.position.set(this.ball.a.x + (this.ball.b.x - this.ball.a.x) * k, GROUND_Y + 1.2 + Math.abs(Math.cos(this.ball.ph)) * 3, this.ball.a.z + (this.ball.b.z - this.ball.a.z) * k); }
     if ((this.t -= dt) > 0) return; this.t = 3; if (G.inside || player.x > 29000) return;
     for (const A of World.areas) {
@@ -8055,6 +8063,7 @@ Shops.room = function (type) { const had = !!this.rooms[type], r = _shopRoom2.ca
 const _stadUpd4 = Stadium.update;
 Stadium.update = function (dt) { _stadUpd4.call(this, dt); try { if (G.mode !== 'play') return; Grenades.update(dt); FireSpots.update(dt); Buses.update(dt); Birds.update(dt); Dogs.update(dt); Beach.update(dt); } catch (e) { if (!Grenades.err) { Grenades.err = true; console.error('ville', e); } } };
 window.__game.City = { Birds, Dogs, Beach, Buses, Inst, Casino, Mini, CityJobs, Photo, CHEATS, FireSpots, Grenades };
+Object.assign(window.__game, { hurtPlayer, busted: () => busted(), EVENTS, nearbyInteraction: () => nearbyInteraction(), applyStars: (n) => applyStars({ min: n, label: 'test' }), get Wanted2() { return Wanted; } });
 </script>
 </body>
 </html>
