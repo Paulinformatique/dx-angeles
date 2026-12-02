@@ -7427,6 +7427,7 @@ const Story = {
     if (s === 1) return this.furnish();
     if (s === 2) return this.preChase();
     if (s === 3) return this.rdv();
+    if (s === 4 && save.story.j10) { this.setObj('À suivre : l\'énigme de Josephsson'); return; }
     if (s === 4) { this.setObj('Demain <b>10 h</b> : Josephsson t\'attend devant chez toi pour ton épreuve<br><small style="font-weight:600;opacity:.8">Dors chez toi pour passer la nuit</small>', homeDoor()); return; } // l'épreuve (énigme à deux avec Josephsson) : à écrire ensemble
     if (s === 5) { this.obj = ''; this.gps = null; }
   },
@@ -7877,54 +7878,54 @@ const ParkingSet = {
     const asphalt = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2b2d31'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = 30 + Math.random() * 30; g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(10,10,10,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.random() * w, Math.random() * h); for (let k = 0; k < 4; k++) g.lineTo(Math.random() * w, Math.random() * h); g.stroke(); } g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 25, 6 + Math.random() * 14, 0, 0, Math.PI * 2); g.fill(); } });
     asphalt.repeat && asphalt.repeat.set(10, 12);
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(60, 70), M('#ffffff', 0.95, 0, { map: asphalt })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0.01, 2); fl.receiveShadow = true; R.add(fl);
-    const line = M('#d8d8c8', 0.7); for (let i = 0; i < 4; i++) { box(0.12, 0.02, 4.6, line, -7.6 + i * 2.6, 0.02, -10.5); box(0.12, 0.02, 4.6, line, 7.6 - i * 2.6, 0.02, -10.5); }
-    // murs (immeubles en briques et béton) de chaque côté + au fond
+    const line = M('#d8d8c8', 0.7); for (let i = 0; i < 3; i++) { box(0.12, 0.02, 4.2, line, -4.9 + i * 2.5, 0.02, 4.5); }
+    // ruelle étroite : immeubles en briques et béton de chaque côté + au fond (petit parking coincé entre les murs)
     const brick = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5a3a30'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? -16 : 0; x < w; x += 32) { const v = 70 + Math.random() * 40; g.fillStyle = `rgb(${v + 20},${v * 0.6},${v * 0.5})`; g.fillRect(x + 1, y + 1, 30, 14); } });
-    brick.repeat && brick.repeat.set(6, 3);
+    brick.repeat && brick.repeat.set(4, 3);
     const concrete = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6d6a66'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = 80 + Math.random() * 40; g.fillStyle = `rgba(${v},${v},${v - 4},.5)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(30,25,20,.25)'; g.fillRect(Math.random() * w, 0, 2 + Math.random() * 6, h * (0.3 + Math.random() * 0.7)); } });
-    concrete.repeat && concrete.repeat.set(4, 2);
+    concrete.repeat && concrete.repeat.set(3, 2);
     const wallB = M('#ffffff', 0.92, 0, { map: brick }), wallC = M('#ffffff', 0.95, 0, { map: concrete });
-    box(0.6, 9, 32, wallB, -9, 4.5, 0); box(0.6, 9, 32, wallC, 9, 4.5, 0); box(18.6, 9, 0.6, wallC, 0, 4.5, -15.5);
-    seg(-8.7, -15.2, -8.7, 16); seg(8.7, -15.2, 8.7, 16); seg(-8.7, -15.2, 8.7, -15.2);
-    // fenêtres sombres et quelques-unes allumées
+    const X = 5.6, ZB = -9.2, ZE = 10;
+    box(0.6, 10, ZE - ZB, wallB, -X - 0.3, 5, (ZE + ZB) / 2); box(0.6, 10, ZE - ZB, wallC, X + 0.3, 5, (ZE + ZB) / 2); box(2 * X + 1.2, 10, 0.6, wallC, 0, 5, ZB - 0.3);
+    seg(-X, ZB, -X, ZE); seg(X, ZB, X, ZE); seg(-X, ZB, X, ZB);
     const winOff = M('#141820', 0.3, 0.4), winOn = M('#ffcf7a', 0.5, 0, { emissive: '#ffb347', emissiveIntensity: 1.2 });
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const on = (i * 7 + j * 3) % 5 === 0; box(0.08, 1.3, 1.1, on ? winOn : winOff, -8.66, 4.2 + j * 2.6, -12 + i * 5); box(0.08, 1.3, 1.1, (i + j) % 4 === 1 ? winOn : winOff, 8.66, 4.2 + j * 2.6, -11 + i * 5); }
-    // tags sur les murs
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { box(0.08, 1.3, 1.1, (i * 7 + j * 3) % 5 === 0 ? winOn : winOff, -X + 0.02, 4.4 + j * 2.6, -6 + i * 4.5); box(0.08, 1.3, 1.1, (i + j) % 4 === 1 ? winOn : winOff, X - 0.02, 4.4 + j * 2.6, -5 + i * 4.5); }
+    for (let i = 0; i < 4; i++) box(1.1, 1.3, 0.08, i === 2 ? winOn : winOff, -3.6 + i * 2.4, 6.4, ZB + 0.02);
+    // tags
     let sd = 1; const tag = (x, y, z, w, h, ry) => { const m = M('#ffffff', 0.9, 0, { map: this.graffiti(sd++), transparent: true }); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; R.add(p); };
-    tag(-8.68, 1.5, -9, 5, 2.4, Math.PI / 2); tag(-8.68, 1.7, -2, 4.2, 2.1, Math.PI / 2); tag(-8.68, 1.4, 6, 5, 2.5, Math.PI / 2); tag(-8.68, 2.6, 11, 3.6, 1.8, Math.PI / 2);
-    tag(8.68, 1.6, -8, 4.6, 2.3, -Math.PI / 2); tag(8.68, 1.4, 0, 5.2, 2.6, -Math.PI / 2); tag(8.68, 2.0, 8, 4, 2, -Math.PI / 2);
-    tag(-4, 1.8, -15.18, 6, 3, 0); tag(3.5, 1.5, -15.18, 5, 2.5, 0); tag(0, 4.2, -15.18, 4, 2, 0);
-    // poubelles, conteneurs, sacs, cartons, palettes
+    tag(-X + 0.03, 1.5, -5, 4.2, 2.1, Math.PI / 2); tag(-X + 0.03, 1.6, 1, 3.8, 1.9, Math.PI / 2); tag(-X + 0.03, 1.4, 6.5, 4, 2, Math.PI / 2);
+    tag(X - 0.03, 1.6, -4.5, 4, 2, -Math.PI / 2); tag(X - 0.03, 1.4, 2.5, 4.4, 2.2, -Math.PI / 2); tag(X - 0.03, 2.2, 7.5, 3, 1.5, -Math.PI / 2);
+    tag(-2.6, 1.7, ZB + 0.03, 4.6, 2.3, 0); tag(2.9, 1.6, ZB + 0.03, 3.6, 1.8, 0); tag(0.2, 3.9, ZB + 0.03, 3.4, 1.7, 0);
+    // poubelles, conteneurs, sacs, cartons
     const green = M('#2f5d3a', 0.7, 0.3), lid = M('#1d3a25', 0.6, 0.3), black = M('#111214', 0.6, 0.1), card = M('#a07a4c', 0.95), metal = M('#6b6f75', 0.5, 0.6);
-    const dumpster = (x, z, ry) => { box(2.1, 1.25, 1.2, green, x, 0.72, z, ry); box(2.2, 0.08, 1.3, lid, x, 1.38, z, ry); for (const s of [-0.85, 0.85]) add(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 8), black, x + Math.cos(ry) * s, 0.1, z - Math.sin(ry) * s); addPost(this.O.x + x, this.O.z + z, 1.0, 'pillar'); };
-    dumpster(-7.4, -6.5, Math.PI / 2); dumpster(7.3, 2.5, Math.PI / 2); dumpster(-3.5, -14.3, 0);
+    const dumpster = (x, z, ry) => { box(2.1, 1.25, 1.2, green, x, 0.72, z, ry); box(2.2, 0.08, 1.3, lid, x, 1.38, z, ry); addPost(this.O.x + x, this.O.z + z, 1.0, 'pillar'); };
+    dumpster(-4.8, -3.8, Math.PI / 2); dumpster(4.8, 3.2, Math.PI / 2);
     const bin = (x, z, c) => { add(new THREE.CylinderGeometry(0.32, 0.28, 0.95, 14), M(c, 0.7, 0.2), x, 0.48, z); add(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 14), M('#222222', 0.6), x, 0.98, z); addPost(this.O.x + x, this.O.z + z, 0.35, 'pillar'); };
-    bin(-7.8, -2.6, '#3a4250'); bin(-7.7, -1.8, '#3a4250'); bin(7.9, -4, '#5a5a5a'); bin(7.8, 7.5, '#2a5a8a'); bin(-7.9, 9, '#3a4250');
+    bin(-5.1, -1.2, '#3a4250'); bin(-5.1, -0.5, '#3a4250'); bin(5.1, -2.5, '#5a5a5a'); bin(5.1, 6.2, '#2a5a8a'); bin(-5.1, 7.5, '#3a4250'); bin(3.9, -8.6, '#3a4250');
     const bag = (x, z, s = 1) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.32 * s, 9, 7), black); b.scale.y = 0.75; b.position.set(x, 0.22 * s, z); b.castShadow = true; R.add(b); };
-    for (const [x, z, s] of [[-6.4, -6.9, 1], [-6.1, -5.9, 0.8], [-7.6, -4.6, 1.1], [6.2, 2.0, 0.9], [7.5, 4.0, 1], [-2.3, -14.4, 0.9], [-7.6, 10.2, 0.8], [6.9, -6.3, 1]]) bag(x, z, s);
-    for (const [x, z, r] of [[7.6, -1.5, 0.3], [7.2, -2.3, 0.9], [-7.3, 3.5, 0.5], [-7.5, 4.3, 1.2]]) { box(0.7, 0.5, 0.6, card, x, 0.25, z, r); }
-    box(1.2, 0.14, 1.0, M('#8a6a42', 0.9), 4.3, 0.07, -14.6, 0.1); box(1.2, 0.14, 1.0, M('#8a6a42', 0.9), 4.4, 0.21, -14.5, -0.15);
-    // baril avec un feu (la lumière qui danse sur les visages)
-    add(new THREE.CylinderGeometry(0.36, 0.36, 0.95, 14, 1, true), metal, -2.6, 0.48, -4.4);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85 })); flame.position.set(-2.6, 1.2, -4.4); R.add(flame); this.flame = flame; addPost(this.O.x - 2.6, this.O.z - 4.4, 0.4, 'pillar');
-    const fire = new THREE.PointLight(0xff8a3a, 0, 14, 1.6); fire.position.set(this.O.x - 2.6, GROUND_Y + 1.6, this.O.z - 4.4); fire.visible = false; scene.add(fire); this.fire = fire; this.lights.push(fire);
-    // lampadaire à l'entrée + néon au-dessus d'une porte
-    box(0.14, 5.2, 0.14, metal, 6.8, 2.6, 12.5); box(1.2, 0.12, 0.3, metal, 6.3, 5.2, 12.5); box(0.6, 0.1, 0.35, M('#fff2c8', 0.4, 0, { emissive: '#ffe1a0', emissiveIntensity: 2 }), 5.9, 5.13, 12.5);
-    const lamp = new THREE.PointLight(0xffd59a, 0, 22, 1.4); lamp.position.set(this.O.x + 5.9, GROUND_Y + 4.9, this.O.z + 12.5); lamp.visible = false; scene.add(lamp); this.lights.push(lamp);
-    box(1.4, 2.4, 0.12, M('#2b2b2b', 0.6, 0.5), 3.2, 1.2, -15.18); const neon = box(1.8, 0.3, 0.06, M('#ff2d55', 0.3, 0, { emissive: '#ff2d55', emissiveIntensity: 2.4 }), 3.2, 2.75, -15.12);
-    const pink = new THREE.PointLight(0xff2d55, 0, 9, 1.8); pink.position.set(this.O.x + 3.2, GROUND_Y + 2.6, this.O.z - 14.4); pink.visible = false; scene.add(pink); this.lights.push(pink);
-    const fill = new THREE.PointLight(0x8fa6ff, 0, 30, 1.2); fill.position.set(this.O.x, GROUND_Y + 7, this.O.z); fill.visible = false; scene.add(fill); this.lights.push(fill);
-    // une vieille voiture garée (carcasse)
-    const car = new THREE.Group(); car.position.set(5.5, 0, -10.2); car.rotation.y = 0.04; R.add(car);
+    for (const [x, z, s] of [[-4.1, -4.6, 1], [-4.0, -2.8, 0.8], [-5.0, -2.1, 1.1], [4.1, 2.2, 0.9], [5.0, 4.6, 1], [3.3, -8.7, 0.9], [-5.0, 8.6, 0.8], [4.6, -1.6, 1]]) bag(x, z, s);
+    for (const [x, z, r] of [[4.9, -0.6, 0.3], [4.6, 0.1, 0.9], [-4.9, 2.6, 0.5], [-4.8, 3.4, 1.2]]) box(0.7, 0.5, 0.6, card, x, 0.25, z, r);
+    // baril en feu près de la bande
+    add(new THREE.CylinderGeometry(0.36, 0.36, 0.95, 14, 1, true), metal, -3.3, 0.48, -6.6);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85 })); flame.position.set(-3.3, 1.2, -6.6); R.add(flame); this.flame = flame; addPost(this.O.x - 3.3, this.O.z - 6.6, 0.4, 'pillar');
+    const fire = new THREE.PointLight(0xff8a3a, 0, 12, 1.6); fire.position.set(this.O.x - 3.3, GROUND_Y + 1.6, this.O.z - 6.6); fire.visible = false; scene.add(fire); this.fire = fire; this.lights.push(fire);
+    // lampadaire, néon, lumière d'ambiance
+    box(0.14, 5.2, 0.14, metal, 4.9, 2.6, 8.4); box(1.2, 0.12, 0.3, metal, 4.4, 5.2, 8.4); box(0.6, 0.1, 0.35, M('#fff2c8', 0.4, 0, { emissive: '#ffe1a0', emissiveIntensity: 2 }), 4.0, 5.13, 8.4);
+    const lamp = new THREE.PointLight(0xffd59a, 0, 18, 1.4); lamp.position.set(this.O.x + 4.0, GROUND_Y + 4.9, this.O.z + 8.4); lamp.visible = false; scene.add(lamp); this.lights.push(lamp);
+    box(1.3, 2.3, 0.12, M('#2b2b2b', 0.6, 0.5), 3.4, 1.15, ZB + 0.06); box(1.6, 0.28, 0.06, M('#ff2d55', 0.3, 0, { emissive: '#ff2d55', emissiveIntensity: 2.4 }), 3.4, 2.6, ZB + 0.1);
+    const pink = new THREE.PointLight(0xff2d55, 0, 8, 1.8); pink.position.set(this.O.x + 3.4, GROUND_Y + 2.5, this.O.z + ZB + 0.7); pink.visible = false; scene.add(pink); this.lights.push(pink);
+    const fill = new THREE.PointLight(0x8fa6ff, 0, 24, 1.2); fill.position.set(this.O.x, GROUND_Y + 6, this.O.z); fill.visible = false; scene.add(fill); this.lights.push(fill);
+    // vieille voiture garée
+    const car = new THREE.Group(); car.position.set(-3.7, 0, 4.4); car.rotation.y = 0.05; R.add(car);
     const cb = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 4.3), M('#3b2a4a', 0.5, 0.5)); cb.position.y = 0.6; cb.castShadow = true; car.add(cb);
     const ct = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 2.1), M('#1a1a22', 0.2, 0.6)); ct.position.set(0, 1.2, -0.2); car.add(ct);
     for (const [x, z] of [[-0.85, 1.4], [0.85, 1.4], [-0.85, -1.4], [0.85, -1.4]]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.25, 12), black); wh.rotation.z = Math.PI / 2; wh.position.set(x, 0.34, z); car.add(wh); }
-    addPost(this.O.x + 5.5, this.O.z - 9.2, 1.1, 'pillar'); addPost(this.O.x + 5.5, this.O.z - 11.2, 1.1, 'pillar');
-    // rue au bout de la ruelle, et les immeubles d'en face (on ne voit pas l'océan derrière)
-    box(60, 0.02, 9, M('#1f2124', 0.95), 0, 0.005, 20.5);
-    box(70, 16, 1, wallC, 0, 8, 25.5); box(20, 9, 30, wallB, -19.3, 4.5, 0); box(20, 9, 30, wallC, 19.3, 4.5, 0);
-    for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) box(1.3, 1.5, 0.08, (i * 3 + j * 5) % 7 === 0 ? winOn : winOff, -26 + i * 4.7, 2.2 + j * 3.4, 24.96);
-    box(0.14, 5.2, 0.14, metal, -6, 2.6, 17); const lamp2 = new THREE.PointLight(0xffd59a, 0, 20, 1.4); lamp2.position.set(this.O.x - 6, GROUND_Y + 4.9, this.O.z + 17); lamp2.visible = false; scene.add(lamp2); this.lights.push(lamp2);
+    addPost(this.O.x - 3.7, this.O.z + 5.4, 1.1, 'pillar'); addPost(this.O.x - 3.7, this.O.z + 3.4, 1.1, 'pillar');
+    // la rue au bout, et les immeubles d'en face
+    box(60, 0.02, 7, M('#1f2124', 0.95), 0, 0.005, ZE + 3.5);
+    box(70, 16, 1, wallC, 0, 8, ZE + 7.5); box(20, 10, ZE - ZB + 1.2, wallB, -X - 10.6, 5, (ZE + ZB) / 2); box(20, 10, ZE - ZB + 1.2, wallC, X + 10.6, 5, (ZE + ZB) / 2);
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) box(1.3, 1.5, 0.08, (i * 3 + j * 5) % 7 === 0 ? winOn : winOff, -26 + i * 4.7, 2.2 + j * 3.4, ZE + 6.96);
+    box(0.14, 5.2, 0.14, metal, -4.5, 2.6, ZE + 5.5); const lamp2 = new THREE.PointLight(0xffd59a, 0, 18, 1.4); lamp2.position.set(this.O.x - 4.5, GROUND_Y + 4.9, this.O.z + ZE + 5.5); lamp2.visible = false; scene.add(lamp2); this.lights.push(lamp2);
   },
   show(on) { this.build(); this.root.visible = on; for (const L of this.lights) L.visible = on; G.set = on; },
   update(dt) { if (!this.root || !this.root.visible) return; const t = performance.now() / 1000; if (this.flame) { this.flame.scale.set(1 + Math.sin(t * 17) * 0.12, 1 + Math.sin(t * 11) * 0.25, 1); } if (this.fire) this.fire.intensity = 26 + Math.sin(t * 13) * 6 + Math.sin(t * 7.3) * 4; this.lights[1].intensity = 40; this.lights[2].intensity = 10; this.lights[3].intensity = 6; if (this.lights[4]) this.lights[4].intensity = 30; },
@@ -7961,6 +7962,26 @@ Story.m3 = function () {
   };
 };
 
+// ---------- cadrages ----------
+// plan sur un perso (vu de face, un peu de côté), avec un léger travelling avant
+function camOn(q, o = {}) {
+  const d = o.d ?? 1.7, side = o.side ?? 0.35, h = o.h ?? 1.6, lh = o.lh ?? 1.5, push = o.push ?? 0.25, O = ParkingSet.O;
+  const fx = Math.sin(q.h), fz = Math.cos(q.h), rx = Math.cos(q.h), rz = -Math.sin(q.h);
+  const at = k => [q.x + fx * k + rx * side - O.x, h, q.z + fz * k + rz * side - O.z];
+  return { from: at(d), to: at(Math.max(0.9, d - push)), look: [q.x - O.x, lh, q.z - O.z], dur: 99 };
+}
+// par-dessus l'épaule de a, on regarde b
+function camOver(a, b, o = {}) {
+  const O = ParkingSet.O, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, sd = o.side ?? 0.5;
+  const fx = a.x - ux * 0.85 - uz * sd, fz = a.z - uz * 0.85 + ux * sd;
+  return { from: [fx - O.x, o.h ?? 1.72, fz - O.z], to: [fx + ux * 0.2 - O.x, o.h ?? 1.72, fz + uz * 0.2 - O.z], look: [b.x - O.x, o.lh ?? 1.5, b.z - O.z], dur: 99 };
+}
+// plan à deux (de profil)
+function camTwo(a, b, o = {}) {
+  const O = ParkingSet.O, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, d = o.d ?? 2.6, sg = o.sg ?? 1;
+  return { from: [mx + nx * d * sg - O.x, o.h ?? 1.6, mz + nz * d * sg - O.z], to: [mx + nx * (d - 0.3) * sg - O.x, o.h ?? 1.6, mz + nz * (d - 0.3) * sg - O.z], look: [mx - O.x, o.lh ?? 1.4, mz - O.z], dur: 99 };
+}
+
 // toute la scène du parking, plan par plan
 STEPS.parking = {
   start(s, c) {
@@ -7968,89 +7989,162 @@ STEPS.parking = {
     Room.fade(() => {
       P.show(true); timeOfDay = RDV_H;
       const w = P.w.bind(P);
-      player.x = w(0, 15).x; player.z = w(0, 15).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.auto = { x: w(0, 3).x, z: w(0, 3).z, sp: 1.6 };
-      const mk = (x, z, look, h) => { const q = npc(P.O.x + x, P.O.z + z, look, h); q.state = 'scripted'; q.getUp = function () { this.state = 'scripted'; }; return q; };
-      S.paco = mk(-2.0, -6.0, { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true });
-      S.jo = mk(-0.5, -7.1, { skin3d: 'josephy', female: false, shirt: '#ffffff', pants: '#8a8c90', hairStyle: 'short' });
-      S.ra = mk(0.9, -6.1, { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' });
-      const cx = P.O.x - 0.5, cz = P.O.z - 6.4; for (const q of [S.paco, S.jo, S.ra]) face(q, cx, cz);
-      S.laugh = true; c.i = 0; c.t = 0; this.beat(S, c);
+      player.x = w(0, 11).x; player.z = w(0, 11).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.auto = { x: w(0, 0.4).x, z: w(0, 0.4).z, sp: 1.6 };
+      const mk = (x, z, look) => { const q = npc(P.O.x + x, P.O.z + z, look); q.state = 'scripted'; q.getUp = function () { this.state = 'scripted'; }; q.h = 0; return q; };
+      // les trois, adossés au mur du fond comme des gangsters
+      S.paco = mk(-1.7, -8.55, { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true });
+      S.jo = mk(-0.2, -8.6, { skin3d: 'josephy', female: false, shirt: '#ffffff', pants: '#8a8c90', hairStyle: 'short' });
+      S.ra = mk(1.3, -8.55, { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' });
+      S.paco.h = 0.35; S.ra.h = -0.35; S.wall = true; S.laugh = true;
+      c.i = 0; c.t = 0; this.beat(S, c);
     });
   },
-  // décor des plans : caméra (relative au centre du parking) + répliques + actions
   beats(S) {
-    const P = ParkingSet, w = P.w.bind(P);
-    const look = (q, f = 1) => { if (q && !q.removed) face(q, player.x, player.z); };
+    const P = ParkingSet, w = P.w.bind(P), pl = player;
+    const look = q => { if (q && !q.removed) face(q, player.x, player.z); };
     const L = (who, text, o = {}) => Object.assign({ who, text }, o);
     return [
-      { shot: { from: [0.5, 9, 26], to: [0, 3.2, 17], look: [0, 1.4, -5], dur: 6 }, min: 6, lines: [L('', '<i>22 h 55. Le parking de Cristiano.</i>', { dur: 3 }), L('', '<i>Au fond, trois types rigolent fort autour d\'un baril en feu.</i>', { dur: 3 })] },
-      { shot: { from: [-4.5, 1.8, -1.5], to: [-3.6, 1.7, -2.6], look: [-0.5, 1.5, -6.6], dur: 4 }, min: 3.5, lines: [L('raph', 'Hahaha ! Et là il lui fait : « c\'est ma voiture ! »', { dur: 2.4 }), L('paco', 'Hahaha, arrête, j\'ai mal au ventre…', { dur: 2 })] },
-      { shot: { from: [-1.3, 1.7, -8.8], look: [0, 1.6, 3], dur: 99 }, min: 1.2, act: () => { player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; S.laugh = false; }, lines: [L('heros', 'Ah !', { dur: 1.4 })] },
-      { shot: { from: [2.6, 1.6, -3.2], to: [2.2, 1.6, -3.6], look: [0.9, 1.55, -6.1], dur: 99 }, min: 1, act: () => { for (const q of [S.paco, S.jo, S.ra]) look(q); }, lines: [L('raph', 'Oui ! Ah !', { dur: 1.6 })] },
-      { shot: { from: [1.8, 1.6, 6], to: [0.9, 1.62, 3.4], look: [0.6, 1.5, -1.5], dur: 4.5 }, min: 3, act: () => { S.walkRa = { x: w(0.5, 1.2).x, z: w(0.5, 1.2).z }; }, lines: [L('raph', 'Allez… t\'attends quoi pour te barrer ?', { dur: 3 })] },
-      { shot: { from: [2.1, 1.7, -0.4], to: [1.9, 1.7, 0.1], look: [0, 1.6, 3], dur: 99 }, min: 2, lines: [L('heros', 'J\'ai rendez-vous ici. Vous avez vu quelqu\'un avec une veste et un chapeau ?'), L('heros', 'Je suis nouveau dans cette ville, je cherche un travail.')] },
-      { shot: { from: [-0.3, 1.65, -4.4], to: [-0.4, 1.65, -4.9], look: [-0.5, 1.6, -7.1], dur: 99 }, min: 1, lines: [L('josephy', 'Nan. Y a zéro business qui se passe ici. Alors casse-toi.')] },
-      { shot: { from: [-3.4, 1.6, -3.6], to: [-3.1, 1.6, -4], look: [-2, 1.55, -6], dur: 99 }, min: 1, lines: [L('paco', 'Attends, Josephsson… c\'est peut-être le p\'tit nouveau.', { reveal: 'josephy' })] },
-      { shot: { from: [0.25, 1.72, 1.6], to: [0.12, 1.7, 2.05], look: [0, 1.62, 3], dur: 99 }, min: 1, lines: [L('heros', 'Hein ?!', { dur: 1.2 }), L('heros', 'C\'est eux que je dois rencontrer ? Ah, la galère… Je crois que je vais pas accepter ce job.', { think: true })] },
-      { shot: { from: [-4, 1.7, -3.2], look: [-1.3, 1.5, -6.6], dur: 99 }, min: 1, act: () => { face(S.jo, S.paco.x, S.paco.z); face(S.paco, S.jo.x, S.jo.z); }, lines: [L('josephy', 'T\'as vu son chapeau de zig ? Jamais c\'est lui.')] },
-      { shot: { from: [-0.3, 1.65, -4.6], to: [-0.4, 1.65, -5.1], look: [-0.5, 1.6, -7.1], dur: 99 }, min: 1, act: () => look(S.jo), lines: [L('josephy', 'Allez, retourne chez toi avant de finir tout nu.')] },
-      { shot: { from: [0.7, 1.7, 1.4], to: [0.5, 1.7, 1.7], look: [0, 1.6, 3], dur: 99 }, min: 1, lines: [L('heros', 'T\'as vu ton écharpe de schnouss, toi ? S\'te plaît… calme-toi. Calme-toi.')] },
-      { shot: { from: [-1.2, 1.8, -9.5], to: [-0.9, 1.8, -8.6], look: [0.2, 1.4, 9], dur: 99 }, min: 4.5, act: () => this.guido(S), lines: [L('', '<i>Des pas, derrière toi. Une silhouette avec une mallette.</i>', { dur: 2.2 }), L('enzo', 'Ah. Je vois que vous avez fait connaissance avec le nouveau.')] },
-      { shot: { from: [0.2, 1.7, -2.6], to: [0, 1.7, -3.1], look: [-0.5, 1.5, -6.5], dur: 99 }, min: 2.2, act: () => { for (const q of [S.paco, S.jo, S.ra]) if (S.guido) face(q, S.guido.x, S.guido.z); player.h = 0; }, lines: [L('', '<i>Tout le monde se fige.</i>', { dur: 2.2 })] },
-      { shot: { from: [0.3, 1.65, 3.6], to: [0.4, 1.65, 4.1], look: [0.9, 1.6, 6.5], dur: 99 }, min: 1, lines: [L('enzo', 'Bon, petit. On va faire court.')] },
-      { shot: { from: [-3.3, 1.6, -3.4], to: [-3.0, 1.6, -3.9], look: [-2, 1.55, -6], dur: 99 }, min: 1, act: () => face(S.paco, S.guido.x, S.guido.z), lines: [L('paco', 'Attends, attends ! Il va pas faire le test, lui ?! C\'est quoi, ça ?'), L('paco', 'Le Grand Boss va jamais laisser passer ça. Attends !')] },
-      { shot: { from: [0.3, 1.65, 3.6], to: [0.5, 1.65, 4.2], look: [0.9, 1.6, 6.5], dur: 99 }, min: 1, lines: [L('enzo', 'On dirait que t\'en perds tes cheveux. Ne t\'inquiète pas : il va passer le test, comme tout le monde.'), L('enzo', 'Je m\'appelle Guido.', { reveal: 'enzo' }), L('enzo', 'Avec qui tu as déjà fait connaissance… il y a Josephsson.')] },
-      { shot: { from: [-0.4, 1.62, -4.5], to: [-0.45, 1.62, -5.2], look: [-0.5, 1.6, -7.1], dur: 99 }, min: 2.4, act: () => look(S.jo), lines: [L('', '<i>Josephsson te fixe. Il a l\'air vénère.</i>', { dur: 2.4 })] },
-      { shot: { from: [3.2, 1.6, 1.0], to: [2.8, 1.6, 1.3], look: [0.3, 1.4, 2.2], dur: 99 }, min: 3, act: () => { S.walkRa = { x: P.w(0.25, 2.1).x, z: P.w(0.25, 2.1).z }; S.shake = 2.6; }, lines: [L('enzo', 'Son frère jumeau, Raphasson.', { reveal: 'raph' }), L('raph', 'Enchanté, le nouveau ! Sans rancune, hein.')] },
-      { shot: { from: [0.25, 1.72, 1.7], to: [0.1, 1.7, 2.1], look: [0, 1.62, 3], dur: 99 }, min: 1, act: () => { player.h = Math.PI; }, lines: [L('heros', 'Wsh… des jumeaux ? Ils se ressemblent pas du tout.', { think: true })] },
-      { shot: { from: [-3.3, 1.6, -3.4], to: [-3.0, 1.6, -3.9], look: [-2, 1.55, -6], dur: 99 }, min: 1, act: () => look(S.paco), lines: [L('paco', 'Et moi, c\'est Paco.', { reveal: 'paco' })] },
-      { shot: { from: [0.3, 1.65, 3.6], to: [0.4, 1.65, 4.1], look: [0.9, 1.6, 6.5], dur: 99 }, min: 1, lines: [L('enzo', 'Eh voilà. Paco.'), L('enzo', 'Il y en a un autre, mais il est en retard, à ce qu\'il paraît.')] },
-      { shot: { from: [1.9, 1.6, 4.2], to: [1.6, 1.6, 3.6], look: [0.25, 1.55, 2.1], dur: 99 }, min: 1, lines: [L('raph', 'Ça m\'étonne pas de Thorfun.')] },
-      { shot: { from: [0.3, 1.65, 3.6], to: [0.4, 1.65, 4.1], look: [0.9, 1.6, 6.5], dur: 99 }, min: 1, lines: [L('enzo', 'Bon. Ton test, maintenant.'), L('enzo', 'Josephsson. C\'est toi qui t\'en occupes.')] },
-      { shot: { from: [-0.3, 1.65, -4.4], to: [-0.4, 1.65, -5], look: [-0.5, 1.6, -7.1], dur: 99 }, min: 1, act: () => face(S.jo, S.guido.x, S.guido.z), lines: [L('josephy', 'Quoi ?! Moi ? Avec lui ?!')] },
-      { shot: { from: [0.3, 1.65, 3.6], to: [0.5, 1.65, 4.2], look: [0.9, 1.6, 6.5], dur: 99 }, min: 1, lines: [L('enzo', 'Une énigme. Une vraie, étape par étape. Et vous allez la résoudre à deux.'), L('enzo', 'Demain, 10 h. Ne me décevez pas.')] },
-      { shot: { from: [-0.3, 1.65, -4.6], to: [-0.4, 1.65, -5.2], look: [-0.5, 1.6, -7.1], dur: 99 }, min: 1, act: () => look(S.jo), lines: [L('josephy', '… Demain, 10 h. Je t\'attends devant chez toi. Sois pas en retard, le zig.')] },
-      { shot: { from: [0.25, 1.72, 1.6], to: [0.1, 1.7, 2.1], look: [0, 1.62, 3], dur: 99 }, min: 1, lines: [L('heros', 'Super. Une journée entière avec l\'écharpe de schnouss…', { think: true })] },
-      { shot: { from: [4, 2.6, 8], to: [5.5, 3.6, 12], look: [0, 1.4, -2], dur: 99 }, min: 3, act: () => { S.laugh = true; }, lines: [L('', '<i>Rendez-vous demain, 10 h.</i>', { dur: 3 })] },
+      { shot: { from: [0.4, 7, 15], to: [0, 2.6, 10.5], look: [0, 1.3, -6], dur: 6 }, min: 6, lines: [L('', '<i>22 h 55. Le parking de Cristiano.</i>', { dur: 3 }), L('', '<i>Au fond, trois types adossés au mur rigolent fort.</i>', { dur: 3 })] },
+      { shot: camTwo(S.paco, S.ra, { d: 3.4, h: 1.5, lh: 1.35 }), min: 3.5, lines: [L('raph', 'Hahaha ! Et là il lui fait : « c\'est ma voiture ! »', { dur: 2.4 }), L('paco', 'Hahaha, arrête, j\'ai mal au ventre…', { dur: 2 })] },
+      { shot: () => camOver(S.jo, pl, { side: -0.45 }), min: 1.2, act: () => { player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; S.laugh = false; }, lines: [L('heros', 'Ah !', { dur: 1.4 })] },
+      { shot: () => camOn(S.ra, { d: 1.5 }), min: 1, act: () => { S.wall = false; for (const q of [S.paco, S.jo, S.ra]) look(q); }, lines: [L('raph', 'Oui ! Ah !', { dur: 1.6 })] },
+      { shot: () => ({ from: [1.3, 1.6, -3.6], to: [1.15, 1.6, -2.6], look: [0.5, 1.5, -1.6], dur: 99 }), min: 3.2, act: () => { S.walkRa = w(0.35, -1.25); }, lines: [L('raph', 'Allez… t\'attends quoi pour te barrer ?', { dur: 3 })] },
+      { shot: () => camOver(S.ra, pl, { side: 0.45 }), min: 2, lines: [L('heros', 'J\'ai rendez-vous ici. Vous avez vu quelqu\'un avec une veste et un chapeau ?'), L('heros', 'Je suis nouveau dans cette ville, je cherche un travail.')] },
+      { shot: () => camOn(S.jo, { d: 1.6, side: -0.3 }), min: 1, act: () => look(S.jo), lines: [L('josephy', 'Nan. Y a zéro business qui se passe ici. Alors casse-toi.')] },
+      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, act: () => look(S.paco), lines: [L('paco', 'Attends, Josephsson… c\'est peut-être le p\'tit nouveau.', { reveal: 'josephy' })] },
+      { shot: () => camOver(S.ra, pl, { side: -0.5, h: 1.65 }), min: 1, lines: [L('heros', 'Hein ?!', { dur: 1.2 }), L('heros', 'C\'est eux que je dois rencontrer ? Ah, la galère… Je crois que je vais pas accepter ce job.', { think: true })] },
+      { shot: () => camTwo(S.jo, S.paco, { d: 2.2, sg: -1 }), min: 1, act: () => { face(S.jo, S.paco.x, S.paco.z); face(S.paco, S.jo.x, S.jo.z); }, lines: [L('josephy', 'T\'as vu son chapeau de zig ? Jamais c\'est lui.')] },
+      { shot: () => camOn(S.jo, { d: 1.5, side: -0.3 }), min: 1, act: () => { look(S.jo); look(S.paco); }, lines: [L('josephy', 'Allez, retourne chez toi avant de finir tout nu.')] },
+      { shot: () => camOn(pl, { d: 2.1, side: 0.6, lh: 1.45 }), min: 1, lines: [L('heros', 'T\'as vu ton écharpe de schnouss, toi ? S\'te plaît… calme-toi. Calme-toi.')] },
+      { shot: () => ({ from: [-1.1, 1.75, -6.6], to: [-0.9, 1.75, -5.8], look: [0.3, 1.4, 8], dur: 99 }), min: 4.5, act: () => this.guido(S), lines: [L('', '<i>Des pas, derrière toi. Une silhouette avec une mallette.</i>', { dur: 2.2 }), L('enzo', 'Ah. Je vois que vous avez fait connaissance avec le nouveau.')] },
+      { shot: () => camTwo(S.jo, S.paco, { d: 3, sg: -1, h: 1.55 }), min: 2.2, act: () => { for (const q of [S.paco, S.jo, S.ra]) if (S.guido) face(q, S.guido.x, S.guido.z); player.h = 0; }, lines: [L('', '<i>Tout le monde se fige.</i>', { dur: 2.2 })] },
+      { shot: () => camOver(pl, S.guido, { side: 0.5 }), min: 1, lines: [L('enzo', 'Bon, petit. On va faire court.')] },
+      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, lines: [L('paco', 'Attends, attends ! Il va pas faire le test, lui ?! C\'est quoi, ça ?'), L('paco', 'Le Grand Boss va jamais laisser passer ça. Attends !')] },
+      { shot: () => camOn(S.guido, { d: 1.7, side: -0.35 }), min: 1, lines: [L('enzo', 'On dirait que t\'en perds tes cheveux. Ne t\'inquiète pas : il va passer le test, comme tout le monde.'), L('enzo', 'Je m\'appelle Guido.', { reveal: 'enzo' }), L('enzo', 'Avec qui tu as déjà fait connaissance… il y a Josephsson.')] },
+      { shot: () => camOn(S.jo, { d: 1.5, side: -0.25 }), min: 2.4, act: () => look(S.jo), lines: [L('', '<i>Josephsson te fixe. Il a l\'air vénère.</i>', { dur: 2.4 })] },
+      { shot: () => camTwo(pl, S.ra, { d: 2.4, h: 1.5, lh: 1.25 }), min: 4.2, act: () => { player.h = Math.atan2(S.ra.x - player.x, S.ra.z - player.z); S.walkRa = { x: player.x + Math.sin(player.h) * 0.95, z: player.z + Math.cos(player.h) * 0.95 }; S.shakeT = 0; }, lines: [L('enzo', 'Son frère jumeau, Raphasson.', { reveal: 'raph' }), L('raph', 'Enchanté, le nouveau ! Sans rancune, hein.', { dur: 3 })] },
+      { shot: () => camOn(pl, { d: 2.2, side: -0.7, lh: 1.45 }), min: 1, act: () => { S.shakeT = -1; }, lines: [L('heros', 'Wsh… des jumeaux ? Ils se ressemblent pas du tout.', { think: true })] },
+      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, act: () => look(S.paco), lines: [L('paco', 'Et moi, c\'est Paco.', { reveal: 'paco' })] },
+      { shot: () => camOn(S.guido, { d: 1.8, side: -0.35 }), min: 1, lines: [L('enzo', 'Eh voilà. Paco.'), L('enzo', 'Il y en a un autre, mais il est en retard, à ce qu\'il paraît.')] },
+      { shot: () => camOn(S.ra, { d: 1.5 }), min: 1, act: () => look(S.ra), lines: [L('raph', 'Ça m\'étonne pas de Thorfun.')] },
+      { shot: () => camOn(S.guido, { d: 1.7, side: -0.35 }), min: 1, lines: [L('enzo', 'Bon. Ton test, maintenant.'), L('enzo', 'Josephsson. C\'est toi qui t\'en occupes.')] },
+      { shot: () => camOn(S.jo, { d: 1.5, side: -0.25 }), min: 1, act: () => face(S.jo, S.guido.x, S.guido.z), lines: [L('josephy', 'Quoi ?! Moi ? Avec lui ?!')] },
+      { shot: () => camOn(S.guido, { d: 1.8, side: 0.35 }), min: 1, lines: [L('enzo', 'Une énigme. Une vraie, étape par étape. Et vous allez la résoudre à deux.'), L('enzo', 'Demain, 10 h. Ne me décevez pas.')] },
+      { shot: () => camOn(S.jo, { d: 1.6, side: -0.3 }), min: 1, act: () => look(S.jo), lines: [L('josephy', '… Demain, 10 h. Je t\'attends devant chez toi. Sois pas en retard, le zig.')] },
+      { shot: () => camOver(S.jo, pl, { side: 0.55, h: 1.7 }), min: 1, lines: [L('heros', 'Super. Une journée entière avec l\'écharpe de schnouss…', { think: true })] },
+      { shot: { from: [3.4, 2.4, 6.5], to: [4.2, 3.4, 9], look: [0, 1.3, -3], dur: 99 }, min: 3, act: () => { S.laugh = true; }, lines: [L('', '<i>Rendez-vous demain, 10 h.</i>', { dur: 3 })] },
     ];
   },
   guido(S) {
     const P = ParkingSet; if (S.guido) return;
-    const g = npc(P.O.x + 0.4, P.O.z + 18, ENZO_LOOK); g.state = 'scripted'; g.getUp = function () { this.state = 'scripted'; }; S.guido = g;
+    const g = npc(P.O.x + 0.4, P.O.z + 13, ENZO_LOOK); g.state = 'scripted'; g.getUp = function () { this.state = 'scripted'; }; S.guido = g;
     const cs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.5 })); const h = g.model && g.model.el && g.model.el[1]; if (h) { cs.position.set(0, -0.48, 0); h.add(cs); } S.case = cs;
-    S.walkG = { x: P.O.x + 0.9, z: P.O.z + 6.6 };
+    S.walkG = { x: P.O.x + 0.6, z: P.O.z + 2.6 };
   },
   beat(S, c) {
-    const B = this.beats(S)[c.i]; if (!B) return;
+    const list = this.beats(S), B = list[c.i]; if (!B) return;
     if (B.act) try { B.act(); } catch (e) { console.error(e); }
-    Cutscene.play([Object.assign({}, B.shot, { dur: B.shot.dur || 99 })], ParkingSet.O, () => { });
-    Subs.clear(); if (B.lines) Subs.say(B.lines); c.t = 0; c.B = B;
+    const shot = typeof B.shot === 'function' ? B.shot() : B.shot;
+    Cutscene.play([Object.assign({}, shot, { dur: shot.dur || 99 })], ParkingSet.O, () => { });
+    Subs.clear(); if (B.lines) Subs.say(B.lines); c.t = 0; c.B = B; c.n = list.length;
   },
   update(s, c, dt) {
     const S = s.S, P = ParkingSet; if (c.i < 0) return false; P.update(dt);
-    // marche scriptée des persos
-    const walk = (q, tgt, sp) => { if (!q || q.removed || !tgt) return tgt; const d = q.moveTo(tgt.x, tgt.z, sp, dt); if (d < 0.25) { q.vx = q.vz = 0; q.speed = 0; return null; } return tgt; };
-    S.walkRa = walk(S.ra, S.walkRa, 1.7); S.walkG = walk(S.guido, S.walkG, 1.5);
+    const walk = (q, tgt, sp) => { if (!q || q.removed || !tgt) return tgt; const d = q.moveTo(tgt.x, tgt.z, sp, dt); if (d < 0.12) { q.vx = q.vz = 0; q.speed = 0; return null; } return tgt; };
+    S.walkRa = walk(S.ra, S.walkRa, 1.3); S.walkG = walk(S.guido, S.walkG, 1.4);
     if (S.guido && !S.walkG) face(S.guido, player.x, player.z);
-    if (S.ra && !S.walkRa && c.i >= 4 && c.i < 18) face(S.ra, player.x, player.z);
-    // ils rigolent (on secoue un peu les épaules), poignée de main de Raphasson
+    if (S.ra && !S.walkRa && c.i >= 4 && c.i < 22) face(S.ra, player.x, player.z);
     const tt = performance.now() / 1000;
-    if (S.laugh) for (const [q, k] of [[S.paco, 0], [S.jo, 1.3], [S.ra, 2.1]]) if (q && q.model) { q.model.root.rotation.x = Math.sin(tt * 11 + k) * 0.07 - 0.04; q.model.root.position.y += Math.abs(Math.sin(tt * 11 + k)) * 0.03; }
-    if (S.shake > 0) { S.shake -= dt; if (S.ra && !S.walkRa && (S.shake % 0.5) < dt * 1.5) S.ra.punch = 0.25; }
+    for (const [q, k] of [[S.paco, 0], [S.jo, 1.3], [S.ra, 2.1]]) {
+      if (!q || !q.model) continue; const R = q.model.root;
+      if (S.wall) R.rotation.x = -0.09; // adossés au mur
+      if (S.laugh) { R.rotation.x += Math.sin(tt * 11 + k) * 0.06; R.position.y += Math.abs(Math.sin(tt * 11 + k)) * 0.025; }
+    }
+    // poignée de main : Raphasson tend la main, tu la serres
+    if (S.shakeT != null && S.shakeT >= 0 && S.ra && !S.walkRa) {
+      S.shakeT += dt; const k = S.shakeT < 0.4 ? S.shakeT / 0.4 * 0.42 : 0.42 + Math.sin(S.shakeT * 13) * 0.05;
+      S.ra.punch = k; if (S.shakeT > 0.5) player.punch = Math.max(0.001, k - 0.02);
+    } else if (S.shakeT === -1) { S.shakeT = null; if (S.ra) S.ra.punch = 0; player.punch = 0; }
     c.t += dt; const B = c.B;
     if (B && c.t >= B.min && Subs.idle) {
       c.i++;
-      if (c.i >= this.beats(S).length) { this.finish(S, c); return true; }
+      if (c.i >= c.n) { this.finish(S, c); return true; }
       this.beat(S, c);
     }
     return false;
   },
   finish(S, c) {
-    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null;
-    for (const k of ['enzo', 'josephy', 'raph', 'paco']) { save.story.known = save.story.known || {}; save.story.known[k] = true; }
+    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null; player.punch = 0;
+    save.story.known = save.story.known || {}; for (const k of ['enzo', 'josephy', 'raph', 'paco']) save.story.known[k] = true;
+    save.story.jDay = gameDays; persist();
     Room.fade(() => { this.cleanup(S); const r = S.ret || player; player.x = r.x; player.z = r.z; player.h = r.h || 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
   },
   cleanup(S) { for (const k of ['paco', 'jo', 'ra', 'guido']) if (S[k] && !S[k].removed) S[k].remove(); if (ParkingSet.built) ParkingSet.show(false); player.auto = null; G.set = false; },
+};
+
+// =====================================================================
+//  LE LENDEMAIN, 10 H : Josephsson attend devant chez toi
+// =====================================================================
+const J10 = 10;
+const jReady = () => G.story && save.story && save.story.ch1 === 4 && !save.story.j10 && save.story.jDay != null && gameDays > save.story.jDay && timeOfDay >= J10 - 0.001 && timeOfDay < 23;
+// le temps se fige à 10 h tant que tu n'es pas allé voir Josephsson
+const _envUpdJ = Env.update;
+Env.update = function (dt) { _envUpdJ.call(this, dt); if (G.story && save.story && save.story.ch1 === 4 && !save.story.j10 && save.story.jDay != null && !Missions.active && ((gameDays > save.story.jDay && timeOfDay >= J10) || gameDays > save.story.jDay + 1)) { timeOfDay = J10; if (gameDays > save.story.jDay + 1) gameDays = save.story.jDay + 1; } };
+const _houseSleepJ = House.sleep;
+House.sleep = function () { if (jReady()) return notify('Pas le temps de dormir : Josephsson t\'attend devant chez toi !', '#ff5d5d'); return _houseSleepJ.call(this); };
+// pas de magasins tant que Josephsson attend
+const _shopsEnter = Shops.enter;
+Shops.enter = function (S) { if (jReady()) return notify('Pas le temps : Josephsson t\'attend devant chez toi !', '#ff5d5d'); return _shopsEnter.call(this, S); };
+
+Story.josephMorning = function () {
+  const D = homeDoor(); if (!D) return;
+  // Josephsson est planté devant ta porte
+  if (!this.jo || this.jo.removed) { const w = walkSpot(D.x, D.z, 1.5, 4) || { x: D.x + 1.5, z: D.z + 1.5 }; this.jo = npc(w.x, w.z, { skin3d: 'josephy', female: false, shirt: '#ffffff', pants: '#8a8c90', hairStyle: 'short' }); this.jo.state = 'scripted'; this.jo.getUp = function () { this.state = 'scripted'; }; }
+  const jo = this.jo; face(jo, player.x, player.z);
+  this.setObj('<b>10 h</b> : Josephsson t\'attend devant chez toi', { x: jo.x, z: jo.z });
+  if (!G.inside && Math.hypot(player.x - jo.x, player.z - jo.z) < 9) {
+    const S = { jo }, nm = (typeof Account !== 'undefined' && Account.name) || 'Toi';
+    const L = (who, text, o = {}) => Object.assign({ who, text }, o);
+    Missions.start({
+      title: 'Josephsson', lock: true, kind: 'story', noCrime: true,
+      steps: [
+        { type: 'fn', fn: () => { if (player.vehicle) ejectPlayer(false); player.vx = player.vz = 0; face(jo, player.x, player.z); player.h = Math.atan2(jo.x - player.x, jo.z - player.z); } },
+        { type: 'jscene', S, nm },
+      ],
+      onComplete: () => { save.story.j10 = true; persist(); setTimeout(() => HUD.big('À SUIVRE…', 'L\'énigme de Josephsson', 5, '#ff5d5d'), 600); },
+    });
+  }
+};
+STEPS.jscene = {
+  start(s, c) {
+    const S = s.S, jo = S.jo, nm = s.nm, L = (who, text, o = {}) => Object.assign({ who, text }, o);
+    const at = { x: (jo.x + player.x) / 2, z: (jo.z + player.z) / 2 };
+    const rel = (x, y, z) => [x - at.x, y, z - at.z];
+    const fx = Math.sin(jo.h), fz = Math.cos(jo.h), rx = Math.cos(jo.h), rz = -Math.sin(jo.h);
+    const onJo = rel(jo.x + fx * 1.6 + rx * 0.35, 1.6, jo.z + fz * 1.6 + rz * 0.35), lookJo = rel(jo.x, 1.5, jo.z);
+    const ph = player.h, px = Math.sin(ph), pz = Math.cos(ph), prx = Math.cos(ph), prz = -Math.sin(ph);
+    const onMe = rel(player.x + px * 2.1 + prx * 0.6, 1.6, player.z + pz * 2.1 + prz * 0.6), lookMe = rel(player.x, 1.45, player.z);
+    const wide = rel(at.x - rx * 4 - fx * 1, 2.2, at.z - rz * 4 - fz * 1);
+    c.lines = [
+      [{ from: wide, to: rel(at.x - rx * 3.2, 1.9, at.z - rz * 3.2), look: [0, 1.3, 0], dur: 99 }, [L('', '<i>10 h pile. Devant chez toi.</i>', { dur: 2.2 }), L('josephy', 'Ah. T\'es là.')]],
+      [{ from: onJo, to: rel(jo.x + fx * 1.35 + rx * 0.3, 1.6, jo.z + fz * 1.35 + rz * 0.3), look: lookJo, dur: 99 }, [L('josephy', nm + '… Tiens, drôle de prénom. Je viens de le lire sur ta boîte aux lettres.'), L('josephy', 'Drôle de prénom.')]],
+      [{ from: onMe, to: rel(player.x + px * 1.9 + prx * 0.55, 1.6, player.z + pz * 1.9 + prz * 0.55), look: lookMe, dur: 99 }, [L('heros', 'Dit le mec avec une écharpe rouge…')]],
+      [{ from: onJo, to: rel(jo.x + fx * 1.3 + rx * 0.3, 1.6, jo.z + fz * 1.3 + rz * 0.3), look: lookJo, dur: 99 }, [L('josephy', 'Bon. Je vais t\'expliquer le plan.'), L('josephy', 'J\'avoue, celle-là, elle est un peu dure. J\'espère que t\'es à la hauteur.')]],
+    ];
+    c.at = at; c.i = -1; c.t = 0; this.next(c);
+  },
+  next(c) { c.i++; const B = c.lines[c.i]; if (!B) return false; Cutscene.play([B[0]], c.at, () => { }); Subs.clear(); Subs.say(B[1]); c.t = 0; return true; },
+  update(s, c, dt) {
+    c.t += dt; if (c.t > 0.8 && Subs.idle) { if (!this.next(c)) { Subs.clear(); if (Cutscene.active) Cutscene.end(); return true; } }
+    return false;
+  },
+};
+const _storyUpdJ = Story.update;
+Story.update = function (dt) {
+  if (G.story && G.mode === 'play' && save.story && save.story.ch1 === 4 && !Missions.active && !Cutscene.active) {
+    if (!save.story.j10 && jReady()) { if ((this.jT = (this.jT || 0) - dt) <= 0) { this.jT = 0.4; this.josephMorning(); } return; }
+  }
+  return _storyUpdJ.call(this, dt);
 };
 // ==== 19_city.js ====
 // =====================================================================
