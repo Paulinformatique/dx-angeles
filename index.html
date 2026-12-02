@@ -8158,12 +8158,13 @@ const LastPos = {
     if ((this.t -= dt) > 0) return; this.t = 2;
     if (G.inside || player.dead || player.x > 29000 || Missions.active || Cutscene.active || Stadium.race || !booted) return;
     this.n = (this.n || 0) + 1; if (this.n % 5 === 0) persist();
-    const v = player.vehicle; save.lastPos = { x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10, h: +player.h.toFixed(2), veh: v ? { cat: v.cat, model: v.md ? v.md.id : null, color: v.color, owned: !!v.owned, hp: +(v.health / v.C.health).toFixed(2), fuel: +(v.fuel ?? 1).toFixed(2), tune: v.tune || null, nitro: v.nitro || 0, km: Math.round(v.km || 0) } : null };
+    const v = player.vehicle; save.lastPos = { stars: Wanted.stars, x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10, h: +player.h.toFixed(2), veh: v ? { cat: v.cat, model: v.md ? v.md.id : null, color: v.color, owned: !!v.owned, hp: +(v.health / v.C.health).toFixed(2), fuel: +(v.fuel ?? 1).toFixed(2), tune: v.tune || null, nitro: v.nitro || 0, km: Math.round(v.km || 0) } : null };
   },
   restore() {
     const L = save.lastPos; if (!L || !(save.story && save.story.ch1 >= 1) || !isFinite(L.x)) return false;
     player.x = L.x; player.z = L.z; player.h = L.h || 0; Cam.yaw = player.h; Cam.init = false;
     if (L.veh) { try { const c = L.veh; const v = new Vehicle(c.cat, L.x, L.z, L.h || 0, { kind: 'abandoned', color: c.color, owned: c.owned, locked: false, keep: true, model: c.model || null, fuel: c.fuel, km: c.km }); v.health = v.C.health * (c.hp ?? 1); if (c.tune) { v.tune = c.tune; v.nitro = c.nitro; applyTune(v); } v.updateDamageLook(); v.stolen = !c.owned; enterVehicle(v); } catch (e) { console.warn(e); } }
+    if (L.stars > 0) { setTimeout(() => { try { Wanted.grace = 0; applyStars({ min: L.stars, label: 'Toujours recherché' }); Wanted.seen = false; Wanted.searchT = 0; Wanted.lastSeen = { x: player.x, z: player.z }; notify('🚨 La police te cherche toujours (' + L.stars + ' ★) : quitter le jeu ne suffit pas !', '#ff5a3c'); } catch (e) { } }, 2500); }
     notify('📍 Tu reprends là où tu t\'étais arrêté.', '#8dffae'); return true;
   },
 };
