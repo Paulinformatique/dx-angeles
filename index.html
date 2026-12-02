@@ -3058,7 +3058,7 @@ function updateVehicles(dt) {
   for (const v of vehicles) {
     if (!v.sleep && Math.abs(v.vx) + Math.abs(v.vz) + Math.abs(v.w) < 0.02 && !v.driver && !v.input.thr) { v.vx = v.vz = v.w = 0; v.sleep = true; }
     // eau
-    if (landAt(v.x, v.z) === 0 && v.sink < 3) {
+    if (landAt(v.x, v.z) === 0 && v.sink < 3 && !nearestEdge(v.x, v.z, e => e.drive || e.foot, 6)) {
       if (v.sink === 0) { Particles.splash(v.x, v.z); Audio.play('splash', Audio.vol(v.x, v.z)); if (v.driver === player) notify('La voiture coule… nage jusqu\'au rivage !', '#5ac8fa'); }
       v.sink += dt; v.vx *= Math.exp(-dt * 1.5); v.vz *= Math.exp(-dt * 1.5); v.y = GROUND_Y - Math.min(2.6, v.sink * 1.3);
       if (v.sink > 1.2 && !v.dead) { v.dead = true; v.health = 0; v.fire = 0; v.siren = false; if (v.driver === player) ejectPlayer(false); else if (v.driver) v.driver.exitVehicle(); }
@@ -3510,7 +3510,7 @@ function updatePlayerFoot(dt) {
   player.punchCd -= dt;
   if (player.anim) return updatePlayerAnim(dt);
   updateLockpick(dt);
-  const terrain = landAt(player.x, player.z); player.swim = terrain === 0;
+  const terrain = landAt(player.x, player.z); player.swim = terrain === 0 && !nearestEdge(player.x, player.z, e => e.drive || e.foot, 5);
   if (player.swim) { player.swimT = (player.swimT || 0) + dt; if (player.swimT > 4 && (Input.hit(' ') || Input.hit('Space') || player.swimT > 40)) { const s = nearestShore(player.x, player.z); if (s) { const tired = player.swimT > 40; player.x = s.x; player.z = s.z; player.y = GROUND_Y; player.swimT = 0; notify(tired ? 'Tu regagnes la rive, épuisé.' : 'Tu remontes sur la rive.'); } } else if (player.swimT > 6) notifyOnce('swim', 'Espace : remonter sur la rive la plus proche', 15); } else player.swimT = 0;
   let mx = 0, mz = 0, run = false;
   if (!controlsLocked() && player.knockT <= 0 && !player.lock) {
@@ -5505,15 +5505,16 @@ function drawMinimap() {
     g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#000'; g.stroke();
     if (txt) { g.fillStyle = '#000'; g.font = 'bold ' + (r * 1.3 | 0) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, sx, sy + 1); }
   };
-  for (const key in PLACES) { const P = PLACES[key]; if (P.icon && P.pos) blip(P.pos.x, P.pos.z, P.color, P.shop ? 8 : 13, P.icon === '⚑' ? 'C' : P.icon, key === 'garage' || key === 'shop'); }
-  for (const m of availableStory()) if (m._pos) blip(m._pos.x, m._pos.z, '#ffd23f', 13, '★', true);
+  for (const key in PLACES) { const P = PLACES[key]; if (P.icon && P.pos) blip(P.pos.x, P.pos.z, P.color, P.shop ? 8 : 12, P.icon === '⚑' ? 'C' : P.icon, false); }
+  for (const m of availableStory()) if (m._pos) blip(m._pos.x, m._pos.z, '#ffd23f', 13, '★', false);
   for (const v2 of vehicles) if (v2.kind === 'police' && !v2.dead && v2.driver) blip(v2.x, v2.z, (performance.now() % 500) < 250 ? '#ff3b3b' : '#3b7bff', 6);
   for (const p of peds) if (p.cop && !p.inCar && !p.dead && Wanted.stars) blip(p.x, p.z, '#4fa3ff', 4);
   if (heli) blip(heli.x, heli.z, '#ff3b3b', 9, 'H');
   for (const v2 of vehicles) if (v2.owned && v2 !== player.vehicle && !v2.dead) blip(v2.x, v2.z, '#8dffae', 6);
   if (A) { if (A.tracked && !A.tracked.removed) blip(A.tracked.x, A.tracked.z, '#ffd23f', 9, '', true); if (A.tgt) blip(A.tgt.x, A.tgt.z, '#ffd23f', 10, '', true); if (Race.st) for (const r of Race.st.racers) if (!r.v.removed) blip(r.v.x, r.v.z, '#ff7a3d', 6); }
   if (HUD.waypoint) blip(HUD.waypoint.x, HUD.waypoint.z, '#c56cf0', 9, '', true);
-  for (const b of Street.blips()) blip(b.x, b.z, b.c, 10, b.t, true);
+  else if (!A && HUD.gps && HUD.gps.story) blip(HUD.gps.x, HUD.gps.z, '#ffd23f', 10, '', true);
+  for (const b of Street.blips()) blip(b.x, b.z, b.c, 10, b.t, false);
   // joueur
   g.save(); g.translate(W / 2, H / 2); g.rotate(-wrapA(player.h - yaw)); g.beginPath(); g.moveTo(0, -15); g.lineTo(10, 11); g.lineTo(0, 5); g.lineTo(-10, 11); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#000'; g.stroke(); g.restore();
   // nord
@@ -7168,6 +7169,7 @@ const Guide = {
     const show = T && !G.inside && !Cutscene.active && G.mode === 'play' && player.x < 29000;
     const d = T ? Math.hypot(T.x - player.x, T.z - player.z) : 0;
     el.textContent = show ? `➜ ${T.m ? 'Objectif' : 'Repère'} · ${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'}` : '';
+    this.mesh.visible = false; return; // plus de flèche 3D : le trajet jaune sur la minimap suffit
     if (!show || d < 18) { this.mesh.visible = false; return; }
     // vise le prochain virage du trajet GPS (sinon tout droit vers la cible)
     let tx = T.x, tz = T.z; const R = HUD.route;
@@ -7223,10 +7225,10 @@ const Story = {
   hud() {
     let el = $('storyline'); if (!el) { el = document.createElement('div'); el.id = 'storyline'; el.style.cssText = 'margin:8px 0 0 auto;max-width:min(320px,62vw);font:800 12.5px system-ui;color:#fff;background:#000a;border-right:3px solid #ff2d55;padding:6px 10px;border-radius:6px;text-align:right;pointer-events:none;text-shadow:0 1px 2px #000'; const tr = $('topright'); if (!tr) return; tr.appendChild(el); }
     const show = G.story && this.obj && !Missions.active && !G.ui && !Cutscene.active && !Stadium.race;
-    el.style.display = show ? '' : 'none'; if (show) el.innerHTML = `<span style="color:#ff6b8b">HISTOIRE · CHAPITRE 1</span><br>${this.obj}`;
+    el.style.display = 'none'; // l'objectif de l'histoire est affiché en haut, comme une mission
     const gl = $('goalline'); if (gl && show) gl.style.display = 'none';
     // l'objectif de l'histoire s'affiche aussi en haut de l'écran (comme une mission)
-    if (!Missions.active) { const plain = show ? this.obj.split('<br>')[0].replace(/<[^>]+>/g, '') : ''; HUD.objective(plain); }
+    if (!Missions.active) { const plain = show ? '📖 ' + this.obj.split('<br>')[0].replace(/<[^>]+>/g, '') : ''; HUD.objective(plain); if (show && plain !== this.lastObj) { this.lastObj = plain; const hint = this.obj.split('<br>')[1]; if (hint) notify(hint.replace(/<[^>]+>/g, ''), '#ffd36b'); } }
   },
   update(dt) {
     if (!G.story || G.mode !== 'play' || !booted) { this.gps = null; return; }
@@ -7283,9 +7285,11 @@ const Story = {
           S.enzo = npc(w.x, w.z, ENZO_LOOK); S.enzo.knock(2.5);
           S.thief = new Ped(w.x + 2, w.z + 1, { kind: 'npc', look: { shirt: '#3a3a3a', pants: '#1c1c1c', hairStyle: 'cap', capColor: '#e63946', female: false, jacket: '#2b2b2b' } }); S.thief.keep = true; S.thief.state = 'flee'; S.thief.fleeT = 999; S.thief.from = { x: player.x, z: player.z }; S.thief.panic = true;
           S.tag = tagSprite('💼', '#ffd23f'); S.thief.model.root.add(S.tag);
-          const cs = roadSpot(D.x, D.z, 6, 30, 1); S.car = new Vehicle('compact', cs ? cs.x : D.x + 6, cs ? cs.z : D.z, cs ? cs.h : 0, { kind: 'abandoned', owned: true, locked: false, keep: true, color: '#111111', fuel: 1 });
+          const cs = roadSpot(player.x, player.z, 3, 18, 1); S.car = new Vehicle('compact', cs ? cs.x : D.x + 6, cs ? cs.z : D.z, cs ? cs.h : 0, { kind: 'abandoned', owned: true, locked: false, keep: true, color: '#111111', fuel: 1 });
+          // le voleur file directement en scooter : une seule chose à faire, le rattraper en voiture
+          const ms = roadSpot(w.x, w.z, 15, 40, 1); if (ms) { const mv = new Vehicle('moto', ms.x, ms.z, ms.h, { kind: 'traffic', locked: false, color: '#e63946' }); mv.keep = true; S.thief.x = mv.x; S.thief.z = mv.z; S.thief.enterVehicle(mv); setupTrafficAI(mv, { spdK: 0.9, flee: 999, seed: Math.random() * 999 }); S.moto = mv; }
           HUD.big('AU VOLEUR !', 'Rattrape-le — rien d\'autre ne compte', 3, '#ff5a3c'); Audio.play('star');
-          Subs.say([{ who: 'enzo', text: 'Hé, toi ! Il a ma mallette ! Rattrape-le !' }, { who: 'enzo', text: 'Prends ma voiture, la noire, les clés sont dessus !' }]);
+          Subs.say([{ who: 'enzo', text: 'Hé, toi ! Il a ma mallette ! Rattrape-le !' }, { who: 'enzo', text: 'Prends ma voiture, la noire juste là, et percute son scooter !' }]);
           Missions.active.S = S;
         } },
         { type: 'chase', S },
@@ -7421,7 +7425,7 @@ const Story = {
 // ---------- étapes spéciales ----------
 // poursuite : à pied → il saute sur un scooter → il faut le percuter / le coincer → la mallette tombe → ramasse-la
 STEPS.chase = {
-  start(s, c) { c.ph = 'foot'; c.t = 0; Missions.objective('Rattrape le voleur ! (💼 sur la carte)'); },
+  start(s, c) { c.t = 0; c.ram = 0; c.ph = s.S.moto ? 'moto' : 'foot'; Missions.objective(c.ph === 'moto' ? 'Monte dans la voiture noire et percute le scooter du voleur' : 'Rattrape le voleur !'); },
   update(s, c, dt) {
     const S = s.S, th = S.thief; if (!th || th.removed) { Missions.fail('Le voleur a disparu.'); return false; }
     const d = Math.hypot(th.x - player.x, th.z - player.z);
