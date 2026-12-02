@@ -688,7 +688,7 @@ function zoneName(x, z) {
 //  RENDU : scène, lumière, ciel, océan, matériaux
 // =====================================================================
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true }); // anti-scintillement des façades
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, save.settings.quality === 'high' ? 1.75 : 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -698,7 +698,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xbfd4e6, 200, 1500);
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 6000);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, 6000);
 camera.position.set(0, 30, 30);
 const frustum = new THREE.Frustum(); const _pm = new THREE.Matrix4(); const _v3 = new THREE.Vector3();
 function updateFrustum() { _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(_pm); }
@@ -3458,7 +3458,7 @@ function updatePlayerAnim(dt) {
 }
 function enterVehicle(v) {
   player.vehicle = v; v.driver = player; v.kind = 'player'; v.ai = null; v.keep = true; v.locked = false; v.sleep = false; v.siren = false;
-  if (!v.owned && !v.stolen) { v.stolen = true; v.hot = true; v.stolenAt = gameClock; if (v.md && v.md.rarity >= 3 && v.kind !== 'police') { v.tracker = gameClock + 60; setTimeout(() => notify('📡 Cette voiture a un traceur GPS ! La police te suit 60 s (repeindre la désactive).', '#ff5a3c'), 1500); } save.stats.stolen = (save.stats.stolen || 0) + 1; if (v.md) { const R = RARITY[v.md.rarity]; notify(R.name + ' : ' + v.md.name + (v.md.rarity >= 3 ? ' !' : ''), R.color); if (v.md.rarity >= 3) Audio.play('pass'); } }
+  if (!v.owned && !v.stolen) { v.stolen = true; v.flagged = true; v.stolenAt = gameClock; if (v.md && v.md.rarity >= 3 && v.kind !== 'police') { v.tracker = gameClock + 60; setTimeout(() => notify('📡 Cette voiture a un traceur GPS ! La police te suit 60 s (repeindre la désactive).', '#ff5a3c'), 1500); } save.stats.stolen = (save.stats.stolen || 0) + 1; if (v.md) { const R = RARITY[v.md.rarity]; notify(R.name + ' : ' + v.md.name + (v.md.rarity >= 3 ? ' !' : ''), R.color); if (v.md.rarity >= 3) Audio.play('pass'); } }
   v.enteredAt = gameClock;
   player.model.root.visible = !!v.C.bike; player.lock = null; HUD.progress(null);
   if (Radio.station) HUD.showRadio(); Missions.onEnterVehicle && Missions.onEnterVehicle(v);
@@ -3700,7 +3700,7 @@ function updateTrafficSpawning(dt) {
     const d = Math.hypot(v.x - player.x, v.z - player.z), vis = inView(v.x, 1, v.z, 3);
     if (v.kind === 'traffic' && !v.keep) { if (d > 320 || (d > 190 && !vis) || (v.ai && v.ai.blocked > 25 && !vis)) { v.remove(); continue; } nT++; }
     else if (v.kind === 'parked' && !v.keep) { if (d > 280 && !vis) { v.remove(); continue; } if (d < 230) nP++; }
-    else if (v.kind === 'abandoned' && !v.owned && !v.mission && d > 380 && !vis) v.remove();
+    else if (v.kind === 'abandoned' && !v.owned && !v.mission && v.leftAt == null && d > 380 && !vis) v.remove();
     else if (v.kind === 'wreck' && !v.mission && ((d > 150 && !vis) || v.age > 600)) v.remove();
   }
   if (nT < tgtTraffic) spawnTrafficCar(120, 250);
@@ -3819,7 +3819,7 @@ function updateWanted(dt) {
     }
   }
   if (Wanted.stars > 0) {
-    if (!Wanted.seen) { Wanted.searchT += dt; if (Wanted.searchT > 13 + Wanted.stars * 7 && Math.hypot(player.x - Wanted.lastSeen.x, player.z - Wanted.lastSeen.z) > 90 + Wanted.stars * 30) clearWanted('Tu as semé la police.'); }
+    if (!Wanted.seen) { Wanted.searchT += dt; if (Wanted.searchT > 16 + Wanted.stars * 8.5 && Math.hypot(player.x - Wanted.lastSeen.x, player.z - Wanted.lastSeen.z) > 105 + Wanted.stars * 35) clearWanted('Tu as semé la police.'); }
     else { Wanted.pursuitT += dt; if (Wanted.pursuitT > 45 && Wanted.stars < 5) { Wanted.pursuitT = 0; applyStars(CRIMES.escalate, 'La police envoie des renforts'); } }
     // arrestation
     let close = false;
@@ -4116,7 +4116,7 @@ function openShop() {
       if (a === 'paint') {
         if (save.money < paint) return notify('Pas assez d\'argent.');
         if (Wanted.stars && Wanted.seen) return notify('La police te voit, impossible de repeindre !', '#ff5a3c');
-        money(-paint); v.setColor(d.c); v.reported = false; v.hot = false; if (Wanted.stars) clearWanted('Nouvelle couleur : la police a perdu ta trace.'); closePanel(); notify('Peinture terminée.');
+        money(-paint); v.setColor(d.c); v.reported = false; v.hot = false; v.flagged = false; if (Wanted.stars) clearWanted('Nouvelle couleur : la police a perdu ta trace.'); closePanel(); notify('Peinture terminée.');
       } else if (a === 'repair') {
         if (save.money < repair) return notify('Pas assez d\'argent.'); money(-repair); repairVehicle(v); closePanel(); notify('Véhicule réparé.');
       } else if (a === 'sell') {
@@ -4139,14 +4139,14 @@ function openGarage() {
     if (Wanted.stars) return notify('Impossible de rentrer au garage avec la police aux trousses.', '#ff5a3c');
     if (save.garage.length >= garageCap()) return notify('Garage plein (' + garageCap() + (garageCap() > 1 ? ' places' : ' place') + '). Agrandis-le au magasin de meubles.');
     if (v.mission) return notify('Ce véhicule est lié à une mission.');
-    save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0), hot: !!(v.hot || v.reported || (v.stolen && !v.owned && Wanted.stars)) }); persist();
+    save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0), hot: !!(v.flagged || v.reported || (v.stolen && !v.owned && Wanted.stars)) }); persist();
     ejectPlayer(false); v.remove(); notify(v.C.name + ' rangée au garage.', '#8dffae'); return;
   }
   const list = save.garage.map((c, i) => `<button class="btn" data-a="out" data-i="${i}"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.color};margin-right:8px;vertical-align:-2px"></span>${c.model && MODEL_BY_ID[c.model] ? MODEL_BY_ID[c.model].name + ' <span style="color:' + RARITY[MODEL_BY_ID[c.model].rarity].color + '">(' + RARITY[MODEL_BY_ID[c.model].rarity].name + ')</span>' : CATS[c.cat].name}<small>état ${Math.round((c.hp ?? 1) * 100)} %</small></button>`).join('');
   openPanel(`<h2>Ton garage</h2><p>${save.garage.length}/${garageCap()} places. Entre avec une voiture et appuie sur <span class="k">E</span> pour la ranger.</p>${list || '<p style="margin-top:12px;opacity:.6">Vide pour l\'instant.</p>'}`, (a, d) => {
     if (a !== 'out') return; const c = save.garage.splice(+d.i, 1)[0]; persist();
     const P = PLACES.garage.pos; const v2 = new Vehicle(c.cat, P.x, P.z, PLACES.garage.h || 0, { kind: 'abandoned', color: c.color, owned: true, locked: false, keep: true, model: c.model || null, km: c.km });
-    v2.health = v2.C.health * (c.hp ?? 1); v2.fuel = c.fuel ?? 0.6; if (c.tune) { v2.tune = c.tune; v2.nitro = c.nitro; applyTune(v2); } v2.updateDamageLook(); v2.stolen = true; v2.reported = false; v2.hot = !!c.hot;
+    v2.health = v2.C.health * (c.hp ?? 1); v2.fuel = c.fuel ?? 0.6; if (c.tune) { v2.tune = c.tune; v2.nitro = c.nitro; applyTune(v2); } v2.updateDamageLook(); v2.stolen = true; v2.reported = false; v2.flagged = !!c.hot;
     for (let i = 0; i < 20; i++) { const hit = vehicles.find(o => o !== v2 && d2(o.x, o.z, v2.x, v2.z) < 9); if (!hit) break; v2.x += Math.sin(v2.h) * 3; v2.z += Math.cos(v2.h) * 3; }
     closePanel(); startEnter(v2);
   });
@@ -5102,7 +5102,7 @@ const Shops = {
         const j = (i + 2) % P.length, x1 = P[i], z1 = P[i + 1], x2 = P[j], z2 = P[j + 1], l = Math.hypot(x2 - x1, z2 - z1); if (l < 6) continue;
         let nx = (z2 - z1) / l, nz = -(x2 - x1) / l; const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2; if (pointInPoly(mx + nx * 0.6, mz + nz * 0.6, P)) { nx = -nx; nz = -nz; }
         const ne = nearestEdge(mx + nx * 6, mz + nz * 6, e => e.drive, 26); if (!ne) continue;
-        if (!best || ne.d < best.d) best = { d: ne.d, mx, mz, nx, nz, l };
+        const sc = ne.d - (ne.e.cls || 0) * 2.5; if (!best || sc < best.sc) best = { d: ne.d, sc, mx, mz, nx, nz, l };
       }
       if (!best || !inOpenArea(best.mx, best.mz)) continue;
       // au moins un magasin de chaque type autour du départ, puis au hasard
@@ -5759,7 +5759,8 @@ async function boot() {
   });
   if (window.top !== window.self) G.limited = true;
   buildPropGeos(); initSignals(); Particles.init(); Skids.init(); Tracers.init(); ObjMarker.init(); makePlayerModel(); Ferris.build();
-  const sp = ll2w(PLACES.spawn.lat, PLACES.spawn.lon); player.x = sp.x; player.z = sp.z;
+  const L0 = save.lastPos, resume = !!(L0 && save.story && save.story.ch1 >= 1 && isFinite(L0.x));
+  const sp = resume ? { x: L0.x, z: L0.z } : ll2w(PLACES.spawn.lat, PLACES.spawn.lon); player.x = sp.x; player.z = sp.z;
   Tiles.onBuilt.push(() => { snapPlaces(); placePendingSignals(); Shops.scan(); if (!House.ext && booted) House.buildExterior(); for (const k of ['bank1', 'bank2', 'base']) { const P = PLACES[k]; if (P.pos && !P.lab) { P.lab = true; Guards.label(P); } } });
   Tiles.coastP = loadCoast().catch(e => console.warn('côte', e));
   const need = requestTilesAround(sp.x, sp.z, 300);
@@ -5782,6 +5783,7 @@ async function boot() {
   const ne = nearestEdge(sp.x, sp.z, e => e.drive && e.side, 200) || nearestEdge(sp.x, sp.z, e => e.foot || e.drive, 300);
   if (ne) { const e = ne.e; const ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len, off = e.side ? (e.w || 8) / 2 + 1.8 : 0; player.x = ne.px + uz * off; player.z = ne.pz - ux * off; player.h = Math.atan2(-uz, ux); Cam.yaw = player.h; }
   Shops.scan(); if (House.buildExterior()) { const P = PLACES.home; player.x = P.pos.x + Math.sin(P.h) * 1.2; player.z = P.pos.z + Math.cos(P.h) * 1.2; player.h = P.h; Cam.yaw = player.h; }
+  if (resume) LastPos.restore();
   for (let i = 0; i < 18; i++) spawnParkedCar(null, null, [8, 160]);
   for (let i = 0; i < 6; i++) spawnTrafficCar(60, 220);
   setLoad(1, 'Prêt !'); booted = true;
@@ -6554,7 +6556,7 @@ const Stadium = {
       if (save.money < K.fee) return notify('L\'entrée ' + K.name + ' coûte ' + fmtMoney(K.fee) + '.', '#ff6b6b');
       let v = null;
       if (a === 'cur') v = pv;
-      if (a === 'gar') { const c = save.garage.splice(+d.i, 1)[0]; persist(); v = new Vehicle(c.cat, player.x, player.z, 0, { kind: 'abandoned', color: c.color, owned: true, locked: false, keep: true, model: c.model || null, fuel: c.fuel ?? 0.6, km: c.km }); v.health = v.C.health * (c.hp ?? 1); if (c.tune) { v.tune = c.tune; v.nitro = c.nitro; applyTune(v); } v.updateDamageLook(); v.fromGarage = c; v.hot = !!c.hot; }
+      if (a === 'gar') { const c = save.garage.splice(+d.i, 1)[0]; persist(); v = new Vehicle(c.cat, player.x, player.z, 0, { kind: 'abandoned', color: c.color, owned: true, locked: false, keep: true, model: c.model || null, fuel: c.fuel ?? 0.6, km: c.km }); v.health = v.C.health * (c.hp ?? 1); if (c.tune) { v.tune = c.tune; v.nitro = c.nitro; applyTune(v); } v.updateDamageLook(); v.fromGarage = c; v.flagged = !!c.hot; }
       if (!v) return; money(-K.fee, 'course'); closePanel(); this.start(v, k);
     });
   },
@@ -6745,7 +6747,7 @@ const UsedCars = {
   },
   cond(hp) { return hp > 0.85 ? '<span style="color:#8dffae">excellent</span>' : hp > 0.65 ? 'bon' : hp > 0.45 ? '<span style="color:#ffd36b">moyen</span>' : '<span style="color:#ff8a8a">fatigué</span>'; },
   nearbyCar(S) { return vehicles.find(v => !v.dead && !v.removed && v !== player.vehicle && (v.owned || v.stolen) && v.cat !== 'police' && v.kind !== 'police' && !v.mission && d2(v.x, v.z, S.x, S.z) < 35 * 35); },
-  carOf(v) { return { cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune, nitro: v.nitro, km: Math.round(v.km || 0), hot: !!(v.hot || v.reported) }; },
+  carOf(v) { return { cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune, nitro: v.nitro, km: Math.round(v.km || 0), hot: !!(v.flagged || v.reported) }; },
   panel(r, tab = 'used') {
     const S = r.cur, L = this.stock(S), back = t => this.panel(r, t || tab), lvl = Rep.level();
     const tabs = `<div class="mrow">${[['used', '🔑 Occasions du jour'], ['sell', '💵 Reprise & casse'], ['new', '✨ Neuf']].map(([k, n]) => `<button class="mbtn s ${tab === k ? 'hot' : ''}" data-a="tab" data-t="${k}">${n}</button>`).join('')}</div>`;
@@ -8064,6 +8066,125 @@ const _stadUpd4 = Stadium.update;
 Stadium.update = function (dt) { _stadUpd4.call(this, dt); try { if (G.mode !== 'play') return; Grenades.update(dt); FireSpots.update(dt); Buses.update(dt); Birds.update(dt); Dogs.update(dt); Beach.update(dt); } catch (e) { if (!Grenades.err) { Grenades.err = true; console.error('ville', e); } } };
 window.__game.City = { Birds, Dogs, Beach, Buses, Inst, Casino, Mini, CityJobs, Photo, CHEATS, FireSpots, Grenades };
 Object.assign(window.__game, { hurtPlayer, busted: () => busted(), EVENTS, nearbyInteraction: () => nearbyInteraction(), applyStars: (n) => applyStars({ min: n, label: 'test' }), get Wanted2() { return Wanted; } });
+// ==== 20_fixes.js ====
+// =====================================================================
+//  CORRECTIFS DE JOUABILITÉ
+//  - commissariat : un vrai gros bâtiment, des policiers autour
+//  - voitures laissées : restent 20 min (puis la dépanneuse passe)
+//  - on reprend la partie là où on l'a quittée
+//  - magasins plus faciles à repérer (enseigne flottante + rond au sol)
+// =====================================================================
+
+// ---------- commissariat ----------
+const PoliceHQ = {
+  built: false, t: 2, cops: [], door: null,
+  update(dt) {
+    if (this.built || (this.t -= dt) > 0) return; this.t = 3; if (!booted || G.inside) return;
+    const c = ll2w(PLACES.police.lat, PLACES.police.lon); if (Math.hypot(c.x - player.x, c.z - player.z) > 800) return;
+    const need = requestTilesAround(c.x, c.z, 150); if (need.some(T => T.state !== 'ready' && T.state !== 'error')) return;
+    this.built = true; let L = null; try { L = Stations.findLot(c.x, c.z); } catch (e) { }
+    if (!L) return; this.build(L);
+  },
+  build(L) {
+    const g = new THREE.Group(), yaw = Math.atan2(L.fx, L.fz); g.position.set(L.x, GROUND_Y, L.z); g.rotation.y = yaw; scene.add(g);
+    const c = Math.cos(yaw), s = Math.sin(yaw), W2 = (x, z) => ({ x: L.x + x * c + z * s, z: L.z - x * s + z * c });
+    const M = (col, r = 0.7, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: r, metalness: m }, e || {}));
+    const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+    // bâtiment : 18 × 10 m, 3 étages
+    add(new THREE.BoxGeometry(18, 10, 10), M('#d9d4c4', 0.85), 0, 5, -3);
+    add(new THREE.BoxGeometry(18.2, 0.8, 10.2), M('#1f3158', 0.5), 0, 10.2, -3);
+    add(new THREE.BoxGeometry(18.1, 0.5, 10.1), M('#1f3158', 0.5), 0, 3.3, -3);
+    const win = M('#223344', 0.1, 0.5, { emissive: '#ffe2b0', emissiveIntensity: 0.35 });
+    for (let f = 0; f < 2; f++) for (let i = -3; i <= 3; i++) add(new THREE.PlaneGeometry(1.6, 1.6), win, i * 2.4, 5.2 + f * 3, 2.02);
+    add(new THREE.BoxGeometry(3.4, 2.8, 0.2), M('#223344', 0.1, 0.6, { emissive: '#bfe3ff', emissiveIntensity: 0.4 }), 0, 1.4, 2.05);
+    const sign = add(new THREE.PlaneGeometry(9, 1.3), new THREE.MeshBasicMaterial({ map: Room.texText('DX ANGELES POLICE', { bg: '#1f3158', color: '#e8c547', size: 64, w: 1024, h: 150 }) }), 0, 8.8, 2.03);
+    const blue = new THREE.MeshBasicMaterial({ color: 0x3b7bff, toneMapped: false }), red = new THREE.MeshBasicMaterial({ color: 0xff3b3b, toneMapped: false });
+    this.lamps = [add(new THREE.BoxGeometry(0.5, 0.25, 0.25), blue, -5.5, 10.8, 2), add(new THREE.BoxGeometry(0.5, 0.25, 0.25), red, 5.5, 10.8, 2)];
+    for (const x of [-8.5, 8.5]) { add(new THREE.CylinderGeometry(0.06, 0.06, 7, 8), M('#cccccc', 0.3, 0.8), x, 3.5, 4.5); }
+    add(new THREE.PlaneGeometry(1.6, 1), M('#3b7bff', 0.8, 0, { side: THREE.DoubleSide }), -7.7, 6.4, 4.5);
+    add(new THREE.BoxGeometry(20, 0.04, 6), M('#6b6f76', 0.9), 0, 0.02, 4);
+    // collisions du bâtiment
+    const pts = [[-9, -8], [9, -8], [9, 2], [-9, 2]].map(([a, b]) => W2(a, b)); for (let i = 0; i < 4; i++) addWallSeg(pts[i].x, pts[i].z, pts[(i + 1) % 4].x, pts[(i + 1) % 4].z, 10);
+    // voitures de police garées devant et policiers en faction
+    for (const x of [-6, 6]) { const p = W2(x, 5.2); const v = new Vehicle('police', p.x, p.z, yaw + Math.PI / 2, { kind: 'parked', locked: true, keep: true }); v.hqCar = true; }
+    this.posts = [[-3, 3.4], [3, 3.4], [-8, 6.5], [8, 6.5], [0, 7.5], [-10, 1], [10, 1]].map(([a, b]) => { const p = W2(a, b); return { x: p.x, z: p.z, h: yaw }; });
+    const d = W2(0, 2.6); this.door = { x: d.x, z: d.z, h: yaw };
+    PLACES.police.pos = { x: d.x, z: d.z }; PLACES.police.h = yaw; BigMap.base = null;
+  },
+  tick(dt) {
+    this.update(dt); if (!this.door) return;
+    if (this.lamps) { const ph = Math.floor(gameClock * 3) % 2; this.lamps[0].visible = !!ph; this.lamps[1].visible = !ph; }
+    // policiers devant le commissariat quand tu es dans le coin
+    const d = Math.hypot(this.door.x - player.x, this.door.z - player.z);
+    if (d < 220 && !G.inside && !this.cops.length) for (const P of this.posts) { const cp = new Ped(P.x, P.z, { kind: 'cop', state: 'guard', h: P.h }); cp.post = { x: P.x, z: P.z, h: P.h }; cp.keep = true; this.cops.push(cp); }
+    else if (d > 320 && this.cops.length) { for (const cp of this.cops) if (!cp.removed) cp.remove(); this.cops = []; }
+  },
+};
+const _nearby8 = nearbyInteraction;
+nearbyInteraction = function () {
+  const D = PoliceHQ.door;
+  if (D && !player.vehicle && !G.inside && !Missions.active && Math.hypot(player.x - D.x, player.z - D.z) < 3) return { label: Wanted.stars ? '🚔 Commissariat (tu es recherché, file !)' : '🚔 Entrer au commissariat', fn: () => { if (Wanted.stars) return notify('« Toi, là ! Arrêtez-le ! »', '#4fa3ff'); Inst.police().goIn({ x: 0, z: 3.6 }, { x: D.x + Math.sin(D.h) * 1.5, z: D.z + Math.cos(D.h) * 1.5, h: D.h }); } };
+  return _nearby8();
+};
+
+// ---------- voitures laissées : la dépanneuse passe après 20 min ----------
+const TOW_TIME = 1200;
+const Tow = {
+  t: 5,
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 5;
+    const left = vehicles.filter(v => v.kind === 'abandoned' && v.leftAt != null && !v.mission && !v.dead && v !== player.vehicle);
+    // trop de voitures laissées : la plus ancienne part en premier
+    left.sort((a, b) => a.leftAt - b.leftAt);
+    for (let i = 0; i < left.length; i++) {
+      const v = left[i], idle = gameClock - v.leftAt, vis = inView(v.x, 1, v.z, 3), tooMany = left.length - i > 12;
+      if ((idle > TOW_TIME || tooMany) && !vis && Math.hypot(v.x - player.x, v.z - player.z) > 60) {
+        const name = v.md ? v.md.name : v.C.name;
+        if (v.owned) { if ((save.garage || []).length < garageCap()) { save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0) }); persist(); notify('🚛 La dépanneuse a ramené ta ' + name + ' dans ton garage.', '#f4a261'); v.remove(); } else v.leftAt = gameClock; }
+        else { notify('🚛 La dépanneuse a enlevé la ' + name + ' que tu avais laissée.', '#f4a261'); v.remove(); }
+      }
+    }
+  },
+};
+// les voitures laissées ne disparaissent plus dès qu'on s'éloigne
+const _keepLeft = setInterval(() => { for (const v of vehicles) if (v.kind === 'abandoned' && v.leftAt != null && !v.owned) v.keep = true; }, 1000);
+
+// ---------- reprendre là où on a quitté ----------
+const LastPos = {
+  t: 0,
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 2;
+    if (G.inside || player.dead || player.x > 29000 || Missions.active || Cutscene.active || Stadium.race || !booted) return;
+    this.n = (this.n || 0) + 1; if (this.n % 5 === 0) persist();
+    const v = player.vehicle; save.lastPos = { x: Math.round(player.x * 10) / 10, z: Math.round(player.z * 10) / 10, h: +player.h.toFixed(2), veh: v ? { cat: v.cat, model: v.md ? v.md.id : null, color: v.color, owned: !!v.owned, hp: +(v.health / v.C.health).toFixed(2), fuel: +(v.fuel ?? 1).toFixed(2), tune: v.tune || null, nitro: v.nitro || 0, km: Math.round(v.km || 0) } : null };
+  },
+  restore() {
+    const L = save.lastPos; if (!L || !(save.story && save.story.ch1 >= 1) || !isFinite(L.x)) return false;
+    player.x = L.x; player.z = L.z; player.h = L.h || 0; Cam.yaw = player.h; Cam.init = false;
+    if (L.veh) { try { const c = L.veh; const v = new Vehicle(c.cat, L.x, L.z, L.h || 0, { kind: 'abandoned', color: c.color, owned: c.owned, locked: false, keep: true, model: c.model || null, fuel: c.fuel, km: c.km }); v.health = v.C.health * (c.hp ?? 1); if (c.tune) { v.tune = c.tune; v.nitro = c.nitro; applyTune(v); } v.updateDamageLook(); v.stolen = !c.owned; enterVehicle(v); } catch (e) { console.warn(e); } }
+    notify('📍 Tu reprends là où tu t\'étais arrêté.', '#8dffae'); return true;
+  },
+};
+
+// ---------- magasins faciles à repérer ----------
+const _storefront0 = Shops.storefront;
+Shops.storefront = function (S, E) {
+  _storefront0.call(this, S, E);
+  try {
+    const T = SHOP_TYPES[S.type], sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(T.icon, T.color), depthTest: true, transparent: true }));
+    sp.scale.set(1.7, 1.7, 1); sp.position.set(0, Math.min(S.b.h + 1.2, 6.5), 0.6); S.g.add(sp); S.icon = sp;
+    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.color), transparent: true, opacity: 0.45, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.04, 1.3); S.g.add(ring);
+  } catch (e) { }
+};
+
+// ---------- boucle ----------
+const _stadUpd5 = Stadium.update;
+Stadium.update = function (dt) { _stadUpd5.call(this, dt); try { if (G.mode !== 'play') return; PoliceHQ.tick(dt); Tow.update(dt); LastPos.update(dt); } catch (e) { if (!Tow.err) { Tow.err = true; console.error('correctifs', e); } } };
+window.__game.PoliceHQ = PoliceHQ; window.__game.LastPos = LastPos; window.__game.Tow = Tow;
+
+addEventListener('pagehide', () => { try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
 </script>
 </body>
 </html>
