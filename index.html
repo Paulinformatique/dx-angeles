@@ -2346,7 +2346,7 @@ function makeHumanModel(kind, look = {}) {
   // passants : mélange de modèles réalistes (teints/cheveux variés) et de persos procéduraux (visages, coiffures, tenues variés)
   if (kind === 'civ' && (H.rpm || H.michelle) && Math.random() < 0.6) { const k = H.michelle && (!H.rpm || Math.random() < 0.4) ? 'michelle' : 'rpm'; return new RealHuman(k, { h: rnd(0.93, 1.06) }); }
   const of = (typeof save !== 'undefined' && save.outfit) || {};
-  if (kind === 'player') { const hat = of.hatOn === false ? null : (of.hat || '#111111'), lk = (typeof save !== 'undefined' && save.look) || {}; return new Human({ female: false, skin: lk.skin || '#c98e5a', shirt: of.top || '#f2f2f2', pants: of.bottom || '#2f4f7f', hair: lk.hair || '#151515', hairStyle: hat ? 'cap' : (lk.style || 'short'), capColor: hat || '#111111', glasses: !!lk.glasses, shorts: false, beard: !!lk.beard, shoes: '#f2f2f2', scale: 1 }); }
+  if (kind === 'player') { const hat = of.hatOn === false || of._home ? null : (of.hat || '#111111'), lk = (typeof save !== 'undefined' && save.look) || {}; return new Human({ female: false, skin: lk.skin || '#c98e5a', shirt: of.top || '#f2f2f2', pants: of.bottom || '#2f4f7f', hair: lk.hair || '#151515', hairStyle: hat ? 'cap' : (lk.style || 'short'), capColor: hat || '#111111', glasses: !!lk.glasses, shorts: false, beard: !!lk.beard, shoes: of._home ? '#e9e4d8' : '#f2f2f2', scale: 1 }); }
   return new Human(kind === 'cop' ? { cop: true, shirt: '#1f3158', pants: '#141d33', female: false } : look);
 }
 
@@ -3819,7 +3819,7 @@ function updateWanted(dt) {
     }
   }
   if (Wanted.stars > 0) {
-    if (!Wanted.seen) { Wanted.searchT += dt; if (Wanted.searchT > 20 + Wanted.stars * 10 && Math.hypot(player.x - Wanted.lastSeen.x, player.z - Wanted.lastSeen.z) > 120 + Wanted.stars * 40) clearWanted('Tu as semé la police.'); }
+    if (!Wanted.seen) { Wanted.searchT += dt; if (Wanted.searchT > 13 + Wanted.stars * 7 && Math.hypot(player.x - Wanted.lastSeen.x, player.z - Wanted.lastSeen.z) > 90 + Wanted.stars * 30) clearWanted('Tu as semé la police.'); }
     else { Wanted.pursuitT += dt; if (Wanted.pursuitT > 45 && Wanted.stars < 5) { Wanted.pursuitT = 0; applyStars(CRIMES.escalate, 'La police envoie des renforts'); } }
     // arrestation
     let close = false;
@@ -4020,7 +4020,8 @@ function wasted(cause) {
   if (player.dead) return; player.dead = true; player.knockT = 99;
   if (player.vehicle) ejectPlayer(false);
   const bill = Math.min(save.money, 400); money(-bill);
-  HUD.big('HOSPITALISÉ', 'Frais médicaux : ' + fmtMoney(bill), 4.5, '#ff4d4d');
+  const WHY = { coup: 'Roué de coups', balle: 'Touché par balle', explosion: 'Pris dans une explosion', accident: 'Accident de voiture', chute: 'Mauvaise chute', 'renversé': 'Renversé par une voiture', noyade: 'Noyé' };
+  HUD.big('K.O.', (WHY[cause] || 'Mis hors de combat') + ' · frais médicaux ' + fmtMoney(bill), 4.5, '#ff4d4d');
   Missions.fail('Tu as été mis hors de combat.', true);
   setTimeout(() => { respawnAt(House.ext && PLACES.home.pos ? 'home' : 'hospital'); if (House.ext) notify('Tu te réveilles chez toi, couvert de pansements…', '#ff9f9f'); }, 4500);
 }
@@ -7555,6 +7556,38 @@ nearbyInteraction = function () {
   }
   return _nearby7();
 };
+
+// ---------- portemanteau : en rentrant tu poses ta casquette, ta veste et tes chaussures ; en sortant tu les remets ----------
+const Coat = {
+  g: null,
+  off() {
+    if (!ownedFurn('hall')) return; save.outfit = save.outfit || {}; if (save.outfit._home) return;
+    save.outfit._home = true; const vis = player.model.root.visible; makePlayerModel(); player.model.root.visible = vis;
+    const pos = House.tier ? [-8.4, 2.0] : [-1.5, 3.2], of = save.outfit, g = new THREE.Group(); g.position.set(pos[0] + (House.tier ? 0.55 : 0), 0, pos[1] - (House.tier ? 0 : 0.55)); House.root.add(g); this.g = g;
+    const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 14), M(of.hat || '#111111')); cap.position.set(0, 1.62, 0); g.add(cap);
+    const jk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.14), M(of.top || '#f2f2f2')); jk.position.set(0.15, 1.15, 0); g.add(jk);
+    for (const s of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.27), M('#f2f2f2')); sh.position.set(-0.35 + s * 0.08, 0.04, 0.35); g.add(sh); }
+    notify('🧥 Tu poses ta casquette, ta veste et tes chaussures au portemanteau.', '#c39b6b');
+  },
+  on() {
+    if (!save.outfit || !save.outfit._home) return; delete save.outfit._home; persist();
+    const vis = player.model.root.visible; makePlayerModel(); player.model.root.visible = vis;
+    if (this.g) { House.root.remove(this.g); this.g = null; } notify('🧥 Tu remets tes affaires avant de sortir.', '#c39b6b');
+  },
+};
+const _hEnter = House.onEnter; House.onEnter = function () { _hEnter.call(this); setTimeout(() => { if (G.inside && Indoor === House) Coat.off(); }, 400); };
+const _hOut = House.goOut; House.goOut = function () { Coat.on(); return _hOut.call(this); };
+// ---------- après une mort ou une arrestation : 30 s de répit, plus de poursuite fantôme ----------
+const _respawn0 = respawnAt;
+respawnAt = function (key) {
+  _respawn0(key); Wanted.grace = gameClock + 30; clearWanted(); Wanted.lastSeen = null;
+  for (const v of [...vehicles]) if (v.kind === 'police' && v.driver && v.driver !== player && Math.hypot(v.x - player.x, v.z - player.z) < 300) { if (v.driver.remove) v.driver.remove(); v.remove(); }
+  if (typeof heli !== 'undefined' && heli) heli.leaving = true;
+  if (save.outfit && save.outfit._home && !G.inside) { delete save.outfit._home; makePlayerModel(); }
+};
+const _report0 = reportCrime; reportCrime = function (type, x, z, o) { if (gameClock < (Wanted.grace || 0)) return; return _report0(type, x, z, o); };
+const _stars0 = applyStars; applyStars = function (def, msg) { if (gameClock < (Wanted.grace || 0) && !(Missions.active && Missions.active.def.kind === 'story')) return; return _stars0(def, msg); };
 // ==== 19_city.js ====
 // =====================================================================
 //  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
