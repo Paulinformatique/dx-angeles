@@ -453,7 +453,6 @@ async function overpass(query, ms = 40000) {
   try { return await overpass1(query, ms); } finally { ovSem.n--; const nx = ovSem.q.shift(); if (nx) nx(); }
 }
 async function overpass1(query, ms) {
-  if (navigator.onLine === false) throw new Error('hors ligne');
   const race = list => new Promise((res, rej) => { let left = list.length, err; for (const u of list) ovFetch(u, query, ms).then(j => { ovBest = u; res(j); }, e => { err = e; (window.__ovLog = window.__ovLog || []).push([Math.round(performance.now() / 1000), u.split('/')[2], String(e && e.message || e).slice(0, 60), query.length]); if (--left === 0) rej(err); }); });
   if (ovBest) { try { return await ovFetch(ovBest, query, Math.min(ms, 30000)); } catch (e) { ovBest = null; } }
   try { return await race(OVERPASS); } catch (e) { overpassDown = true; setTimeout(() => overpassDown = false, 20000); throw e; }
