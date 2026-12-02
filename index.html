@@ -4081,16 +4081,17 @@ function makeRing(color, r = 2.6, h = 1.6) {
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 32, 1, true), m); ring.position.y = GROUND_Y + h / 2; return ring;
 }
 function makePlaceMarker(P) {
-  const g = new THREE.Group(); g.add(makeRing(P.color));
+  const g = new THREE.Group(); // plus de rond par terre : juste l'icône qui flotte
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(P.icon, P.color), depthTest: false, transparent: true })); sp.scale.set(2.4, 2.4, 1); sp.position.y = 4.2; sp.renderOrder = 10; g.add(sp);
   g.position.set(P.pos.x, 0, P.pos.z); scene.add(g); P.marker = g;
 }
 // marqueur d'objectif (mission) réutilisable
 const ObjMarker = { g: null, ring: null, next: null,
-  init() { this.g = new THREE.Group(); this.ring = makeRing('#ffd23f', 3, 3); this.g.add(this.ring); this.g.visible = false; scene.add(this.g);
+  init() { this.g = new THREE.Group(); this.ring = makeRing('#ffd23f', 3, 3); this.ring.visible = false; this.g.add(this.ring); this.g.visible = false; scene.add(this.g);
+    this.pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('▼', '#ffd23f'), depthTest: false, transparent: true })); this.pin.scale.set(2.2, 2.2, 1); this.pin.position.y = GROUND_Y + 4; this.pin.renderOrder = 12; this.g.add(this.pin);
     this.next = makeRing('#ffd23f', 3, 1); this.next.material = this.next.material.clone(); this.next.material.opacity = 0.35; this.next.visible = false; scene.add(this.next); },
   set(p, r = 3, next) { if (!p) { this.g.visible = false; this.next.visible = false; return; } this.g.visible = true; this.g.position.set(p.x, 0, p.z); this.g.scale.set(r / 3, 1, r / 3);
-    if (next) { this.next.visible = true; this.next.position.set(next.x, GROUND_Y + 0.5, next.z); this.next.scale.set(r / 3, 1, r / 3); } else this.next.visible = false; }
+    this.g.scale.set(1, 1, 1); if (this.pin) this.pin.position.y = GROUND_Y + 3.5 + Math.sin(performance.now() / 300) * 0.3; if (false) { this.next.visible = true; this.next.position.set(next.x, GROUND_Y + 0.5, next.z); this.next.scale.set(r / 3, 1, r / 3); } else this.next.visible = false; }
 };
 
 // ---------- panneaux (garage / carrosserie / commandes) ----------
@@ -4106,7 +4107,7 @@ const PAINTS = ['#e8e8e8', '#111111', '#c0392b', '#e1261c', '#ff7f11', '#ffcc00'
 function openShop() {
   const v = player.vehicle; if (!v) return openContracts();
   const hpF = v.health / v.C.health, repair = Math.round((1 - hpF) * 450 + (v.deformed ? 60 : 0)), paint = 300 + Wanted.stars * 250;
-  const sell = v.kind === 'police' || v.cat === 'police' ? 0 : Math.round(v.C.value * (0.3 + 0.45 * hpF) * (v.owned ? 0.6 : 1));
+  const sell = v.kind === 'police' || v.cat === 'police' ? 0 : Math.round(v.C.value * (v.owned ? (0.3 + 0.45 * hpF) * 0.6 : (0.07 + 0.13 * hpF)) / 10) * 10;
   const sw = PAINTS.map(c => `<div class="swatch" data-a="paint" data-c="${c}" style="background:${c}"></div>`).join('');
   openPanel(`<h2>🔧 ${openShop.where || 'Palmline Customs'}</h2><p>${v.C.name} · état ${Math.round(hpF * 100)} %${v.reported ? ' · <b style="color:#ff8a8a">signalée volée</b>' : ''}</p>
     <h3>Peinture — ${fmtMoney(paint)}</h3><p>Une nouvelle couleur efface le signalement${Wanted.stars ? ' et fait perdre ta trace à la police si elle ne te voit pas' : ''}.</p><div class="row" style="flex-wrap:wrap;margin-top:8px">${sw}</div>
@@ -4367,7 +4368,7 @@ function updateStoryMarkers() {
   if (Missions.active) return;
   for (const m of av) {
     if (storyMarkers.has(m.id)) continue; const p = resolveAt(m.start); if (!p) continue;
-    const g = new THREE.Group(); g.add(makeRing('#ffd23f', 1.6, 2.2));
+    const g = new THREE.Group();
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('★', '#ffd23f'), depthTest: false })); sp.scale.set(2, 2, 1); sp.position.y = 3.4; sp.renderOrder = 10; g.add(sp);
     g.position.set(p.x, 0, p.z); scene.add(g); storyMarkers.set(m.id, g); m._pos = p;
   }
@@ -5784,6 +5785,7 @@ async function boot() {
   if (ne) { const e = ne.e; const ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len, off = e.side ? (e.w || 8) / 2 + 1.8 : 0; player.x = ne.px + uz * off; player.z = ne.pz - ux * off; player.h = Math.atan2(-uz, ux); Cam.yaw = player.h; }
   Shops.scan(); if (House.buildExterior()) { const P = PLACES.home; player.x = P.pos.x + Math.sin(P.h) * 1.2; player.z = P.pos.z + Math.cos(P.h) * 1.2; player.h = P.h; Cam.yaw = player.h; }
   if (resume) LastPos.restore();
+  try { LeftCars.restore(); } catch (e) { }
   for (let i = 0; i < 18; i++) spawnParkedCar(null, null, [8, 160]);
   for (let i = 0; i < 6; i++) spawnTrafficCar(60, 220);
   setLoad(1, 'Prêt !'); booted = true;
@@ -5855,7 +5857,7 @@ function frame(now) {
   if (pv && Env.night > 0.15 && !pv.dead) { const f = pv.fwd(); headSpot.position.set(pv.x + f.x * 1.5, 0.9, pv.z + f.z * 1.5); headSpot.target.position.set(pv.x + f.x * 22, 0, pv.z + f.z * 22); headSpot.intensity = 180 * Env.night; } else headSpot.intensity = 0;
   sky.position.copy(camera.position); ocean.position.x = camera.position.x; ocean.position.z = camera.position.z;
   if (ObjMarker.g && ObjMarker.g.visible) ObjMarker.g.rotation.y += dt;
-  for (const k in PLACES) { const P = PLACES[k]; if (P.marker) { P.marker.visible = d2(P.pos.x, P.pos.z, player.x, player.z) < 250 * 250; P.marker.children[1].position.y = 4.2 + Math.sin(gameClock * 2) * 0.2; } }
+  for (const k in PLACES) { const P = PLACES[k]; if (P.marker) { P.marker.visible = d2(P.pos.x, P.pos.z, player.x, player.z) < 250 * 250; const ic = P.marker.children[P.marker.children.length - 1]; if (ic) ic.position.y = 4.2 + Math.sin(gameClock * 2) * 0.2; if (P.marker.visible && P.pos) P.marker.position.set(P.pos.x, 0, P.pos.z); } }
   HUD.update(dt); if ((MM.t -= dt) <= 0) { MM.t = 1 / 24; drawMinimap(); }
   Audio.update(dt);
   updateCarLODs();
@@ -6746,7 +6748,7 @@ const UsedCars = {
     return L;
   },
   cond(hp) { return hp > 0.85 ? '<span style="color:#8dffae">excellent</span>' : hp > 0.65 ? 'bon' : hp > 0.45 ? '<span style="color:#ffd36b">moyen</span>' : '<span style="color:#ff8a8a">fatigué</span>'; },
-  nearbyCar(S) { return vehicles.find(v => !v.dead && !v.removed && v !== player.vehicle && (v.owned || v.stolen) && v.cat !== 'police' && v.kind !== 'police' && !v.mission && d2(v.x, v.z, S.x, S.z) < 35 * 35); },
+  nearbyCar(S) { return vehicles.find(v => !v.dead && !v.removed && v !== player.vehicle && v.owned && v.cat !== 'police' && v.kind !== 'police' && !v.mission && d2(v.x, v.z, S.x, S.z) < 35 * 35); },
   carOf(v) { return { cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune, nitro: v.nitro, km: Math.round(v.km || 0), hot: !!(v.flagged || v.reported) }; },
   panel(r, tab = 'used') {
     const S = r.cur, L = this.stock(S), back = t => this.panel(r, t || tab), lvl = Rep.level();
@@ -8174,7 +8176,7 @@ Shops.storefront = function (S, E) {
     const T = SHOP_TYPES[S.type], sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(T.icon, T.color), depthTest: true, transparent: true }));
     sp.scale.set(1.7, 1.7, 1); sp.position.set(0, Math.min(S.b.h + 1.2, 6.5), 0.6); S.g.add(sp); S.icon = sp;
     const ring = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(T.color), transparent: true, opacity: 0.45, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.04, 1.3); S.g.add(ring);
+    ring.visible = false;
   } catch (e) { }
 };
 
@@ -8192,11 +8194,11 @@ const AutoGarage = {
   update() {
     // gros panneau 🔧 visible de loin + anneau au sol
     for (const o of this.list()) {
-      if (this.marks[o.k] || !PLACES[o.k].pos) continue;
+      if (this.marks[o.k] || !PLACES[o.k].pos || (GarageBuild.built || {})[o.k]) continue;
       const g = new THREE.Group(); g.position.set(o.pos.x, 0, o.pos.z);
       const ic = PLACES[o.k].icon || '🔧', co = PLACES[o.k].color || '#ffd36b'; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(ic, co), depthTest: true, transparent: true })); sp.scale.set(3.2, 3.2, 1); sp.position.y = GROUND_Y + 7; g.add(sp);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.4, 8), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.6 })); pole.position.y = GROUND_Y + 2.7; g.add(pole);
-      g.add(makeRing(co, 4.5, 0.5)); scene.add(g); this.marks[o.k] = g;
+      scene.add(g); this.marks[o.k] = g;
     }
   },
 };
@@ -8211,6 +8213,7 @@ nearbyInteraction = function () {
     }
     // garages d'occasion (concessionnaires) : on peut aussi vendre sans descendre
     const D = pv && Shops.list.find(s => s.type === 'dealer' && d2(s.x, s.z, pv.x, pv.z) < 11 * 11);
+    if (D && !pv.owned) return { label: '🚘 ' + D.name + ' : « Pas de papiers, pas d\'affaire »', fn: () => notify('« Cette voiture n\'est pas à toi. Fais-lui une plaque chez Lucky 7, ou va voir un receleur dans un garage 🔧. »', '#ff9f1a') };
     if (D) return { label: '🚘 ' + D.name + ' (occasion) : vendre cette voiture', fn: () => {
       const c = UsedCars.carOf(pv), wreck = c.hp < 0.25, price = wreck ? UsedCars.scrap(c) : UsedCars.offer(c);
       openPanel(`<h2>🚘 ${D.name} — reprise</h2><p>${pv.md ? pv.md.name : pv.C.name} · état ${Math.round(c.hp * 100)} % · ${Math.round(c.km / 1000)} 000 km${c.hot ? ' · <b style="color:#ff8a8a">signalée volée (−40 %)</b>' : ''}</p>${wreck ? '' : `<button class="btn" data-a="sell">Vendre — ${fmtMoney(price)}</button>`}<button class="btn" data-a="scrap">🔩 Casse — ${fmtMoney(UsedCars.scrap(c))}</button><p style="font-size:12px;opacity:.7">Pour acheter une occasion, entre dans le magasin à pied.</p>`, a => {
@@ -8244,9 +8247,73 @@ nearbyInteraction = function () {
   return _nearby10();
 };
 
+// ---------- les garages sont de vrais bâtiments (on entre dedans en voiture) ----------
+const GARAGE_LOOK = {
+  shop: { sign: 'PALMLINE CUSTOMS', bg: '#141414', fg: '#ffd36b', wall: '#e8e2d6', trim: '#ffd36b' },
+  auto1: { sign: 'KUJOTA MOTORS', bg: '#0f3057', fg: '#ffffff', wall: '#dfe7ee', trim: '#1e6fd9' },
+  auto2: { sign: 'OCEAN PARK AUTO', bg: '#1b4332', fg: '#d8f3dc', wall: '#e9e4d8', trim: '#2d6a4f' },
+  auto3: { sign: 'SUNSET BODY SHOP', bg: '#3c096c', fg: '#ffb703', wall: '#f1e3d3', trim: '#e85d04' },
+  plates: { sign: 'LUCKY 7', bg: '#0a0a0a', fg: '#ff2d55', wall: '#4a4a4a', trim: '#ff2d55', neon: true },
+};
+const GarageBuild = {
+  done: {}, t: 3,
+  update(dt) {
+    if ((this.t -= dt) > 0 || !booted || G.inside) return; this.t = 2;
+    for (const k in GARAGE_LOOK) {
+      if (this.done[k]) continue; const P = PLACES[k]; const c = ll2w(P.lat, P.lon); if (Math.hypot(c.x - player.x, c.z - player.z) > 650) continue;
+      const need = requestTilesAround(c.x, c.z, 140); if (need.some(T => T.state !== 'ready' && T.state !== 'error')) continue;
+      this.done[k] = true; let L = null; try { L = Stations.findLot(c.x, c.z); } catch (e) { }
+      if (L && Math.hypot(L.x - c.x, L.z - c.z) < 450) this.build(k, L);
+    }
+  },
+  build(k, L) {
+    const S = GARAGE_LOOK[k], g = new THREE.Group(), yaw = Math.atan2(L.fx, L.fz); g.position.set(L.x, GROUND_Y, L.z); g.rotation.y = yaw; scene.add(g);
+    const c = Math.cos(yaw), sn = Math.sin(yaw), W2 = (x, z) => ({ x: L.x + x * c + z * sn, z: L.z - x * sn + z * c });
+    const M = (col, r = 0.8, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: r, metalness: m }, e || {}));
+    const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+    const wall = M(S.wall), trim = M(S.trim, 0.5, 0, S.neon ? { emissive: S.trim, emissiveIntensity: 0.6 } : {});
+    // atelier 12 × 11 m, ouvert côté rue
+    add(new THREE.BoxGeometry(12.4, 0.04, 12), M('#5d6066', 0.9), 0, 0.03, -1);
+    add(new THREE.BoxGeometry(12.4, 5.2, 0.3), wall, 0, 2.6, -6.8);
+    for (const x of [-6.1, 6.1]) add(new THREE.BoxGeometry(0.3, 5.2, 11.6), wall, x, 2.6, -1);
+    add(new THREE.BoxGeometry(12.8, 0.4, 12.2), wall, 0, 5.3, -1);
+    add(new THREE.BoxGeometry(12.8, 0.35, 0.35), trim, 0, 4.6, 4.9);
+    const sign = add(new THREE.PlaneGeometry(10, 1.6), new THREE.MeshBasicMaterial({ map: Room.texText(S.sign, { bg: S.bg, color: S.fg, size: 80, w: 1024, h: 160, border: S.fg }), toneMapped: !S.neon }), 0, 6.4, 5.0);
+    add(new THREE.BoxGeometry(10.2, 1.8, 0.2), M('#111111'), 0, 6.4, 4.85);
+    // pont élévateur, établi, pneus
+    add(new THREE.BoxGeometry(2.6, 0.12, 4.6), M('#f2c94c', 0.5, 0.3), -3.2, 0.1, -2.5);
+    add(new THREE.BoxGeometry(3, 1, 0.8), M('#7a4a2a'), 3.8, 0.5, -6);
+    for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.4, 0.4, 0.28, 14), M('#151515', 0.9), 5.2, 0.16 + i * 0.3, -3.8);
+    if (k === 'plates') { add(new THREE.BoxGeometry(1.6, 1.1, 0.12), M('#111111', 0.4, 0, { emissive: '#ff2d55', emissiveIntensity: 0.5 }), -3.5, 2.3, -6.6); }
+    // collisions des 3 murs
+    const seg = (a, b) => { const p = W2(a[0], a[1]), q = W2(b[0], b[1]); addWallSeg(p.x, p.z, q.x, q.z, 5); addWallSeg(q.x, q.z, p.x, p.z, 5); };
+    seg([-6.2, -6.9], [6.2, -6.9]); seg([-6.2, -6.9], [-6.2, 4.8]); seg([6.2, -6.9], [6.2, 4.8]);
+    this.built = this.built || {}; this.built[k] = true;
+    const bay = W2(0, -0.5); PLACES[k].pos = { x: bay.x, z: bay.z }; PLACES[k].h = yaw;
+    if (AutoGarage.marks[k]) { scene.remove(AutoGarage.marks[k]); } AutoGarage.marks[k] = g; BigMap.base = null;
+  },
+};
+
+// ---------- voitures laissées : elles restent même après avoir quitté le jeu ----------
+const LeftCars = {
+  save() {
+    save.leftCars = vehicles.filter(v => v.kind === 'abandoned' && v.leftAt != null && !v.dead && !v.removed && v !== player.vehicle && !v.mission).slice(-12).map(v => ({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, x: Math.round(v.x * 10) / 10, z: Math.round(v.z * 10) / 10, h: +v.h.toFixed(2), hp: +(v.health / v.C.health).toFixed(2), fuel: +(v.fuel ?? 1).toFixed(2), owned: !!v.owned, stolen: !!v.stolen, flagged: !!v.flagged, plate: v.plate || null, tune: v.tune || null, nitro: v.nitro || 0, km: Math.round(v.km || 0), ago: Math.round(gameClock - v.leftAt) }));
+  },
+  restore() {
+    for (const c of save.leftCars || []) {
+      try { if (vehicles.some(o => d2(o.x, o.z, c.x, c.z) < 4)) continue;
+        const v = new Vehicle(c.cat, c.x, c.z, c.h || 0, { kind: 'abandoned', color: c.color, owned: c.owned, locked: false, keep: true, model: c.model || null, fuel: c.fuel, km: c.km });
+        v.health = v.C.health * (c.hp ?? 1); v.stolen = c.stolen; v.flagged = c.flagged; v.plate = c.plate; if (c.tune) { v.tune = c.tune; v.nitro = c.nitro; applyTune(v); } v.updateDamageLook(); v.leftAt = gameClock - (c.ago || 0);
+      } catch (e) { console.warn('voiture laissée', e); }
+    }
+  },
+};
+const _lpUpd = LastPos.update.bind(LastPos);
+LastPos.update = function (dt) { const before = this.t; _lpUpd(dt); if (before - dt <= 0) { try { LeftCars.save(); } catch (e) { } } };
+
 // ---------- boucle ----------
 const _stadUpd5 = Stadium.update;
-Stadium.update = function (dt) { _stadUpd5.call(this, dt); try { if (G.mode !== 'play') return; PoliceHQ.tick(dt); Tow.update(dt); LastPos.update(dt); if ((AutoGarage.t = (AutoGarage.t || 0) - dt) <= 0) { AutoGarage.t = 3; AutoGarage.update(); } } catch (e) { if (!Tow.err) { Tow.err = true; console.error('correctifs', e); } } };
+Stadium.update = function (dt) { _stadUpd5.call(this, dt); try { if (G.mode !== 'play') return; PoliceHQ.tick(dt); Tow.update(dt); LastPos.update(dt); GarageBuild.update(dt); if ((AutoGarage.t = (AutoGarage.t || 0) - dt) <= 0) { AutoGarage.t = 3; AutoGarage.update(); } } catch (e) { if (!Tow.err) { Tow.err = true; console.error('correctifs', e); } } };
 window.__game.PoliceHQ = PoliceHQ; window.__game.AutoGarage = AutoGarage; window.__game.LastPos = LastPos; window.__game.Tow = Tow;
 
 addEventListener('pagehide', () => { try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
