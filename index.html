@@ -1825,12 +1825,14 @@ class Human {
     this.sh = []; this.el = []; this.hp = []; this.kn = [];
     const shoeC = look.shoes || pick(['#1a1a1a', '#f2f2f2', '#6d4c41', '#c0392b', '#2980b9']);
     for (const s of [1, -1]) {
-      const sh = J(this.spine, 0.215 * s, 0.5, 0); M(G.uarm, tank ? skin : shirt, sh); const el = J(sh, 0, -0.3, 0); M(G.larm, tank || R0() < 0.6 ? skin : shirt, el); M(G.hand, skin, el, 0, -0.29, 0);
+      const sh = J(this.spine, 0.215 * s, 0.5, 0); M(G.uarm, tank ? skin : shirt, sh); const el = J(sh, 0, -0.3, 0); M(G.larm, tank || look.tattoos || R0() < 0.6 ? skin : shirt, el); M(G.hand, skin, el, 0, -0.29, 0);
+      const tt = look.tattoos && look.tattoos[s > 0 ? 'ra' : 'la']; if (tt) { M(new THREE.BoxGeometry(0.035, 0.12, 0.012), tt, el, 0, -0.14, 0.04); M(new THREE.BoxGeometry(0.012, 0.12, 0.035), tt, el, 0.04 * s, -0.14, 0); }
       this.sh.push(sh); this.el.push(el);
       const hp = J(this.hips, 0.095 * s, -0.05, 0); M(G.uleg, skirtOn ? skin : pants, hp); const kn = J(hp, 0, -0.44, 0); M(G.lleg, shorts || skirtOn ? skin : pants, kn); M(G.shoe, shoeC, kn, 0, -0.44, 0);
       this.hp.push(hp); this.kn.push(kn);
     }
     this.blinkT = R0() * 4; this.lookT = 0; this.lookY = 0; this.lookTarget = 0; this.idleVar = R0() * 100; this.female = female;
+    if (look.tattoos && look.tattoos.neck) M(new THREE.BoxGeometry(0.05, 0.05, 0.01), look.tattoos.neck, this.neck, 0.045, 0.05, 0.045);
     if (look.chain) { const ch = M(new THREE.TorusGeometry(0.085, 0.011, 6, 20), look.chain, this.spine, 0, 0.47, 0.09); ch.rotation.x = 1.25; }
     if (look.number) { const nm = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ map: Room.texText(look.number, { color: '#ffffff', size: 90, w: 128, h: 128 }), transparent: true })); nm.position.set(0, 0.36, 0.125); this.spine.add(nm); }
     this.phone = M(G.phone, '#111111', this.el[1], 0, -0.36, 0.05); this.phone.visible = false;
@@ -3478,9 +3480,9 @@ function playerPunch() {
     const fx = Math.sin(player.h), fz = Math.cos(player.h); let hit = false;
     for (const p of peds) {
       if (p.dead || p.inCar) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d > 1.5 || (dx * fx + dz * fz) / (d || 1) < 0.4) continue;
-      hit = true; p.damage(rnd(18, 28), player.x, player.z, 'punch', true); Audio.play('punch');
+      const bat = Arms.cur() === 'bat'; hit = true; p.damage(rnd(18, 28) * (bat ? 2.6 : 1), player.x, player.z, 'punch', true); Audio.play('punch');
       if (!p.dead) {
-        if (Math.random() < 0.35 || p.hp < 40) p.knock(rnd(1.5, 3), fx * 2.5, fz * 2.5);
+        if (bat || Math.random() < 0.35 || p.hp < 40) p.knock(rnd(1.5, 3), fx * 2.5, fz * 2.5);
         if (p.cop) reportCrime('assaultCop', p.x, p.z, {}); else { reportCrime('assault', p.x, p.z, {}); if (p.state !== 'fight' && Math.random() < 0.3) { p.state = 'fight'; p.t = 0; } else if (p.state !== 'fight' && p.state !== 'knocked') { p.from = { x: player.x, z: player.z }; p.state = 'flee'; p.t = 0; p.fleeT = rnd(9, 14); p.panic = true; } }
         if (p.witness) p.witness = null;
       }
@@ -5300,18 +5302,19 @@ Object.assign(Shops.decor, {
   },
 });
 // ---------- comptoirs des nouveaux magasins ----------
-const SHOP_ARMS = [{ id: 'pistol', name: 'Pistolet 9 mm', price: 800 }, { id: 'smg', name: 'Mitraillette compacte', price: 2600 }];
+const SHOP_ARMS = [{ id: 'bat', name: 'Batte de baseball', price: 150 }, { id: 'pistol', name: 'Pistolet 9 mm', price: 800 }, { id: 'smg', name: 'Mitraillette compacte', price: 2600 }, { id: 'shotgun', name: 'Fusil à pompe', price: 3800 }, { id: 'rifle', name: 'Fusil d\'assaut', price: 6500 }, { id: 'grenade', name: 'Grenades', price: 1200 }];
+const AMMO = { pistol: [30, 50], smg: [30, 90], shotgun: [10, 80], rifle: [30, 140], grenade: [3, 600] }, WKEY = { pistol: 2, smg: 3, shotgun: 4, rifle: 5, bat: 6, grenade: 7 };
 function carValue(m) { return Math.round((CATS[m.cat].value * RARITY[m.rarity].val) * 1.6 / 50) * 50; }
 const _basePanel = Shops.panel.bind(Shops);
 Shops.panel = function (r) {
   const S = r.cur, T = SHOP_TYPES[r.type], back = () => this.panel(r);
   save.arms = save.arms || {}; save.ammo = save.ammo || {};
-  if (r.type === 'gun') return openPanel(`<h2>${S.name}</h2><p>${fmtMoney(save.money)} · 1 poings · 2 pistolet · 3 mitraillette · clic/G pour tirer</p><h3>Armes</h3>` +
+  if (r.type === 'gun') return openPanel(`<h2>${S.name}</h2><p>${fmtMoney(save.money)} · touches 1 à 7 pour changer d\'arme · clic/G pour tirer/frapper/lancer</p><h3>Armes</h3>` +
     SHOP_ARMS.map(a => `<div class="shoprow"><span class="nm">🔫 ${a.name}</span>${save.arms[a.id] ? '<span class="tag">à toi ✓</span>' : `<button class="mini buy" data-a="gun" data-id="${a.id}">${fmtMoney(a.price)}</button>`}</div>`).join('') +
-    `<h3>Munitions</h3>` + SHOP_ARMS.map(a => `<div class="shoprow"><span class="nm">${a.name} <small>${save.ammo[a.id] || 0} balles</small></span><button class="mini buy" data-a="ammo" data-id="${a.id}">+30 · ${fmtMoney(a.id === 'smg' ? 90 : 50)}</button></div>`).join(''), (a, d) => {
+    `<h3>Munitions</h3>` + SHOP_ARMS.filter(a => AMMO[a.id]).map(a => `<div class="shoprow"><span class="nm">${a.name} <small>${save.ammo[a.id] || 0} ${a.id === 'grenade' ? 'grenades' : 'balles'}</small></span><button class="mini buy" data-a="ammo" data-id="${a.id}">+${AMMO[a.id][0]} · ${fmtMoney(AMMO[a.id][1])}</button></div>`).join(''), (a, d) => {
       const it = SHOP_ARMS.find(x => x.id === d.id);
-      if (a === 'gun') { if (save.money < it.price) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-it.price, 'arme'); save.arms[it.id] = true; save.ammo[it.id] = (save.ammo[it.id] || 0) + 30; save.weapon = it.id; persist(); notify('🔫 ' + it.name + ' acheté (30 balles). Touche ' + (it.id === 'pistol' ? '2' : '3') + ' pour le sortir.', '#e63946'); }
-      if (a === 'ammo') { const c = it.id === 'smg' ? 90 : 50; if (!save.arms[it.id]) return notify('Achète d\'abord l\'arme.'); if (save.money < c) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-c, 'munitions'); save.ammo[it.id] = (save.ammo[it.id] || 0) + 30; persist(); }
+      if (a === 'gun') { if (save.money < it.price) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-it.price, 'arme'); save.arms[it.id] = true; if (AMMO[it.id]) save.ammo[it.id] = (save.ammo[it.id] || 0) + AMMO[it.id][0]; save.weapon = it.id; persist(); notify('🔫 ' + it.name + ' acheté. Touche ' + WKEY[it.id] + ' pour le sortir.', '#e63946'); }
+      if (a === 'ammo') { const c = AMMO[it.id][1]; if (!save.arms[it.id]) return notify('Achète d\'abord l\'arme.'); if (save.money < c) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-c, 'munitions'); save.ammo[it.id] = (save.ammo[it.id] || 0) + AMMO[it.id][0]; persist(); }
       back();
     });
   if (r.type === 'dealer') {
@@ -6301,17 +6304,19 @@ function makeTaxiDef() {
 }
 
 // ---------- armes (achetées à l'armurerie) : 1 poings · 2 pistolet · 3 mitraillette ----------
-const WEAPONS = { fist: { name: 'Poings' }, pistol: { name: 'Pistolet', dmg: [28, 40], rate: 0.32, range: 45, spread: 0.06 }, smg: { name: 'Mitraillette', dmg: [16, 24], rate: 0.09, range: 38, spread: 0.12 } };
+const WEAPONS = { fist: { name: 'Poings' }, pistol: { name: 'Pistolet', dmg: [28, 40], rate: 0.32, range: 45, spread: 0.06 }, smg: { name: 'Mitraillette', dmg: [16, 24], rate: 0.09, range: 38, spread: 0.12 }, shotgun: { name: 'Fusil à pompe', dmg: [55, 85], rate: 0.95, range: 20, spread: 0.04 }, rifle: { name: 'Fusil d\'assaut', dmg: [34, 48], rate: 0.14, range: 75, spread: 0.05 }, bat: { name: 'Batte de baseball' }, grenade: { name: 'Grenades' } };
+const WKEYS = [['Digit1', 'fist'], ['Digit2', 'pistol'], ['Digit3', 'smg'], ['Digit4', 'shotgun'], ['Digit5', 'rifle'], ['Digit6', 'bat'], ['Digit7', 'grenade']];
 const Arms = {
   cd: 0,
   cur() { return save.weapon && save.arms && save.arms[save.weapon] ? save.weapon : 'fist'; },
   ammo() { return (save.ammo || {})[this.cur()] || 0; },
   update(dt) {
     this.cd -= dt;
-    for (const [k, w] of [['Digit1', 'fist'], ['Digit2', 'pistol'], ['Digit3', 'smg']]) if (Input.hit(k)) { if (w !== 'fist' && !(save.arms || {})[w]) { notify('Tu n\'as pas de ' + WEAPONS[w].name.toLowerCase() + ' (armurerie 🔫).'); continue; } save.weapon = w; notify('Arme : ' + WEAPONS[w].name + (w !== 'fist' ? ' · ' + this.ammo() + ' balles' : ''), '#ffd36b'); }
-    const w = this.cur(); const el = $('weapon'); if (el) { el.textContent = w === 'fist' ? '' : '🔫 ' + WEAPONS[w].name + ' · ' + this.ammo(); el.classList.toggle('hidden', w === 'fist' || !!player.vehicle); }
+    for (const [k, w] of WKEYS) if (Input.hit(k)) { if (w !== 'fist' && !(save.arms || {})[w]) { notify('Tu n\'as pas de ' + WEAPONS[w].name.toLowerCase() + ' (armurerie 🔫).'); continue; } save.weapon = w; notify('Arme : ' + WEAPONS[w].name + (w !== 'fist' ? ' · ' + this.ammo() + ' balles' : ''), '#ffd36b'); }
+    const w = this.cur(); const el = $('weapon'); if (el) { el.textContent = w === 'fist' ? '' : (w === 'bat' ? '🏏 ' : w === 'grenade' ? '💣 ' : '🔫 ') + WEAPONS[w].name + (w === 'bat' ? '' : ' · ' + this.ammo()); el.classList.toggle('hidden', w === 'fist' || !!player.vehicle); }
     if (w === 'fist' || player.vehicle || controlsLocked() || player.swim) return false;
-    const fire = Input.click || Input.hit('g') || (w === 'smg' && (Input.down('KeyG') || Input.drag && Input.dragMoved < 6));
+    if (w === 'bat' || w === 'grenade') { const f = Input.click || Input.hit('g'); if (!f || this.cd > 0) return true; if (w === 'bat') { this.cd = 0.55; playerPunch(); return true; } if (this.ammo() <= 0) { notifyOnce('noammo', 'Plus de grenades ! (armurerie 🔫)'); return true; } this.cd = 1.1; save.ammo.grenade--; throwGrenade(); return true; }
+    const fire = Input.click || Input.hit('g') || ((w === 'smg' || w === 'rifle') && (Input.down('KeyG') || Input.drag && Input.dragMoved < 6));
     if (!fire || this.cd > 0) return true;
     if (this.ammo() <= 0) { notifyOnce('noammo', 'Plus de munitions ! (armurerie 🔫)'); return true; }
     const W = WEAPONS[w]; this.cd = W.rate; save.ammo[w]--;
@@ -7500,6 +7505,477 @@ const _stadUpd3 = Stadium.update;
 Stadium.update = function (dt) { _stadUpd3.call(this, dt); try { Story.update(dt); } catch (e) { if (!Story.err) { Story.err = true; console.error('histoire', e); } } };
 window.__game.Story = Story;
 window.__game.enterVehicle = enterVehicle; window.__game.Subs = Subs; window.__game.Cutscene = Cutscene; window.__game.BigMap = BigMap;
+// ==== 19_city.js ====
+// =====================================================================
+//  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
+//  drive-thru & lavage, boulots (ambulancier, pompier, justicier),
+//  mini-jeux, casino, tatoueur, nouvelles armes, hôpital & commissariat,
+//  appareil photo & codes de triche
+// =====================================================================
+
+// ---------- grenades ----------
+function explodeAt(x, z, R = 9) {
+  for (let i = 0; i < 50; i++) Particles.emit(1, x, GROUND_Y + 0.6, z, rnd(-7, 7), rnd(2, 11), rnd(-7, 7), rnd(0.4, 1.1), 1.2, 2, 1, rnd(0.4, 0.8), 0.1, 1, 6, 1.2);
+  for (let i = 0; i < 25; i++) Particles.smoke(x, GROUND_Y + 1, z, 2, 0.8);
+  boomLight.position.set(x, 3, z); boomLight.intensity = 350; Audio.play('explosion', Audio.vol(x, z, 400));
+  const dp = Math.hypot(x - player.x, z - player.z); if (dp < 50) Cam.shake = Math.max(Cam.shake, 1 - dp / 50);
+  for (const o of vehicles) { if (o.dead) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < R) { damageVehicle(o, 420 * (1 - d / R), x, z); o.sleep = false; } }
+  for (const p of peds) { const d = Math.hypot(p.x - x, p.z - z); if (d < R) { p.damage(170 * (1 - d / R), x, z, 'explosion', true); if (!p.dead) p.knock(3, (p.x - x) / (d || 1) * 6, (p.z - z) / (d || 1) * 6); } }
+  if (dp < R * 0.8 && !player.vehicle) hurtPlayer(60 * (1 - dp / R), 'explosion');
+  addEvent(x, z, 120, 'gunshot'); reportCrime('gunshot', x, z, { loud: true });
+}
+const Grenades = {
+  list: [],
+  update(dt) {
+    for (const g of [...this.list]) {
+      g.t += dt; g.vy -= 14 * dt; g.x += g.vx * dt; g.z += g.vz * dt; g.y += g.vy * dt;
+      if (g.y < GROUND_Y + 0.12) { g.y = GROUND_Y + 0.12; g.vy *= -0.35; g.vx *= 0.6; g.vz *= 0.6; }
+      g.m.position.set(g.x, g.y, g.z); g.m.rotation.x += dt * 8;
+      if (g.t > 1.9) { scene.remove(g.m); this.list.splice(this.list.indexOf(g), 1); explodeAt(g.x, g.z); }
+    }
+  },
+};
+function throwGrenade() {
+  const fx = Math.sin(player.h), fz = Math.cos(player.h), m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshStandardMaterial({ color: 0x3b4a2a, roughness: 0.6 }));
+  scene.add(m); player.punch = 0.001; Audio.play('door', 0.4);
+  Grenades.list.push({ m, x: player.x + fx * 0.5, z: player.z + fz * 0.5, y: player.y + 1.6, vx: fx * 14, vz: fz * 14, vy: 5, t: 0 });
+}
+
+// ---------- secours : ambulances & pompiers viennent vraiment ----------
+function serviceVehicle(model, col, x, z, h) { const m = MODEL_BY_ID[model]; const v = new Vehicle('suv', x, z, h, { kind: 'abandoned', model: m && modelAvailable(m) ? model : null, color: col, locked: true, keep: true }); v.siren = true; v.service = true; return v; }
+function crew(x, z, n, look) { const L = []; for (let i = 0; i < n; i++) { const p = new Ped(x + rnd(-1.5, 1.5), z + rnd(-1.5, 1.5), { kind: 'npc', look: Object.assign({ female: Math.random() < 0.3, hairStyle: 'short', glasses: false, beard: false, jacket: false, tank: false }, look) }); p.keep = true; hold(p); L.push(p); } return L; }
+const MEDIC = { shirt: '#f2f2f2', pants: '#1f3b73', shoes: '#111111' }, FIREMAN = { shirt: '#c0392b', pants: '#2b2b2b', jacket: '#b8860b', hairStyle: 'cap', capColor: '#d4a017', shoes: '#111111' };
+const _evAccident = EVENTS.accident, _evFire = EVENTS.fire;
+EVENTS.accident = function () {
+  const ev = _evAccident(); if (!ev) return ev;
+  const at = { x: player.x, z: player.z }, near = vehicles.filter(v => v.kind === 'abandoned' && !v.owned && Math.hypot(v.x - player.x, v.z - player.z) < 100).slice(-2); const c = near[0] ? { x: near[0].x, z: near[0].z } : at;
+  setTimeout(() => {
+    if (Math.hypot(c.x - player.x, c.z - player.z) > 260) return; const s = roadSpot(c.x, c.z, 10, 25, 1); if (!s) return;
+    const amb = serviceVehicle('k_van', '#f4f4f4', s.x, s.z, s.h); const team = crew(s.x + s.uz * 3, s.z - s.ux * 3, 2, MEDIC); for (const p of team) face(p, c.x, c.z);
+    notify('🚑 Une ambulance arrive sur l\'accident.', '#ff6b6b'); Audio.play('star', 0.4);
+    setTimeout(() => { for (const p of team) if (!p.removed) p.remove(); if (!amb.removed && player.vehicle !== amb) amb.remove(); }, 45000);
+  }, 9000);
+  return ev;
+};
+EVENTS.fire = function () {
+  const r = _evFire(); const v = vehicles.filter(v => v.fire > 0 && !v.dead && !v.owned).sort((a, b) => d2(a.x, a.z, player.x, player.z) - d2(b.x, b.z, player.x, player.z))[0];
+  if (v) setTimeout(() => {
+    if (v.dead || v.removed) return; const s = roadSpot(v.x, v.z, 10, 26, 1); if (!s) return;
+    const tr = serviceVehicle('k_fire', '#c0392b', s.x, s.z, s.h); const team = crew(s.x + s.uz * 3, s.z - s.ux * 3, 3, FIREMAN);
+    notify('🚒 Les pompiers arrivent !', '#ff5a3c');
+    let k = 0; const iv = setInterval(() => { k++; for (const p of team) if (!p.removed) face(p, v.x, v.z); if (!v.removed && !v.dead) { for (let i = 0; i < 6; i++) Particles.smoke(v.x + rnd(-1, 1), GROUND_Y + 1, v.z + rnd(-1, 1), 1, 0.5); if (k > 4) { v.fire = 0; v.health = Math.max(v.health, v.C.health * 0.15); } } if (k > 40) { clearInterval(iv); for (const p of team) if (!p.removed) p.remove(); if (!tr.removed && player.vehicle !== tr) tr.remove(); } }, 1000);
+  }, 6000);
+  return r;
+};
+// navettes « Big Blue » dans la circulation
+const Buses = {
+  t: 4,
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 9; if (G.inside || player.x > 29000) return;
+    const n = vehicles.filter(v => v.bus && !v.removed && Math.hypot(v.x - player.x, v.z - player.z) < 400).length; if (n >= 2) return;
+    const s = roadSpot(player.x, player.z, 140, 260, 3); if (!s || inView(s.x, 1, s.z, 4)) return;
+    const m = MODEL_BY_ID.k_van; const v = new Vehicle('suv', s.x, s.z, s.h, { kind: 'traffic', model: m && modelAvailable(m) ? 'k_van' : null, color: '#1e5fbf', locked: true }); v.bus = true;
+    v.driver = new Ped(v.x, v.z); v.driver.enterVehicle(v); setupTrafficAI(v, { spdK: 0.8 });
+  },
+};
+
+// ---------- animaux : mouettes, pigeons, chiens ----------
+const Birds = {
+  list: [], t: 0, mats: null,
+  mk(sea) {
+    if (!this.mats) this.mats = { w: new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.8, side: THREE.DoubleSide }), g: new THREE.MeshStandardMaterial({ color: 0x8a8f99, roughness: 0.8, side: THREE.DoubleSide }), b: new THREE.MeshStandardMaterial({ color: 0xffb020 }) };
+    const M = sea ? this.mats.w : this.mats.g, g = new THREE.Group(), s = sea ? 1.2 : 0.8;
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 8, 6), M); body.scale.set(0.8, 0.8, 1.6); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.07 * s, 8, 6), M); head.position.set(0, 0.07 * s, 0.17 * s); g.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02 * s, 0.07 * s, 5), this.mats.b); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.06 * s, 0.25 * s); g.add(beak);
+    const wings = []; for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.32 * s, 0.14 * s), M); w.position.set(0.17 * s * sd, 0.02, 0); const p = new THREE.Group(); p.add(w); g.add(p); p.sd = sd; wings.push(p); }
+    g.wings = wings; return g;
+  },
+  update(dt) {
+    if ((this.t -= dt) <= 0) {
+      this.t = 1.5;
+      for (const b of [...this.list]) if (Math.hypot(b.x - player.x, b.z - player.z) > 220 || b.y > 60) { scene.remove(b.m); this.list.splice(this.list.indexOf(b), 1); }
+      if (this.list.length < 16 && !G.inside && player.x < 29000) {
+        const sea = World.areas.some(a => a.k === 'sand' && a.pts && Math.hypot(a.pts[0] - player.x, a.pts[1] - player.z) < 350);
+        if (Math.random() < 0.5) { // groupe au sol
+          const s = walkSpot(player.x, player.z, 25, 70); if (s && !inView(s.x, 1, s.z, 2)) for (let i = 0; i < 4 + (Math.random() * 4 | 0); i++) { const m = this.mk(sea && Math.random() < 0.7); const b = { m, x: s.x + rnd(-2.5, 2.5), z: s.z + rnd(-2.5, 2.5), y: GROUND_Y, h: rnd(TAU), fly: false, ph: rnd(TAU), vy: 0 }; scene.add(m); this.list.push(b); }
+        } else if (sea) { // mouettes qui tournent au-dessus de la plage
+          const cx = player.x + rnd(-60, 60), cz = player.z + rnd(-60, 60); for (let i = 0; i < 3; i++) { const m = this.mk(true); const b = { m, x: cx, z: cz, y: GROUND_Y + rnd(14, 26), h: rnd(TAU), fly: true, circle: { x: cx, z: cz, r: rnd(12, 30), a: rnd(TAU), w: rnd(0.25, 0.5) }, ph: rnd(TAU) }; scene.add(m); this.list.push(b); }
+        }
+      }
+    }
+    for (const b of this.list) {
+      b.ph += dt * (b.fly ? 14 : 2);
+      if (!b.fly) {
+        const d = Math.hypot(b.x - player.x, b.z - player.z), pv = player.vehicle, dv = pv ? Math.hypot(b.x - pv.x, b.z - pv.z) : 99;
+        if (d < 3.5 || (dv < 10 && pv.speed > 3)) { b.fly = true; b.vy = rnd(4, 6); b.h = Math.atan2(b.x - player.x, b.z - player.z) + rnd(-0.5, 0.5); }
+        else if (Math.random() < dt * 0.6) { b.h += rnd(-1.5, 1.5); } else { b.x += Math.sin(b.h) * dt * 0.25; b.z += Math.cos(b.h) * dt * 0.25; }
+        for (const w of b.m.wings) w.rotation.z = w.sd * 0.15; b.m.position.set(b.x, b.y + Math.abs(Math.sin(b.ph)) * 0.02, b.z); b.m.rotation.set(Math.sin(b.ph * 2) * 0.15, b.h, 0);
+      } else if (b.circle) {
+        const C = b.circle; C.a += C.w * dt; b.x = C.x + Math.cos(C.a) * C.r; b.z = C.z + Math.sin(C.a) * C.r; b.h = C.a + Math.PI;
+        for (const w of b.m.wings) w.rotation.z = w.sd * Math.sin(b.ph * 0.3) * 0.5; b.m.position.set(b.x, b.y, b.z); b.m.rotation.set(0, -C.a, w0(b));
+      } else {
+        b.x += Math.sin(b.h) * dt * 7; b.z += Math.cos(b.h) * dt * 7; b.y += b.vy * dt; b.vy = Math.max(1.5, b.vy - dt * 2);
+        for (const w of b.m.wings) w.rotation.z = w.sd * Math.sin(b.ph) * 0.9; b.m.position.set(b.x, b.y, b.z); b.m.rotation.set(-0.2, b.h, 0);
+      }
+    }
+  },
+};
+function w0(b) { return 0.25; }
+const Dogs = {
+  list: [], t: 3,
+  mk() {
+    const c = pick(['#8b5a2b', '#d9b382', '#222222', '#f2f2f2', '#b5651d', '#6e6e6e']), M = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }), g = new THREE.Group(), s = rnd(0.7, 1.15);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.5), M); body.position.y = 0.32; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.2), M); head.position.set(0, 0.45, 0.3); g.add(head);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.1), M); snout.position.set(0, 0.41, 0.43); g.add(snout);
+    for (const sd of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.03), M); ear.position.set(0.06 * sd, 0.56, 0.27); g.add(ear); }
+    const legs = []; for (const [lx, lz] of [[-0.08, 0.17], [0.08, 0.17], [-0.08, -0.17], [0.08, -0.17]]) { const p = new THREE.Group(); p.position.set(lx, 0.24, lz); const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.06), M); l.position.y = -0.12; p.add(l); g.add(p); legs.push(p); }
+    const tail = new THREE.Group(); tail.position.set(0, 0.4, -0.25); const tm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.2), M); tm.position.z = -0.08; tail.add(tm); tail.rotation.x = 0.6; g.add(tail);
+    g.scale.setScalar(s); g.legs = legs; g.tail = tail; return g;
+  },
+  update(dt) {
+    if ((this.t -= dt) <= 0) {
+      this.t = 5;
+      for (const d of [...this.list]) if (!d.owner || d.owner.removed || d.owner.dead || d.owner.inCar) { scene.remove(d.m); this.list.splice(this.list.indexOf(d), 1); }
+      if (this.list.length < 4 && !G.inside) { const o = peds.find(p => !p.cop && !p.gang && !p.inCar && !p.dead && !p.dog && p.kind === 'civ' && (p.state === 'walk' || p.state === 'loiter') && Math.hypot(p.x - player.x, p.z - player.z) > 30 && Math.hypot(p.x - player.x, p.z - player.z) < 110 && Math.random() < 0.35); if (o) { const m = this.mk(); scene.add(m); const d = { m, owner: o, x: o.x + 1, z: o.z, h: 0, ph: 0, bark: 0 }; o.dog = d; this.list.push(d); } }
+    }
+    for (const d of this.list) {
+      const o = d.owner, tx = o.x + Math.sin(o.h + 1.9) * 1.3, tz = o.z + Math.cos(o.h + 1.9) * 1.3, dx = tx - d.x, dz = tz - d.z, dist = Math.hypot(dx, dz);
+      const sp = dist > 0.25 ? Math.min(dist * 2.5, 6) : 0; if (sp) { d.h = lerpAngle(d.h, Math.atan2(dx, dz), Math.min(1, dt * 8)); d.x += Math.sin(d.h) * sp * dt; d.z += Math.cos(d.h) * sp * dt; }
+      d.ph += dt * (4 + sp * 3); for (let i = 0; i < 4; i++) d.m.legs[i].rotation.x = sp ? Math.sin(d.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.6 : 0;
+      d.m.tail.rotation.y = Math.sin(gameClock * 12) * 0.5; d.m.position.set(d.x, GROUND_Y, d.z); d.m.rotation.y = d.h;
+      if ((d.bark -= dt) <= 0 && Math.hypot(d.x - player.x, d.z - player.z) < 5) { d.bark = rnd(3, 6); notifyOnce('wouf', '🐕 « Wouf ! Wouf ! »', 6); }
+    }
+  },
+};
+
+// ---------- plage animée : maîtres-nageurs, volley, surfeurs ----------
+const Beach = {
+  done: new Set(), t: 2, actors: [],
+  update(dt) {
+    for (const a of this.actors) { a.ph += dt * a.sp; if (a.kind === 'surf') { a.g.position.y = WATER_Y + 0.05 + Math.sin(a.ph) * 0.18; a.g.rotation.z = Math.sin(a.ph * 0.7) * 0.12; a.g.position.x = a.x + Math.sin(a.ph * 0.2) * 3; } if (a.kind === 'volley') { a.h.root.position.y = Math.max(0, Math.sin(a.ph)) * 0.5; a.h.animate(dt, { speed: 0, punch: Math.sin(a.ph) > 0.9 ? 0.4 : 0 }); } }
+    if (this.ball) { this.ball.ph += dt * 1.7; const k = (Math.sin(this.ball.ph) + 1) / 2; this.ball.m.position.set(this.ball.a.x + (this.ball.b.x - this.ball.a.x) * k, GROUND_Y + 1.2 + Math.abs(Math.cos(this.ball.ph)) * 3, this.ball.a.z + (this.ball.b.z - this.ball.a.z) * k); }
+    if ((this.t -= dt) > 0) return; this.t = 3; if (G.inside || player.x > 29000) return;
+    for (const A of World.areas) {
+      if (A.k !== 'sand' || !A.pts || A.pts.length < 8 || this.done.has(A)) continue; const P = A.pts; if (Math.hypot(P[0] - player.x, P[1] - player.z) > 600) continue;
+      this.done.add(A); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
+      if ((z1 - z0) < 60) continue;
+      for (let z = z0 + 60; z < z1 - 30; z += 230) {
+        // bord de l'eau : on part de l'est et on va vers l'ouest tant qu'on est dans le sable
+        let xe = null; for (let x = x1; x > x0 - 5; x -= 4) { if (pointInPoly(x, z, P)) xe = x; else if (xe != null) break; }
+        if (xe == null) continue; const tx = xe + 18; if (!pointInPoly(tx, z, P)) continue;
+        this.tower(tx, z); if (Math.random() < 0.6) this.volley(tx + 25, z + 40, P);
+        for (let k = 0; k < 2; k++) { const sx = xe - rnd(25, 55), sz = z + rnd(-40, 40); if (!isLand(sx, sz)) this.surfer(sx, sz); }
+      }
+    }
+  },
+  tower(x, z) {
+    const g = new THREE.Group(); g.position.set(x, GROUND_Y, z); g.rotation.y = -Math.PI / 2; scene.add(g);
+    const wood = new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.8 }), blue = new THREE.MeshStandardMaterial({ color: 0x5fb3d9, roughness: 0.6 });
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 0.15), wood); l.position.set(a * 1.1, 1.1, b * 1.1); g.add(l); }
+    const hut = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.6), blue); hut.position.y = 3.1; g.add(hut);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3, 0.15, 3), wood); roof.position.y = 4.1; g.add(roof);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshBasicMaterial({ map: Room.texText('LIFEGUARD', { bg: '#ffffff', color: '#c0392b', size: 70, w: 512, h: 120 }) })); sign.position.set(0, 3.5, 1.31); g.add(sign);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 3.2), wood); ramp.position.set(0, 1.1, 2.4); ramp.rotation.x = 0.62; g.add(ramp);
+    addPost(x, z, 1.6, 'pillar');
+    const h = new Human({ shirt: '#c0392b', pants: '#c0392b', shorts: true, glasses: true, hairStyle: 'short', female: Math.random() < 0.4 }); h.root.position.set(x - 2.5, GROUND_Y, z + 1.5); h.root.rotation.y = -Math.PI / 2; scene.add(h.root); h.animate(0.016, { speed: 0 });
+  },
+  volley(x, z, P) {
+    if (!pointInPoly(x, z, P)) return; const g = new THREE.Group(); g.position.set(x, GROUND_Y, z); scene.add(g);
+    const post = new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.4 }); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 8), post); p.position.set(0, 1.25, s * 4.5); g.add(p); }
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.9), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); net.position.y = 2; net.rotation.y = Math.PI / 2; g.add(net);
+    const pl = []; for (const [dx, dz] of [[-3, -2], [-3, 2], [3, -2], [3, 2]]) { const h = new Human({ shorts: true, shirt: pick(['#ffd36b', '#ff6b9a', '#7fd4ff', '#ffffff']), female: Math.random() < 0.5 }); h.root.position.set(x + dx, GROUND_Y, z + dz); h.root.rotation.y = dx > 0 ? -Math.PI / 2 : Math.PI / 2; scene.add(h.root); this.actors.push({ kind: 'volley', h, ph: rnd(TAU), sp: rnd(3, 4.5) }); pl.push(h); }
+    if (!this.ball) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff })); scene.add(m); this.ball = { m, a: { x: x - 3, z }, b: { x: x + 3, z }, ph: 0 }; }
+  },
+  surfer(x, z) {
+    const g = new THREE.Group(); g.position.set(x, WATER_Y, z); scene.add(g);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 2.2), new THREE.MeshStandardMaterial({ color: new THREE.Color(pick(['#ff6b6b', '#ffd36b', '#7fd4ff', '#3aff7a'])), roughness: 0.4 })); g.add(board);
+    const h = new Human({ shirt: '#111111', pants: '#111111', female: Math.random() < 0.4, hairStyle: 'long' }); h.root.position.y = 0.05; h.root.rotation.y = Math.PI / 2; g.add(h.root); h.animate(0.016, { speed: 0 });
+    this.actors.push({ kind: 'surf', g, x, ph: rnd(TAU), sp: rnd(1, 1.6) });
+  },
+};
+
+// ---------- hôpital & commissariat (intérieurs) ----------
+function simpleRoom(O, w, d, floorC, wallC) {
+  const r = Object.assign(Object.create(Room), { O, walls: [], lights: [], spots: [] }); r.newRoot();
+  r.floor(-w / 2, -d / 2, w / 2, d / 2, r.mat(floorC, 0.6)); r.plane(80, 80, r.mat('#2a2a2a', 1), 0, -0.02, 0, 0, -Math.PI / 2);
+  const W = r.mat(wallC, 0.9); r.wall(-w / 2, d / 2, w / 2, d / 2, [[-0.9, 0.9]], W, 3.2); r.wall(-w / 2, -d / 2, w / 2, -d / 2, [], W, 3.2); r.wall(-w / 2, -d / 2, -w / 2, d / 2, [], W, 3.2); r.wall(w / 2, -d / 2, w / 2, d / 2, [], W, 3.2);
+  r.light(0, 0, 0xffffff, 24, 16); r.light(-w / 4, -d / 4, 0xf4f8ff, 10, 9); r.update = function (dt) { this.fadeWalls(dt); }; return r;
+}
+const Inst = {
+  hosp: null, cop: null,
+  hospital() {
+    if (this.hosp) return this.hosp; const r = simpleRoom({ x: 33000, z: 600 }, 14, 10, '#e9eef2', '#dfeaf0'); this.hosp = r;
+    for (const x of [-4.5, -1.5, 1.5, 4.5]) { r.box(1.1, 0.5, 2.1, r.mat('#ffffff', 0.5), x, 0.45, -3.4); r.box(1.1, 0.12, 0.5, r.mat('#cfe3f2', 0.6), x, 0.75, -4.2); r.box(0.06, 1.8, 2.1, r.mat('#7fb8d6', 0.8, 0, { transparent: true, opacity: 0.6 }), x + 0.8, 0.9, -3.4); r.solid(x, -3.4, 1.2, 2.2); }
+    r.box(3, 1.05, 0.7, r.mat('#2f6f8f', 0.5), 4.5, 0.52, 3); r.solid(4.5, 3, 3, 0.7);
+    r.plane(4, 0.8, new THREE.MeshBasicMaterial({ map: Room.texText('✚ HÔPITAL SAINT-BAKOU', { bg: '#ffffff', color: '#c0392b', size: 54 }) }), 0, 2.5, -4.88);
+    const nurse = new Human({ shirt: '#7fc8a9', pants: '#7fc8a9', female: true, hairStyle: 'bun' }); nurse.root.position.set(r.O.x + 4.5, GROUND_Y, r.O.z + 2.4); scene.add(nurse.root); nurse.animate(0.016, { speed: 0 });
+    r.spot(0, 4.6, 1.3, 'Sortir de l\'hôpital', () => r.goOut());
+    r.spot(4.5, 2.2, 1.2, 'Accueil : soins complets (100 $)', () => { if (save.money < 100) return notify('100 $ pour des soins complets.'); money(-100, 'soins'); player.hp = 100; notify('✚ Tu es comme neuf.', '#8dffae'); });
+    return r;
+  },
+  police() {
+    if (this.cop) return this.cop; const r = simpleRoom({ x: 33200, z: 600 }, 14, 10, '#b9bec4', '#d9d4c4'); this.cop = r;
+    const bars = r.mat('#555b63', 0.3, 0.8); for (let i = 0; i < 9; i++) r.box(0.05, 3, 0.05, bars, -6.8 + i * 0.55, 1.5, -1.2); r.solid(-4.6, -1.2, 4.6, 0.2);
+    r.box(2, 0.45, 0.8, r.mat('#6b6b6b', 0.8), -4.5, 0.3, -4.2);
+    r.box(3, 1.05, 0.7, r.mat('#1f3158', 0.5), 3.5, 0.52, -2); r.solid(3.5, -2, 3, 0.7);
+    r.plane(4.5, 0.8, new THREE.MeshBasicMaterial({ map: Room.texText('DX ANGELES POLICE DEPT.', { bg: '#1f3158', color: '#e8c547', size: 48 }) }), 2, 2.5, -4.88);
+    const cop = new Human({ cop: true, shirt: '#1f3158', pants: '#141d33', female: false }); cop.root.position.set(r.O.x + 3.5, GROUND_Y, r.O.z - 2.7); scene.add(cop.root); cop.animate(0.016, { speed: 0 });
+    r.spot(-2.0, -1.0, 1.0, 'Sortir de la cellule', () => { notify('« Tes affaires sont à l\'accueil. Et que je ne te revoie pas. »', '#4fa3ff'); player.x = r.O.x - 1; player.z = r.O.z + 0.5; });
+    r.spot(0, 4.6, 1.3, 'Sortir du commissariat', () => r.goOut());
+    return r;
+  },
+  wake(r, key, spawn, msg) {
+    const P = PLACES[key]; const pos = P && P.pos ? P.pos : ll2w(P.lat, P.lon); const ret = { x: pos.x + 2, z: pos.z + 2, h: P.h || 0 };
+    r.goIn(spawn, ret); setTimeout(() => notify(msg, '#ff9f9f'), 900);
+  },
+};
+const _wasted0 = wasted;
+wasted = function (cause) {
+  if (player.dead) return; _wasted0(cause);
+  setTimeout(() => { try { Inst.wake(Inst.hospital(), 'hospital', { x: -4.5, z: -1.8 }, '✚ Tu te réveilles à l\'Hôpital Saint-Bakou, plein de bandages…'); } catch (e) { console.error(e); } }, 4700);
+};
+const _busted0 = busted;
+busted = function () {
+  if (player.dead) return; _busted0();
+  setTimeout(() => { try { Inst.wake(Inst.police(), 'police', { x: -4.5, z: -3.2 }, '🚔 Une nuit en cellule… La porte est ouverte, sors.'); } catch (e) { console.error(e); } }, 4400);
+};
+
+// ---------- lieux des activités ----------
+Object.assign(PLACES, {
+  casino: { name: 'Casino Bakou', lat: 34.0122, lon: -118.4962, icon: '🎰', color: '#ffd700', noRing: true },
+  bowling: { name: 'Bowling Cristiano Lanes', lat: 34.0178, lon: -118.4902, icon: '🎳', color: '#ff8fab', noRing: true },
+  arcade: { name: 'Salle d\'arcade du pier', lat: 34.0094, lon: -118.4968, icon: '🕹', color: '#b388ff', noRing: true },
+  tennis: { name: 'Courts de tennis de Thorson', lat: 34.0248, lon: -118.4935, icon: '🎾', color: '#c6ff4f', noRing: true },
+  tattoo: { name: 'Ink Kujota (tatoueur)', lat: 33.9908, lon: -118.4776, icon: '✒', color: '#ff6b6b', noRing: true },
+});
+
+// ---------- mini-jeux (fléchettes, bowling, arcade, tennis) ----------
+const Mini = {
+  raf: 0,
+  open(kind) {
+    const T = { darts: ['🎯 Fléchettes', 'Clique (ou Espace) quand la mire est au centre. 3 fléchettes, 100+ points = tu doubles ta mise.'], bowling: ['🎳 Bowling', '1er clic : la visée. 2e clic : la puissance. 3 lancers.'], arcade: ['🕹 DX Snake', 'Flèches pour tourner. Mange les ⭐. Ne te mords pas la queue !'], tennis: ['🎾 Tennis', 'Espace / clic quand la balle arrive dans ta zone verte. Premier à 5 points.'] }[kind];
+    const fee = kind === 'arcade' ? 5 : 20;
+    openPanel(`<h2>${T[0]}</h2><p style="font-size:13px">${T[1]} · Mise ${fmtMoney(fee)}</p><canvas id="minicv" width="420" height="260" style="width:100%;max-width:420px;background:#0b1020;border-radius:10px;display:block;margin:8px auto;touch-action:none"></canvas><div id="minimsg" style="text-align:center;font-weight:800;min-height:22px"></div><button class="mbtn s" data-a="go">Jouer (${fmtMoney(fee)})</button>`, a => {
+      if (a !== 'go') return; if (save.money < fee) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-fee, 'jeu'); this.start(kind, fee);
+    });
+  },
+  start(kind, fee) {
+    cancelAnimationFrame(this.raf); const cv = $('minicv'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height, msg = t => { const m = $('minimsg'); if (m) m.textContent = t; };
+    let press = false; const onP = e => { if (e.type === 'keydown' && e.code !== 'Space' && !e.code.startsWith('Arrow')) return; if (e.code === 'Space' || e.type === 'pointerdown') { press = true; e.preventDefault && e.preventDefault(); } if (e.code && e.code.startsWith('Arrow')) { dirKey = e.code; e.preventDefault(); } };
+    let dirKey = null; cv.onpointerdown = onP; addEventListener('keydown', onP, true);
+    const end = (win, text) => { removeEventListener('keydown', onP, true); cv.onpointerdown = null; msg(text); if (win > 0) { _money0(win, 'jeu'); Audio.play('cash'); } stInc && stInc('minigames'); };
+    const S = { t: 0, n: 0, score: 0, phase: 0 }; let last = performance.now();
+    const loop = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; S.t += dt; if (!$('minicv')) { removeEventListener('keydown', onP, true); return; }
+      g.fillStyle = '#0b1020'; g.fillRect(0, 0, W, H); g.font = 'bold 16px system-ui'; g.fillStyle = '#fff';
+      if (kind === 'darts') {
+        const cx = W / 2, cy = H / 2; for (const [r, c] of [[100, '#1d3557'], [75, '#e63946'], [50, '#f1faee'], [28, '#2a9d8f'], [10, '#e63946']]) { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fillStyle = c; g.fill(); }
+        const sp = 1 + S.n * 0.35, mx = cx + Math.sin(S.t * 2.1 * sp) * 95, my = cy + Math.sin(S.t * 3.3 * sp + 1) * 95;
+        (S.hits || []).forEach(h => { g.fillStyle = '#ffd23f'; g.fillRect(h.x - 3, h.y - 3, 6, 6); });
+        g.strokeStyle = '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(mx, my, 8, 0, TAU); g.moveTo(mx - 14, my); g.lineTo(mx + 14, my); g.moveTo(mx, my - 14); g.lineTo(mx, my + 14); g.stroke();
+        g.fillStyle = '#fff'; g.fillText('Score : ' + S.score + ' · fléchette ' + Math.min(3, S.n + 1) + '/3', 10, 20);
+        if (press) { press = false; const d = Math.hypot(mx - cx, my - cy), p = d < 10 ? 50 : d < 28 ? 30 : d < 50 ? 20 : d < 75 ? 10 : d < 100 ? 5 : 0; S.score += p; (S.hits = S.hits || []).push({ x: mx, y: my }); S.n++; Audio.play('punch', 0.4); if (S.n >= 3) return end(S.score >= 100 ? fee * 2 : 0, S.score >= 100 ? `🎯 ${S.score} points ! Tu gagnes ${fmtMoney(fee * 2)}` : `${S.score} points… (100 pour gagner)`); }
+      }
+      if (kind === 'bowling') {
+        g.fillStyle = '#c99a6e'; g.fillRect(W / 2 - 60, 0, 120, H); g.fillStyle = '#111'; g.fillRect(W / 2 - 66, 0, 6, H); g.fillRect(W / 2 + 60, 0, 6, H);
+        const pins = S.pins || (S.pins = [...Array(10)].map((_, i) => { const row = i < 1 ? 0 : i < 3 ? 1 : i < 6 ? 2 : 3, k = i - [0, 1, 3, 6][row]; return { x: W / 2 + (k - row / 2) * 18, y: 30 + row * 16, up: true }; }));
+        for (const p of pins) if (p.up) { g.beginPath(); g.arc(p.x, p.y, 6, 0, TAU); g.fillStyle = '#fff'; g.fill(); }
+        const aim = Math.sin(S.t * 2.4) * 52, pow = (Math.sin(S.t * 3.1) + 1) / 2;
+        if (S.phase === 0) { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(W / 2 + aim, H - 30, 9, 0, TAU); g.fill(); if (press) { press = false; S.aim = aim; S.phase = 1; S.t = 0; } }
+        else if (S.phase === 1) { g.fillStyle = '#333'; g.fillRect(20, H - 40, 120, 14); g.fillStyle = '#3aff7a'; g.fillRect(20, H - 40, 120 * pow, 14); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(W / 2 + S.aim, H - 30, 9, 0, TAU); g.fill(); if (press) { press = false; S.pow = pow; S.phase = 2; S.by = H - 30; } }
+        else if (S.phase === 2) { S.by -= dt * (180 + S.pow * 260); const bx = W / 2 + S.aim * (S.by / (H - 30)); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(bx, S.by, 9, 0, TAU); g.fill(); for (const p of pins) if (p.up && Math.hypot(p.x - bx, p.y - S.by) < 15 + S.pow * 8) { p.up = false; for (const q of pins) if (q.up && Math.hypot(q.x - p.x, q.y - p.y) < 22 && Math.random() < 0.35 + S.pow * 0.5) q.up = false; } if (S.by < 0) { const down = pins.filter(p => !p.up).length; S.score += down; S.n++; S.pins = null; S.phase = 0; msg(`Lancer ${S.n} : ${down} quilles${down === 10 ? ' — STRIKE !' : ''}`); if (S.n >= 3) return end(S.score >= 20 ? fee * 2 + (S.score === 30 ? fee * 3 : 0) : 0, S.score >= 20 ? `🎳 ${S.score} quilles ! Gagné` : `${S.score} quilles (20 pour gagner)`); } }
+        g.fillStyle = '#fff'; g.fillText('Quilles : ' + S.score + ' · lancer ' + Math.min(3, S.n + 1) + '/3', 10, 20);
+      }
+      if (kind === 'arcade') {
+        const C = 15, cols = 28, rows = 17; if (!S.snake) { S.snake = [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }]; S.dir = { x: 1, y: 0 }; S.food = { x: 18, y: 8 }; S.step = 0; }
+        if (dirKey) { const D = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } }[dirKey]; if (D && (D.x !== -S.dir.x || D.y !== -S.dir.y)) S.dir = D; dirKey = null; }
+        if (press) { press = false; S.dir = { x: -S.dir.y, y: S.dir.x }; }
+        S.step += dt; if (S.step > Math.max(0.06, 0.14 - S.score * 0.004)) { S.step = 0; const h = { x: S.snake[0].x + S.dir.x, y: S.snake[0].y + S.dir.y }; if (h.x < 0 || h.y < 0 || h.x >= cols || h.y >= rows || S.snake.some(p => p.x === h.x && p.y === h.y)) { const best = save.arcadeBest || 0; if (S.score > best) save.arcadeBest = S.score; persist(); return end(S.score >= 10 ? S.score * 5 : 0, `Game over : ${S.score} ⭐${S.score > best ? ' — RECORD !' : ''}${S.score >= 10 ? ' · gain ' + fmtMoney(S.score * 5) : ' (10 ⭐ pour gagner)'}`); } S.snake.unshift(h); if (h.x === S.food.x && h.y === S.food.y) { S.score++; S.food = { x: rnd(0, cols) | 0, y: rnd(0, rows) | 0 }; Audio.play('blip', 0.4); } else S.snake.pop(); }
+        g.fillStyle = '#ffd23f'; g.fillText('⭐', S.food.x * C, S.food.y * C + 14); g.fillStyle = '#3aff7a'; for (const p of S.snake) g.fillRect(p.x * C + 1, p.y * C + 1, C - 2, C - 2); g.fillStyle = '#fff'; g.fillText('⭐ ' + S.score + ' · record ' + (save.arcadeBest || 0), 10, H - 8);
+      }
+      if (kind === 'tennis') {
+        if (!S.ball) { S.ball = { x: W - 40, v: -220 }; S.me = 0; S.cpu = 0; }
+        const B = S.ball; B.x += B.v * dt; const zone = [30, 80];
+        g.fillStyle = '#2e7d32'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.fillRect(W / 2 - 2, 40, 4, H - 80); g.fillStyle = 'rgba(58,255,122,.35)'; g.fillRect(zone[0], 60, zone[1] - zone[0], H - 120);
+        g.fillStyle = '#c6ff4f'; g.beginPath(); g.arc(B.x, H / 2 + Math.sin(B.x / 40) * 40, 8, 0, TAU); g.fill();
+        if (press) { press = false; if (B.v < 0 && B.x > zone[0] - 5 && B.x < zone[1] + 5) { B.v = Math.abs(B.v) * 1.08; Audio.play('punch', 0.3); } }
+        if (B.v > 0 && B.x > W - 40) { if (Math.random() < Math.min(0.92, 0.97 - S.me * 0.02 - Math.abs(B.v) / 6000)) B.v = -Math.abs(B.v) * 1.04; else { S.me++; B.x = W - 40; B.v = -220; msg('Point pour toi !'); } }
+        if (B.x < 0) { S.cpu++; B.x = W - 40; B.v = -220; msg('Point pour l\'adversaire'); }
+        g.fillStyle = '#fff'; g.fillText('Toi ' + S.me + ' — ' + S.cpu + ' Adversaire', 10, 20);
+        if (S.me >= 5 || S.cpu >= 5) return end(S.me >= 5 ? fee * 3 : 0, S.me >= 5 ? '🎾 Victoire ! +' + fmtMoney(fee * 3) : 'Défaite… revanche ?');
+      }
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  },
+};
+
+// ---------- casino ----------
+const Casino = {
+  open(msg = '') {
+    const bets = [50, 100, 500, 1000, 5000];
+    openPanel(`<h2>🎰 Casino Bakou</h2><p>${fmtMoney(save.money)} ${msg ? '· <b>' + msg + '</b>' : ''}</p>
+      <h3>Roulette</h3><div class="mrow">${bets.slice(0, 4).map(b => `<button class="mbtn s" data-a="rr" data-b="${b}" style="background:#a4161a">Rouge ${fmtMoney(b)}</button>`).join('')}</div><div class="mrow">${bets.slice(0, 4).map(b => `<button class="mbtn s" data-a="rb" data-b="${b}" style="background:#111">Noir ${fmtMoney(b)}</button>`).join('')}</div><div class="mrow"><button class="mbtn s" data-a="rn" data-b="100">Numéro 7 · 100 $ (×36)</button><button class="mbtn s" data-a="rn" data-b="500">Numéro 7 · 500 $ (×36)</button></div>
+      <h3>Machine à sous</h3><div class="mrow">${[20, 100, 500].map(b => `<button class="mbtn s" data-a="slot" data-b="${b}">🍒 Tirer · ${fmtMoney(b)}</button>`).join('')}</div>
+      <h3>Blackjack</h3><div class="mrow">${[100, 500, 2000].map(b => `<button class="mbtn s" data-a="bj" data-b="${b}">🂡 Jouer · ${fmtMoney(b)}</button>`).join('')}</div><p style="font-size:11.5px;opacity:.6">Argent du jeu uniquement. La banque gagne toujours… presque.</p>`, (a, d) => {
+      const b = +d.b; if (save.money < b) return notify('Pas assez d\'argent.', '#ff6b6b');
+      if (a === 'rr' || a === 'rb' || a === 'rn') { money(-b, 'casino'); const n = Math.floor(Math.random() * 37), red = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36].includes(n); const win = a === 'rn' ? (n === 7 ? b * 36 : 0) : n !== 0 && ((a === 'rr') === red) ? b * 2 : 0; if (win) _money0(win, 'jeu'); Audio.play(win ? 'cash' : 'blip'); return this.open(`La bille tombe sur ${n} ${n === 0 ? '🟢' : red ? '🔴' : '⚫'} — ${win ? 'gagné ' + fmtMoney(win) + ' !' : 'perdu'}`); }
+      if (a === 'slot') { money(-b, 'casino'); const S = ['🍒', '🍋', '🔔', '⭐', '💎', '7️⃣'], r = [0, 0, 0].map(() => S[Math.floor(Math.random() * S.length)]); const mult = r[0] === r[1] && r[1] === r[2] ? (r[0] === '7️⃣' ? 50 : r[0] === '💎' ? 25 : 10) : (r[0] === r[1] || r[1] === r[2] || r[0] === r[2]) ? 1.5 : 0; const win = Math.round(b * mult); if (win) _money0(win, 'jeu'); Audio.play(win ? 'cash' : 'blip'); return this.open(`[ ${r.join(' ')} ] ${win ? '→ ' + fmtMoney(win) : '→ rien'}`); }
+      if (a === 'bj') { money(-b, 'casino'); this.bj = { b, me: [this.card(), this.card()], dl: [this.card(), this.card()] }; return this.bjPanel(); }
+    });
+  },
+  card() { const v = Math.floor(Math.random() * 13) + 1; return Math.min(10, v) === 1 ? 11 : Math.min(10, v); },
+  sum(h) { let s = h.reduce((a, c) => a + c, 0), aces = h.filter(c => c === 11).length; while (s > 21 && aces--) s -= 10; return s; },
+  bjPanel(end) {
+    const B = this.bj, me = this.sum(B.me), dl = this.sum(B.dl);
+    openPanel(`<h2>🂡 Blackjack — mise ${fmtMoney(B.b)}</h2><p>Toi : <b>${B.me.join(' + ')} = ${me}</b></p><p>Croupier : <b>${end ? B.dl.join(' + ') + ' = ' + dl : B.dl[0] + ' + ?'}</b></p>${end ? `<p style="font-size:18px;font-weight:900">${end}</p><button class="mbtn s" data-a="back">Retour au casino</button>` : `<div class="mrow"><button class="mbtn s" data-a="hit">Carte</button><button class="mbtn s hot" data-a="stand">Rester</button></div>`}`, a => {
+      if (a === 'back') return this.open();
+      if (a === 'hit') { B.me.push(this.card()); if (this.sum(B.me) > 21) return this.bjPanel('Tu dépasses 21… perdu.'); return this.bjPanel(); }
+      if (a === 'stand') { while (this.sum(B.dl) < 17) B.dl.push(this.card()); const m = this.sum(B.me), d = this.sum(B.dl); let win = 0, t = ''; if (d > 21 || m > d) { win = m === 21 && B.me.length === 2 ? Math.round(B.b * 2.5) : B.b * 2; t = 'Gagné ! +' + fmtMoney(win); } else if (m === d) { win = B.b; t = 'Égalité, mise rendue.'; } else t = 'Le croupier gagne.'; if (win) _money0(win, 'jeu'); return this.bjPanel(t); }
+    });
+  },
+};
+
+// ---------- tatoueur ----------
+const TATTOOS = [{ k: 'ra', n: 'Avant-bras droit' }, { k: 'la', n: 'Avant-bras gauche' }, { k: 'neck', n: 'Cou' }];
+function tattooPanel() {
+  const L = save.look = save.look || {}, T = L.tattoos = L.tattoos || {}, cols = [['#111111', 'Noir'], ['#1d3557', 'Bleu nuit'], ['#a4161a', 'Rouge'], ['#2a9d8f', 'Vert'], ['#6a1b9a', 'Violet']];
+  openPanel(`<h2>✒ Ink Kujota</h2><p>Un tatouage : 120 $ · le retirer : 60 $<br><small>Visible sur le perso de base (pas sur les modèles réalistes).</small></p>` + TATTOOS.map(t => `<h3>${t.n} ${T[t.k] ? '✓' : ''}</h3><div class="swatches">${cols.map(([c, n]) => `<div class="swatch" title="${n}" data-a="tat" data-k="${t.k}" data-c="${c}" style="background:${c}"></div>`).join('')}${T[t.k] ? `<button class="mini" data-a="rm" data-k="${t.k}">Retirer</button>` : ''}</div>`).join(''), (a, d) => {
+    const c = a === 'tat' ? 120 : 60; if (save.money < c) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-c, 'tatouage');
+    if (a === 'tat') T[d.k] = d.c; else delete T[d.k]; persist(); const vis = player.model.root.visible; makePlayerModel(); player.model.root.visible = vis; notify('✒ Bzzzzz… c\'est fait !', '#ff6b6b'); tattooPanel();
+  });
+}
+
+// ---------- boulots façon GTA : ambulancier, pompier, justicier ----------
+const FireSpots = { list: [], add(x, z) { const f = { x, z, t: 0 }; this.list.push(f); return f; }, update(dt) { for (const f of this.list) { f.t += dt; if (Math.random() < dt * 30) Particles.emit(1, f.x + rnd(-1.2, 1.2), GROUND_Y + 0.3, f.z + rnd(-1.2, 1.2), rnd(-0.5, 0.5), rnd(2, 4), rnd(-0.5, 0.5), rnd(0.3, 0.6), 1, 1, 0.5, 0.1, 0.1, 1, 6, 1); if (Math.random() < dt * 6) Particles.smoke(f.x, GROUND_Y + 2, f.z, 1.6, 0.8); } }, remove(f) { this.list.splice(this.list.indexOf(f), 1); } };
+const CityJobs = {
+  vehicle(kind) {
+    const pv = player.vehicle; if (pv && pv.job === kind) return pv;
+    const s = roadSpot(player.x, player.z, 4, 30, 1) || { x: player.x + 4, z: player.z, h: 0 };
+    const v = kind === 'vigil' ? new Vehicle('police', s.x, s.z, s.h, { kind: 'abandoned', owned: true, locked: false, keep: true }) : serviceVehicle(kind === 'amb' ? 'k_van' : 'k_fire', kind === 'amb' ? '#f4f4f4' : '#c0392b', s.x, s.z, s.h);
+    v.locked = false; v.owned = true; v.job = kind; v.fuel = 1; v.siren = false; return v;
+  },
+  start(kind) {
+    if (Missions.active) return notify('Termine d\'abord ce que tu fais.'); const v = this.vehicle(kind); const N = 3, S = { v, n: 0 }, steps = [];
+    const T = { amb: ['🚑 AMBULANCIER', 'Récupère les blessés et emmène-les à l\'hôpital, vite.'], fire: ['🚒 POMPIER', 'Éteins les incendies : approche-toi à pied et maintiens E.'], vigil: ['🚓 JUSTICIER', 'Des suspects en fuite : rattrape-les et défonce leur voiture.'] }[kind];
+    steps.push({ type: 'message', title: T[0], text: T[1], time: 2.5 }, { type: 'fn', fn: () => { Missions.active.vehicles.job = v; } });
+    if (!player.vehicle) steps.push({ type: 'fn', fn: () => { notify('Ton véhicule de service est juste à côté.', '#8dffae'); } }, { type: 'enterVeh', id: 'job', text: 'Monte dans ton véhicule de service' });
+    for (let k = 0; k < N; k++) {
+      if (kind === 'amb') steps.push(
+        { type: 'fn', fn: () => { const p = farSpot(player.x, player.z, 300, 650); const w = walkSpot(p.x, p.z, 3, 12) || p; S.pat = new Ped(w.x, w.z, { kind: 'npc' }); S.pat.keep = true; S.pat.knock(9999); S.patAt = { x: w.x, z: w.z }; v.siren = true; } },
+        { type: 'goto', dyn: () => S.patAt, radius: 8, inVehicle: true, text: `Blessé ${k + 1}/${N} — fonce le récupérer (sirène allumée)`, timeLimit: 120 },
+        { type: 'fn', fn: () => { if (S.pat && !S.pat.removed) S.pat.remove(); notify('🚑 Le blessé est à bord !', '#ff6b6b'); } },
+        { type: 'goto', at: 'hospital', radius: 12, inVehicle: true, text: `Blessé ${k + 1}/${N} — emmène-le à l'hôpital (Thorson)`, timeLimit: 180 },
+        { type: 'reward', money: 220 + k * 80 });
+      if (kind === 'fire') steps.push(
+        { type: 'fn', fn: () => { const p = farSpot(player.x, player.z, 300, 700); S.f = FireSpots.add(p.x + 3, p.z + 3); S.fAt = { x: S.f.x, z: S.f.z }; v.siren = true; } },
+        { type: 'goto', dyn: () => S.fAt, radius: 14, text: `Incendie ${k + 1}/${N} — fonce sur place`, timeLimit: 150 },
+        { type: 'extinguish', S, text: `Incendie ${k + 1}/${N} — sors et maintiens E près des flammes` },
+        { type: 'reward', money: 250 + k * 80 });
+      if (kind === 'vigil') steps.push(
+        { type: 'fn', fn: () => { const s = roadSpot(player.x, player.z, 120, 220, 2) || roadSpot(player.x, player.z, 60, 300, 1); if (!s) return; const c = new Vehicle(pick(['muscle', 'sports', 'compact']), s.x, s.z, s.h, { kind: 'traffic' }); c.keep = true; c.driver = new Ped(c.x, c.z); c.driver.enterVehicle(c); setupTrafficAI(c, { spdK: 1.35, flee: 999, seed: Math.random() * 999 }); S.sus = c; v.siren = true; notify('📻 « Suspect en fuite, à toutes les unités ! »', '#4fa3ff'); } },
+        { type: 'takedown', S, text: `Suspect ${k + 1}/${N} — rattrape-le et défonce sa voiture` },
+        { type: 'reward', money: 350 + k * 120 });
+    }
+    steps.push({ type: 'fn', fn: () => { v.siren = false; stInc('cityjobs'); if (typeof Rep !== 'undefined') Rep.add(150, 'service'); } });
+    Missions.start({ title: T[0].slice(3), kind: 'job', steps, onFail: () => { if (S.f) FireSpots.remove(S.f); if (S.pat && !S.pat.removed) S.pat.remove(); if (S.sus && !S.sus.removed) S.sus.keep = false; v.siren = false; } });
+  },
+};
+STEPS.enterVeh = { start(s) { Missions.objective(s.text); }, update(s) { const v = Missions.active.vehicles[s.id]; Missions.track(v); if (player.vehicle === v) { Missions.track(null); return true; } return false; } };
+STEPS.extinguish = {
+  start(s, c) { c.k = 0; Missions.objective(s.text); },
+  update(s, c, dt) { const f = s.S.f; if (!f) return true; Missions.target({ x: f.x, z: f.z }, 3); const d = Math.hypot(player.x - f.x, player.z - f.z);
+    if (!player.vehicle && d < 4.5 && Input.down('KeyE')) { c.k += dt; for (let i = 0; i < 3; i++) Particles.smoke(f.x + rnd(-1, 1), GROUND_Y + 0.6, f.z + rnd(-1, 1), 0.8, 0.4); HUD.progress('🧯 Extinction…', c.k / 4); } else if (c.k > 0) HUD.progress(d < 4.5 ? 'Maintiens E' : 'Approche-toi des flammes', c.k / 4);
+    if (c.k >= 4) { HUD.progress(null); FireSpots.remove(f); s.S.f = null; Audio.play('pass'); notify('🔥 Incendie éteint !', '#8dffae'); return true; } return false; }
+};
+STEPS.takedown = {
+  start(s) { Missions.objective(s.text); },
+  update(s) { const c = s.S.sus; if (!c || c.removed) return true; Missions.track(c); if (Math.hypot(c.x - player.x, c.z - player.z) > 450) { Missions.fail('Le suspect s\'est échappé.'); return false; }
+    if (c.dead || c.health < c.C.health * 0.3) { if (c.driver && c.driver !== player) { const d = c.driver; d.exitVehicle(); d.knock(5); } c.ai = null; c.keep = false; Missions.track(null); notify('🚓 Suspect neutralisé !', '#4fa3ff'); return true; } return false; }
+};
+
+// ---------- appareil photo & codes de triche (téléphone) ----------
+const Photo = {
+  list: [],
+  take(selfie) {
+    closePanel(); const hud = $('hud'), was = hud.style.visibility; hud.style.visibility = 'hidden';
+    setTimeout(() => {
+      try {
+        const save0 = camera.position.clone(), q0 = camera.quaternion.clone();
+        if (selfie && !player.vehicle) { const fx = Math.sin(player.h), fz = Math.cos(player.h); camera.position.set(player.x + fx * 1.8 + Math.cos(player.h) * 0.4, player.y + 1.75, player.z + fz * 1.8 - Math.sin(player.h) * 0.4); camera.lookAt(player.x, player.y + 1.55, player.z); player.punch = 0; }
+        renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/jpeg', 0.85); camera.position.copy(save0); camera.quaternion.copy(q0);
+        this.list.unshift({ url, t: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), z: zoneName(player.x, player.z) }); if (this.list.length > 12) this.list.pop();
+        Audio.play('blip'); const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.8;z-index:60;pointer-events:none;transition:opacity .4s'; document.body.appendChild(fl); setTimeout(() => fl.style.opacity = 0, 30); setTimeout(() => fl.remove(), 500);
+        notify('📸 Photo prise (téléphone → Photos)', '#8dffae');
+      } catch (e) { notify('Impossible de prendre la photo ici.'); }
+      hud.style.visibility = was;
+    }, 60);
+  },
+  gallery() {
+    openPanel(`<div class="phone"><div class="pbar">Photos <span>📷</span></div><div class="mrow"><button class="mbtn s" data-a="shot">📷 Photo</button><button class="mbtn s" data-a="selfie">🤳 Selfie</button></div>${this.list.map((p, i) => `<div class="psms"><img src="${p.url}" style="width:100%;border-radius:8px"><br><small>${p.z} · ${p.t}</small> <a href="${p.url}" download="dx-angeles-${i}.jpg" style="color:#8dffae">télécharger</a></div>`).join('') || '<div class="psms">Pas encore de photo.</div>'}<button class="prow" data-a="home">← Accueil</button></div>`, a => { if (a === 'shot') this.take(false); if (a === 'selfie') this.take(true); if (a === 'home') Phone.open('home'); });
+  },
+};
+const CHEATS = {
+  DXRICHE: ['+50 000 $', () => _money0(50000, 'triche')],
+  DXSOIN: ['Santé et gilet au max', () => { player.hp = 100; player.armor = 100; }],
+  DXCALME: ['Plus d\'étoiles', () => clearWanted('Code : la police t\'oublie.')],
+  DXFLICS: ['3 étoiles de police', () => applyStars({ min: 3, label: 'Code de triche' })],
+  DXARMES: ['Toutes les armes', () => { save.arms = save.arms || {}; save.ammo = save.ammo || {}; for (const k of ['pistol', 'smg', 'shotgun', 'rifle', 'bat', 'grenade']) { save.arms[k] = true; save.ammo[k] = (save.ammo[k] || 0) + (k === 'grenade' ? 10 : 120); } }],
+  DXBOLIDE: ['Une hypercar à côté de toi', () => { const pool = MODELS.filter(m => modelAvailable(m) && (TOPSPEED[m.id] || 0) >= 300); const m = pool.length ? pick(pool) : null; const s = roadSpot(player.x, player.z, 4, 25, 1) || { x: player.x + 4, z: player.z, h: 0 }; new Vehicle(m ? m.cat : 'sports', s.x, s.z, s.h, { kind: 'abandoned', model: m ? m.id : null, owned: true, locked: false, keep: true, fuel: 1 }); }],
+  DXNUIT: ['Il fait nuit', () => { timeOfDay = 23; }],
+  DXJOUR: ['Il fait jour', () => { timeOfDay = 12; }],
+};
+function cheatPanel(msg = '') {
+  openPanel(`<div class="phone"><div class="pbar">Codes <span>🎮</span></div><div class="pttl">Codes de triche</div><input id="cheatin" placeholder="Tape un code…" style="width:100%;padding:10px;border-radius:8px;border:0;font:700 16px monospace;text-transform:uppercase"><button class="prow" data-a="ok">Valider</button><div class="psms">${msg || 'Les codes marchent, mais l\'argent de triche ne donne pas de réputation.'}</div><div class="psms" style="font-size:11.5px;opacity:.7">${Object.entries(CHEATS).map(([k, v]) => `<b>${k}</b> — ${v[0]}`).join('<br>')}</div><button class="prow" data-a="home">← Accueil</button></div>`, a => {
+    if (a === 'home') return Phone.open('home'); if (a !== 'ok') return; const c = ($('cheatin').value || '').trim().toUpperCase(), C = CHEATS[c];
+    if (!C) return cheatPanel('❌ Code inconnu.'); C[1](); save.cheats = (save.cheats || 0) + 1; persist(); Audio.play('pass'); cheatPanel('✅ ' + c + ' : ' + C[0]);
+  });
+  setTimeout(() => { const i = $('cheatin'); if (i) i.focus(); }, 50);
+}
+
+// ---------- téléphone : Photos, Codes, boulots de service ----------
+const _phOpen3 = Phone.open;
+Phone.open = function (view = 'home') {
+  if (view === 'photos') return Photo.gallery();
+  if (view === 'codes') return cheatPanel();
+  if (view === 'service') {
+    return openPanel(`<div class="phone"><div class="pbar">Service <span>🚨</span></div><div class="pttl">Boulots de service</div><button class="prow" data-a="j" data-k="amb">🚑 Ambulancier — 3 blessés</button><button class="prow" data-a="j" data-k="fire">🚒 Pompier — 3 incendies</button><button class="prow" data-a="j" data-k="vigil">🚓 Justicier — 3 suspects</button><button class="prow" data-a="home">← Accueil</button></div>`, (a, d) => { if (a === 'home') return Phone.open('home'); if (a === 'j') { if (Wanted.stars) return notify('Pas avec la police aux trousses.'); closePanel(); CityJobs.start(d.k); } });
+  }
+  const r = _phOpen3.call(this, view);
+  if (view === 'home') { const grid = document.querySelector('#panelcard .pgrid'); if (grid && !grid.querySelector('[data-a=photos]')) { grid.insertAdjacentHTML('beforeend', '<button data-a="photos">📷<small>Photos</small></button><button data-a="service">🚨<small>Service</small></button><button data-a="codes">🎮<small>Codes</small></button>'); const prev = $('panelcard').onclick; $('panelcard').onclick = e => { const b = e.target.closest('[data-a]'); if (b && ['photos', 'service', 'codes'].includes(b.dataset.a)) { Audio.play('blip'); return Phone.open(b.dataset.a); } return prev && prev(e); }; } }
+  return r;
+};
+
+// ---------- interactions ----------
+const _nearby6 = nearbyInteraction;
+nearbyInteraction = function () {
+  if (!G.inside && !Missions.active && !Stadium.race) {
+    const pv = player.vehicle, near = (k, r) => { const p = placePos(k); return p && Math.hypot(player.x - p.x, player.z - p.z) < r; };
+    if (!pv) {
+      if (near('casino', 7)) return { label: '🎰 Casino Bakou : roulette, machines à sous, blackjack', fn: () => Casino.open() };
+      if (near('bowling', 7)) return { label: '🎳 Bowling (20 $)', fn: () => Mini.open('bowling') };
+      if (near('arcade', 7)) return { label: '🕹 Borne d\'arcade « DX Snake » (5 $)', fn: () => Mini.open('arcade') };
+      if (near('tennis', 8)) return { label: '🎾 Partie de tennis (20 $)', fn: () => Mini.open('tennis') };
+      if (near('tattoo', 6)) return { label: '✒ Ink Kujota : se faire tatouer', fn: () => tattooPanel() };
+    } else {
+      // drive-thru (fast-foods) et lavage (stations-service)
+      const F = Shops.list.find(s => s.type === 'food' && d2(s.x, s.z, pv.x, pv.z) < 9 * 9);
+      if (F) return { label: '🍔 Drive-thru ' + F.name + ' : menu (12 $, soigne)', fn: () => { if (pv.speed > 2) return notify('Arrête-toi au guichet.'); if (save.money < 12) return notify('12 $ le menu.'); money(-12, 'drive'); player.hp = Math.min(100, player.hp + 45); Audio.play('cash'); notify('🍔 « Et voilà, bon appétit ! » (+45 santé)', '#ffb020'); } };
+      const S = Stations.near(); if (S) return { label: '⛽ Station ' + S.brand + ' : plein · 🧽 lavage', fn: () => openPanel(`<h2>⛽ ${S.brand}</h2><button class="btn" data-a="fuel">Faire le plein</button><button class="btn" data-a="wash">🧽 Lavage auto — 15 $<small>Carrosserie propre, petits chocs réparés (+10 %)</small></button>`, a => { closePanel(); if (a === 'fuel') return Stations.refuel(S); if (save.money < 15) return notify('15 $ le lavage.'); money(-15, 'lavage'); player.lock = true; let k = 0; const iv = setInterval(() => { for (let i = 0; i < 8; i++) Particles.smoke(pv.x + rnd(-1.5, 1.5), GROUND_Y + rnd(0.5, 2), pv.z + rnd(-2, 2), 0.6, 0.3); if (++k > 12) { clearInterval(iv); player.lock = false; pv.health = Math.min(pv.C.health, pv.health + pv.C.health * 0.1); pv.updateDamageLook && pv.updateDamageLook(); notify('🧽 Toute propre !', '#7fd4ff'); } }, 250); }) };
+    }
+  }
+  return _nearby6();
+};
+// fléchettes dans les clubs
+const _shopRoom2 = Shops.room;
+Shops.room = function (type) { const had = !!this.rooms[type], r = _shopRoom2.call(this, type); if (!had && r && type === 'club') r.spot(-5.6, 3.6, 1.1, '🎯 Fléchettes (20 $)', () => Mini.open('darts')); return r; };
+
+// ---------- boucle ----------
+const _stadUpd4 = Stadium.update;
+Stadium.update = function (dt) { _stadUpd4.call(this, dt); try { if (G.mode !== 'play') return; Grenades.update(dt); FireSpots.update(dt); Buses.update(dt); Birds.update(dt); Dogs.update(dt); Beach.update(dt); } catch (e) { if (!Grenades.err) { Grenades.err = true; console.error('ville', e); } } };
+window.__game.City = { Birds, Dogs, Beach, Buses, Inst, Casino, Mini, CityJobs, Photo, CHEATS, FireSpots, Grenades };
 </script>
 </body>
 </html>
