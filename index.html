@@ -55,9 +55,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
 #bigmsg .s{font-size:22px;font-weight:700;margin-top:6px}
 #subtitle{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:max-content;max-width:min(860px,86vw);text-align:center;font-size:clamp(15px,2.1vw,21px);font-weight:600;line-height:1.35;z-index:46;box-sizing:border-box}
 #subtitle:not(:empty){background:rgba(0,0,0,.62);padding:9px 16px;border-radius:10px}
-body:has(#letterbox.on) #subtitle,body.cine #subtitle{bottom:calc(9vh + 12px)!important;z-index:60}
+body:has(#letterbox.on) #subtitle,body.cine #subtitle{bottom:max(6px,1.2vh)!important;z-index:60!important;background:transparent!important;max-width:92vw;font-size:clamp(14px,1.9vw,20px);text-shadow:0 1px 2px #000}
+#letterbox{z-index:50}
 body.cine #objective,body.cine #camhint,body.cine #mmwrap,body.cine #speedo,body.cine #topright,body.cine #radio,body.cine #timer,body.cine #prompt,body.cine #gpsdist,body.cine #questarrow{visibility:hidden!important}
-body.cine #notify{top:calc(9vh + 10px)}
+body.cine #notify{top:calc(max(64px,11vh) + 10px)}
 #subtitle b{font-weight:900}
 #notify{position:absolute;left:22px;top:18px;width:330px;display:flex;flex-direction:column;gap:6px}
 #notify div{background:rgba(10,14,24,.82);border-left:4px solid #ffcc00;padding:8px 12px;font-size:14px;font-weight:600;border-radius:4px;animation:nin .3s}
@@ -66,8 +67,8 @@ body.cine #notify{top:calc(9vh + 10px)}
 #letterbox{position:fixed;inset:0;pointer-events:none}
 #letterbox div{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #letterbox .top{top:0}#letterbox .bot{bottom:0}
-#letterbox.on div{height:9vh}
-#skiphint{position:absolute;right:24px;bottom:2vh;font-size:13px;opacity:.7;z-index:2}
+#letterbox.on div{height:max(64px,11vh)}
+#skiphint{position:absolute;right:24px;top:2vh;color:#fff;font-size:13px;opacity:.7;z-index:2}
 #camhint{position:absolute;left:50%;top:64px;transform:translateX(-50%);font-size:14px;font-weight:700;background:rgba(0,0,0,.5);padding:6px 14px;border-radius:6px;white-space:nowrap}
 #crosshair{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff;opacity:.6}
 /* full map */
