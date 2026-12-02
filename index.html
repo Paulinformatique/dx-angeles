@@ -8384,6 +8384,23 @@ window.__game.PoliceHQ = PoliceHQ; window.__game.AutoGarage = AutoGarage; window
 addEventListener('pagehide', () => { try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
 window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if (p.inCar || p.dead || p.cop || p.state === 'walk' || p.state === 'flee' || p.state === 'fight' || p.state === 'knocked') continue; t++; const ne = nearestEdge(p.x, p.z, e => e.drive, 12); if (ne && ne.d < (ne.e.w || 8) / 2 - 0.3) n++; } return [n, t]; };
+
+// ---------- mode « cinématique » (?cine=1 intro, ?cine=2 la mallette) : ne touche à aucune sauvegarde ----------
+(() => {
+  const q = new URLSearchParams(location.search), cine = +q.get('cine'); if (!cine) return;
+  persist = function () { }; acctHook = () => true; try { Account.sync = () => { }; Account.touch = () => { }; } catch (e) { } try { Presence.begin = () => { }; } catch (e) { }
+  saveNow = function () { };
+  const fresh = () => ({ money: 900, garage: [], story: { done: {}, ch1: cine === 1 ? 0 : 2, f0: 0 }, settings: { quality: 'high', volume: 0.8 }, stats: { stolen: 0, firstSeen: Date.now() }, furniture: cine === 2 ? { lamp: true, plants: true, nightstand: true } : {}, zones: ['Kujota'], career: { c1: true }, cine: true, resetMallette1: 1 });
+  let tries = 0; const go = () => {
+    if (++tries > 80) return;
+    try { if (!Device.mode0) Device.set('pc'); const dp = document.getElementById('devpick'); if (dp) dp.remove(); } catch (e) { }
+    const lg = document.getElementById('login'); if (lg && !lg.classList.contains('hidden')) { try { Login.done(); } catch (e) { } }
+    const b = document.getElementById('btnStory'); if (!b || b.offsetParent === null) return setTimeout(go, 250);
+    save = Object.assign(fresh(), {}); persist = function () { }; G.cine = cine;
+    b.click();
+  };
+  setTimeout(go, 600);
+})();
 </script>
 </body>
 </html>
