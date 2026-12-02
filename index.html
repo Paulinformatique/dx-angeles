@@ -1563,9 +1563,9 @@ async function loadTile(T) {
   if (!data) {
     // les vraies rues d'abord : plusieurs essais (les serveurs OSM saturent parfois) avant le plan de secours
     for (let k = 0; k < 2 && !data; k++) {
-      try { if (k) { overpassDown = false; await sleep(3000); } const j = await fetchTileOSM(T.bb); data = compactOSM(j); src = 'osm'; Cache.set(CACHE_VER + ':t:' + T.id, data); } catch (e) { }
+      try { if (k) { overpassDown = false; await sleep(3000); } const j = await fetchTileOSM(T.bb); data = compactOSM(j); src = 'osm'; Cache.set(CACHE_VER + ':t:' + T.id, data); } catch (e) { T.lastErr = (e && e.stack || e) + ''; }
     }
-    if (!data) { data = proceduralTile(T.bb); src = 'proc'; T.fake = true; MapFix.add(T); }
+    if (!data) { (window.__ovLog = window.__ovLog || []).push(['proc', T.id, String(T.lastErr || '')]); data = proceduralTile(T.bb); src = 'proc'; T.fake = true; MapFix.add(T); }
   }
   if (Tiles.coastP) await Tiles.coastP; // la côte (terre/mer) doit être prête avant de construire
   await nextFrame();
@@ -1624,6 +1624,7 @@ async function fetchTileOSM(bb) {
   ovSplit = true; setTimeout(() => ovSplit = false, 300000); // les serveurs saturent : on reste en petits morceaux un moment
   return { elements: els };
 }
+window.__osmDbg = { fetchTileOSM: (...a) => fetchTileOSM(...a), overpass: (...a) => overpass(...a), tileQuery: b => tileQuery(b), compactOSM: j => compactOSM(j), get sem() { return ovSem; }, get best() { return ovBest; } };
 // ==== 04_models.js ====
 
 // =====================================================================
