@@ -1823,7 +1823,7 @@ class Human {
       if (hs !== 'bald') M(G.hair, hair, this.head);
       if (hs === 'long') M(G.hairLong, hair, this.head); if (hs === 'bun') M(G.bun, hair, this.head); if (hs === 'pony') M(G.pony, hair, this.head);
       if (hs === 'cap') { const cc = look.capColor || pick(['#c0392b', '#111111', '#2980b9', '#f1c40f', '#ffffff']); M(G.cap, cc, this.head); M(G.brim, cc, this.head); }
-      if (hs === 'hat') { const hc = pick(['#d2b48c', '#222222', '#f5f5dc']); M(G.hat, hc, this.head); M(G.hatBrim, hc, this.head); }
+      if (hs === 'hat') { const hc = look.hatColor || pick(['#d2b48c', '#222222', '#f5f5dc']); M(G.hat, hc, this.head); M(G.hatBrim, hc, this.head); }
       if (!female && (look.beard ?? R0() < 0.3)) M(G.beard, hair, this.head);
       if (look.glasses ?? R0() < 0.3) M(G.glasses, '#0c0c0c', this.head, 0, 0.165, 0.112);
       // tenues de gang : bandana sur le visage, chaîne en or, bandeau
@@ -1836,10 +1836,11 @@ class Human {
     this.sh = []; this.el = []; this.hp = []; this.kn = [];
     const shoeC = look.shoes || pick(['#1a1a1a', '#f2f2f2', '#6d4c41', '#c0392b', '#2980b9']);
     for (const s of [1, -1]) {
-      const sh = J(this.spine, 0.215 * s, 0.5, 0); M(G.uarm, tank ? skin : shirt, sh); const el = J(sh, 0, -0.3, 0); M(G.larm, tank || look.tattoos || R0() < 0.6 ? skin : shirt, el); M(G.hand, skin, el, 0, -0.29, 0);
+      const sh = J(this.spine, 0.215 * s, 0.5, 0); M(G.uarm, tank ? skin : shirt, sh); const el = J(sh, 0, -0.3, 0); M(G.larm, look.longSleeves ? shirt : tank || look.tattoos || R0() < 0.6 ? skin : shirt, el); M(G.hand, look.gloves || skin, el, 0, -0.29, 0);
       const tt = look.tattoos && look.tattoos[s > 0 ? 'ra' : 'la']; if (tt) { M(new THREE.BoxGeometry(0.035, 0.12, 0.012), tt, el, 0, -0.14, 0.04); M(new THREE.BoxGeometry(0.012, 0.12, 0.035), tt, el, 0.04 * s, -0.14, 0); }
       this.sh.push(sh); this.el.push(el);
-      const hp = J(this.hips, 0.095 * s, -0.05, 0); M(G.uleg, skirtOn ? skin : pants, hp); const kn = J(hp, 0, -0.44, 0); M(G.lleg, shorts || skirtOn ? skin : pants, kn); M(G.shoe, shoeC, kn, 0, -0.44, 0);
+      const hp = J(this.hips, 0.095 * s, -0.05, 0); M(G.uleg, skirtOn || look.noPants ? skin : pants, hp); const kn = J(hp, 0, -0.44, 0); M(G.lleg, shorts || skirtOn || look.noPants ? skin : pants, kn); M(G.shoe, shoeC, kn, 0, -0.44, 0);
+      if (look.socks) { M(new THREE.CylinderGeometry(0.052, 0.05, 0.16, 10), look.socks, kn, 0, -0.36, 0); M(new THREE.BoxGeometry(0.11, 0.02, 0.27), '#111111', kn, 0, -0.47, 0.03); }
       this.hp.push(hp); this.kn.push(kn);
     }
     this.blinkT = R0() * 4; this.lookT = 0; this.lookY = 0; this.lookTarget = 0; this.idleVar = R0() * 100; this.female = female;
@@ -2276,6 +2277,7 @@ function prepHumans(mi, rp, so) {
   if (!so) return;
   const src = so.scene; const clipOf = n => so.animations.find(a => a.name === n);
   const want = { idle: clipOf('Idle'), walk: clipOf('Walk'), run: clipOf('Run') };
+  Remote.rtSrc = { src, want }; setTimeout(() => loadSkins(), 0);
   const prep = (g, key, height, recolor) => {
     if (!g) return; const sc = g.scene;
     const b = new THREE.Box3().setFromObject(sc); const h = b.getSize(new THREE.Vector3()).y || 1;
@@ -2290,6 +2292,40 @@ function prepHumans(mi, rp, so) {
   prep(mi, 'michelle', 1.68, false);
   prep(rp, 'rpm', 1.8, true);
   prep(so, 'soldier', 1.82, false);
+}
+
+// ---------- skins uniques (modèles .glb riggés : Guido, le voleur, les gangsters, le vieux) ----------
+const SKINS = { guido: 1.84, thief: 1.78, gang: 1.8, joseph: 1.88 };
+async function loadSkins() {
+  const R = Remote.rtSrc; if (!R || Remote.skinsLoading) return; Remote.skinsLoading = true;
+  // téléchargements en parallèle, préparation dès qu'un skin arrive
+  await Promise.all(Object.keys(SKINS).map(async k => {
+    try {
+      const r = await fetch('skins/' + k + '.txt'); if (!r.ok) return;
+      const raw = atob((await r.text()).replace(/\s+/g, '')); const bin = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+      const g = await new Promise((res, rej) => gltfL().parse(bin.buffer, '', res, rej));
+      const sc = g.scene; const b = new THREE.Box3().setFromObject(sc); const h = b.getSize(new THREE.Vector3()).y || 1;
+      R.src.rotation.y = Math.PI; R.src.updateMatrixWorld(true);
+      const clips = {}; for (const c in R.want) if (R.want[c]) clips[c] = bakeRetarget(R.src, R.want[c], sc);
+      R.src.rotation.y = 0; R.src.updateMatrixWorld(true);
+      if (!clips.walk) { console.warn('skin sans anim', k); return; }
+      sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      Remote.humans[k] = { scene: sc, clips, scale: SKINS[k] / h, minY: b.min.y, recolor: false, rotY: 0, skin: true };
+      Assets.log.push('Skin ' + k + ' chargé'); swapSkin(k);
+    } catch (e) { console.warn('skin', k, e); }
+  }));
+}
+// un perso déjà créé avec l'ancien modèle prend son skin dès qu'il est prêt
+function swapSkin(k) {
+  if (typeof peds === 'undefined') return;
+  for (const p of peds) {
+    if (p.removed || p.skin3d !== k || !p.model || p.model.handBone) continue;
+    const old = p.model, nm = makeHumanModel('civ', p.look3d || { skin3d: k }); if (!nm || !nm.handBone) continue;
+    nm.root.position.copy(old.root.position); nm.root.rotation.copy(old.root.rotation); nm.root.visible = old.root.visible;
+    const oh = old.el && old.el[1]; if (oh && nm.holder) for (const c of [...oh.children]) if (c !== old.phone && c !== old.gun) nm.holder.add(c);
+    if (old.root.parent) old.root.parent.add(nm.root); old.root.parent && old.root.parent.remove(old.root); p.model = nm;
+  }
 }
 const OUTFIT = ['#2c3e50', '#c0392b', '#ecf0f1', '#27ae60', '#8e44ad', '#f39c12', '#16a085', '#34495e', '#d35400', '#7f8c8d', '#1abc9c', '#e84393'];
 class RealHuman {
@@ -2315,6 +2351,11 @@ class RealHuman {
       if (o.h) this.model.scale.multiplyScalar(o.h);
     }
     if (o.hairTint) this.model.traverse(m => { if (m.isMesh && m.material && /Hair|Beard|Eyebrow/i.test((m.material.name || '') + (m.name || ''))) { m.material = m.material.clone(); m.material.color.set(o.hairTint); } });
+    if (o.tint) this.model.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(o.tint), o.tintK || 0.35); } });
+    if (A.skin) { // une « main » comme les persos procéduraux (pour tenir la mallette)
+      let hb = null; this.model.traverse(b => { if (b.isBone && /RightHand$/.test(b.name)) hb = b; });
+      if (hb) { this.handBone = hb; this.holder = new THREE.Group(); this.root.add(this.holder); this.el = [null, this.holder]; }
+    }
     this.mixer = new THREE.AnimationMixer(this.model); this.act = {};
     for (const k in A.clips) if (A.clips[k]) this.act[k] = this.mixer.clipAction(A.clips[k]);
     this.cur = null; this.play('idle'); this.acc = 0; this.punchT = 0; this.mixer.update(Math.random() * 2);
@@ -2334,10 +2375,12 @@ class RealHuman {
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
     if (!far || this.acc > 0.1) { this.mixer.update(this.acc); this.acc = 0; }
+    if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); }
   }
 }
 function makeHumanModel(kind, look = {}) {
   const H = Remote.humans;
+  if (look && look.skin3d && H[look.skin3d]) return new RealHuman(look.skin3d, { noTint: true, tint: look.tint, tintK: look.tintK });
   if (kind === 'player' && H.michelle) return new RealHuman('michelle');
   if (kind === 'swat' && H.soldier) return new RealHuman('soldier');
   if (kind === 'cop' && H.rpm) return new RealHuman('rpm', { top: '#1f3158', bottom: '#141d33', cop: true });
@@ -3163,6 +3206,7 @@ class Ped {
   constructor(x, z, o = {}) {
     this.x = x; this.z = z; this.y = GROUND_Y; this.h = o.h ?? rnd(TAU); this.vx = 0; this.vz = 0;
     this.kind = o.kind || 'civ'; this.cop = this.kind === 'cop' || this.kind === 'military'; this.mil = this.kind === 'military'; this.hp = this.mil ? 220 : this.cop ? 140 : 100; this.dead = false;
+    this.skin3d = (o.look || {}).skin3d || null; this.look3d = o.look || {};
     this.model = makeHumanModel(this.mil ? 'military' : o.swat ? 'swat' : this.cop ? 'cop' : 'civ', o.look || {}); scene.add(this.model.root);
     this.state = o.state || 'walk'; this.t = 0; this.speed = 0; this.inCar = null; this.route = null; this.walkSpeed = rnd(1.1, 1.6);
     this.punch = 0; this.punchCd = 0; this.knockT = 0; this.from = null; this.witness = null; this.lastEv = gameClock; this.trait = o.trait || null; this.myCar = null;
@@ -6725,7 +6769,7 @@ const Career = {
     const biz = Object.values(save.biz || {}), inc = biz.reduce((a, b) => a + b.rate, 0);
     openPanel(`<h2>⭐ Carrière</h2><p><b style="color:#ffd36b">Niveau ${l} — ${Rep.title(l)}</b> · ${x} rep${l < 10 ? ' / ' + nx + ' pour « ' + REP_LVLS[l].t + ' »' : ''}</p>${nxt}<h3>Objectifs (${CAREER.filter(c => D[c.id]).length}/${CAREER.length})</h3>${goals}
       <h3>Stats</h3><div class="psms">🚗 Voitures volées : ${st('stolen')} · légendaires : ${st('legend')}<br>🏁 Courses de rue gagnées : ${st('streetWins')} · de nuit : ${st('nightWins')}<br>🏟 Arena : ${st('arena')} courses, ${st('arenaWins')} victoires, ${st('titles')} titres<br>💵 Voitures vendues : ${st('sold')} · achetées d'occasion : ${st('bought')}<br>🛵 Livraisons : ${st('food')} · 🚛 fourrière : ${st('tow')} · 💎 commandes VIP : ${st('vip')}<br>🔎 Plaques : ${(save.plates || []).length}/50 · 💪 forme : ${save.fit || 0}/10<br>💼 Commerces : ${biz.length} (${fmtMoney(inc)} toutes les 2 min)</div>
-      <h3>Gangs</h3><div class="psms">${gangs}</div>`);
+      <h3>Gangs</h3><div class="psms">${gangs}</div><h3>Histoire</h3><button class="mbtn s" data-a="replay2">📖 Rejouer depuis le retour à la maison (la mallette)</button>`, a => { if (a === 'replay2') { closePanel(); Story.replay2(); } });
   },
 };
 
@@ -6907,9 +6951,9 @@ const GANGS = [
 for (const g of GANGS) PLACES['gang_' + g.id] = { name: g.name + ' (QG)', lat: g.lat, lon: g.lon, icon: '✪', color: g.col, noRing: true };
 // des tenues qu'on reconnaît de loin
 const GANG_LOOK = {
-  vipers: () => ({ shirt: '#1fbf5f', pants: '#101010', hairStyle: 'cap', capColor: '#101010', bandana: '#101010', chain: '#ffd700', tank: true, jacket: false, shoes: '#1fbf5f', glasses: false }),
-  kings: () => ({ shirt: '#3a1257', jacket: '#9b59b6', pants: '#161616', hairStyle: pick(['short', 'bald']), headband: '#ffd700', chain: '#ffd700', glasses: true, number: pick(['K', 'K', '♛']), shoes: '#ffffff', tank: false }),
-  canal: () => ({ shirt: '#f4f4f4', pants: '#2b3a55', hairStyle: pick(['bald', 'short']), bandana: '#ff8c1a', headband: '#ff8c1a', tank: true, jacket: false, shoes: '#ff8c1a', glasses: false }),
+  vipers: () => ({ skin3d: 'gang', tint: '#1fbf5f', tintK: 0.3, shirt: '#1fbf5f', pants: '#101010', hairStyle: 'cap', capColor: '#101010', bandana: '#101010', chain: '#ffd700', tank: true, jacket: false, shoes: '#1fbf5f', glasses: false }),
+  kings: () => ({ skin3d: 'gang', tint: '#9b59b6', tintK: 0.3, shirt: '#3a1257', jacket: '#9b59b6', pants: '#161616', hairStyle: pick(['short', 'bald']), headband: '#ffd700', chain: '#ffd700', glasses: true, number: pick(['K', 'K', '♛']), shoes: '#ffffff', tank: false }),
+  canal: () => ({ skin3d: 'gang', tint: '#ff8c1a', tintK: 0.3, shirt: '#f4f4f4', pants: '#2b3a55', hairStyle: pick(['bald', 'short']), bandana: '#ff8c1a', headband: '#ff8c1a', tank: true, jacket: false, shoes: '#ff8c1a', glasses: false }),
 };
 const Gangs = {
   t: 0, warned: {},
@@ -7183,7 +7227,7 @@ const Guide = {
     const show = T && !G.inside && !Cutscene.active && G.mode === 'play' && player.x < 29000;
     const d = T ? Math.hypot(T.x - player.x, T.z - player.z) : 0;
     el.textContent = show ? `➜ ${T.m ? 'Objectif' : 'Repère'} · ${d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'}` : '';
-    this.mesh.visible = false; return; // plus de flèche 3D : le trajet jaune sur la minimap suffit
+    this.mesh.visible = false; this.pointer(show ? T : null); return; // pas de flèche sur le joueur : une flèche au bord de l'écran + ▼ au-dessus de la cible
     if (!show || d < 18) { this.mesh.visible = false; return; }
     // vise le prochain virage du trajet GPS (sinon tout droit vers la cible)
     let tx = T.x, tz = T.z; const R = HUD.route;
@@ -7196,6 +7240,20 @@ const Guide = {
     this.mesh.position.set(px, GROUND_Y + 0.06, pz); this.mat.opacity = 0.55 + Math.sin(gameClock * 5) * 0.2;
     const sc = v ? 1.5 : 0.75; this.mesh.scale.set(sc, sc, sc);
   },
+};
+Guide.pointer = function (T) {
+  let el = $('questarrow'); if (!el) { el = document.createElement('div'); el.id = 'questarrow'; el.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:7;display:none'; el.innerHTML = '<div class="qa" style="width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:30px solid #ffd23f;filter:drop-shadow(0 2px 3px #000);transform-origin:50% 60%"></div><div class="qd" style="font:900 13px system-ui;color:#ffd23f;text-shadow:0 1px 3px #000;margin-top:4px;white-space:nowrap;transform:translateX(-30%)"></div>'; document.body.appendChild(el); }
+  // ▼ au-dessus d'une cible qui bouge (voleur, voiture à voler…)
+  if (!this.pin) { this.pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('▼', '#ffd23f'), depthTest: false, transparent: true })); this.pin.scale.set(1.8, 1.8, 1); this.pin.renderOrder = 12; scene.add(this.pin); }
+  const A = Missions.active, trk = A && A.tracked && !A.tracked.removed ? A.tracked : null;
+  this.pin.visible = !!trk && !G.inside; if (trk) this.pin.position.set(trk.x, (trk.y || GROUND_Y) + (trk.C ? 3.2 : 2.8) + Math.sin(gameClock * 5) * 0.2, trk.z);
+  if (!T || Cutscene.active) { el.style.display = 'none'; return; }
+  const v = new THREE.Vector3(T.x, GROUND_Y + 2, T.z).project(camera), W = innerWidth, H = innerHeight;
+  const on = v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.88;
+  if (on) { el.style.display = 'none'; return; }
+  let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -y; } const a = Math.atan2(-y, x), m = Math.max(Math.abs(Math.cos(a)) / 0.9, Math.abs(Math.sin(a)) / 0.8);
+  const sx = W / 2 + Math.cos(a) / m * W / 2, sy = H / 2 + Math.sin(a) / m * H / 2, d = Math.hypot(T.x - player.x, T.z - player.z);
+  el.style.display = ''; el.style.transform = `translate(${sx - 16}px, ${sy - 15}px)`; el.querySelector('.qa').style.transform = `rotate(${a + Math.PI / 2}rad)`; el.querySelector('.qd').textContent = d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
 };
 const _stadUpd2 = Stadium.update;
 Stadium.update = function (dt) { _stadUpd2.call(this, dt); try { if (G.mode !== 'play') return; Fog.update(dt); Districts.update(dt); Guide.update(dt); } catch (e) { if (!Guide.err) { Guide.err = true; console.error('monde', e); } } };
@@ -7220,7 +7278,9 @@ Object.assign(STORY.characters, {
 });
 PLACES.cristiano = { name: 'Parking de la Famille (Cristiano)', lat: 34.0158, lon: -118.4928 };
 PLACES.famille = { name: 'Garage de la Famille DX', lat: 34.0178, lon: -118.4776 };
-const ENZO_LOOK = { female: false, skin: '#c99a6e', shirt: '#f2f2f2', jacket: '#141414', pants: '#141414', hairStyle: 'short', hair: '#1b1b1b', beard: true, glasses: true, shoes: '#3a2416', chain: '#ffd700', tank: false };
+const ENZO_LOOK_OLD = { female: false, skin: '#c99a6e', shirt: '#f2f2f2', jacket: '#141414', pants: '#141414', hairStyle: 'short', hair: '#1b1b1b', beard: true, glasses: true, shoes: '#3a2416', chain: '#ffd700', tank: false };
+// Guido : chapeau noir, costume noir, lunettes noires, gants noirs… et pas de pantalon : claquettes-chaussettes
+const ENZO_LOOK = { skin3d: 'guido', female: false, skin: '#c99a6e', shirt: '#111111', jacket: '#0b0b0b', longSleeves: true, pants: '#151515', noPants: true, hairStyle: 'hat', hatColor: '#0b0b0b', hair: '#1b1b1b', glasses: true, gloves: '#0b0b0b', socks: '#f2f2f2', shoes: '#111111', beard: true, tank: false };
 const GUARD_LOOK = { female: false, shirt: '#111111', jacket: '#1d1d1d', pants: '#111111', hairStyle: 'bald', glasses: true, beard: false, shoes: '#111111', tank: false };
 function furnCount() { return FURN.filter(f => ownedFurn(f.id)).length; }
 function npc(x, z, look, h) { const p = new Ped(x, z, { kind: 'npc', look }); p.keep = true; hold(p); if (h != null) p.h = h; return p; }
@@ -7293,23 +7353,34 @@ const Story = {
   m2() {
     const D = homeDoor(); const S = {};
     return {
-      title: 'La mallette', lock: true, kind: 'story',
+      title: 'La mallette', lock: true, kind: 'story', noCrime: true,
       steps: [
         { type: 'fn', fn: () => {
-          const w = walkSpot(D.x, D.z, 6, 18) || { x: D.x + 4, z: D.z + 3 };
-          S.enzo = npc(w.x, w.z, ENZO_LOOK); S.enzo.knock(2.5);
-          S.thief = new Ped(w.x + 2, w.z + 1, { kind: 'npc', look: { shirt: '#3a3a3a', pants: '#1c1c1c', hairStyle: 'cap', capColor: '#e63946', female: false, jacket: '#2b2b2b' } }); S.thief.keep = true; S.thief.state = 'flee'; S.thief.fleeT = 999; S.thief.from = { x: player.x, z: player.z }; S.thief.panic = true;
-          S.tag = tagSprite('💼', '#ffd23f'); S.thief.model.root.add(S.tag);
-          const cs = roadSpot(player.x, player.z, 3, 18, 1); S.car = new Vehicle('compact', cs ? cs.x : D.x + 6, cs ? cs.z : D.z, cs ? cs.h : 0, { kind: 'abandoned', owned: true, locked: false, keep: true, color: '#111111', fuel: 1 });
-          // le voleur file directement en scooter : une seule chose à faire, le rattraper en voiture
-          const ms = roadSpot(w.x, w.z, 15, 40, 1); if (ms) { const mv = new Vehicle('moto', ms.x, ms.z, ms.h, { kind: 'traffic', locked: false, color: '#e63946' }); mv.keep = true; S.thief.x = mv.x; S.thief.z = mv.z; S.thief.enterVehicle(mv); setupTrafficAI(mv, { spdK: 0.9, flee: 999, seed: Math.random() * 999 }); S.moto = mv; }
-          HUD.big('AU VOLEUR !', 'Rattrape-le — rien d\'autre ne compte', 3, '#ff5a3c'); Audio.play('star');
-          Subs.say([{ who: 'enzo', text: 'Hé, toi ! Il a ma mallette ! Rattrape-le !' }, { who: 'enzo', text: 'Prends ma voiture, la noire juste là, et percute son scooter !' }]);
-          Missions.active.S = S;
+          // la scène : Guido attend sur le trottoir, mallette à la main ; un type arrive, la lui arrache, file en scooter
+          const w = walkSpot(D.x, D.z, 7, 16) || { x: D.x + 4, z: D.z + 3, h: 0 };
+          S.enzo = npc(w.x, w.z, ENZO_LOOK); S.enzo.state = 'scripted'; S.enzo.getUp = function () { this.state = 'scripted'; this.vx = this.vz = 0; this.speed = 0; };
+          S.case = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.5 }));
+          const hand = p => p.model && p.model.el && p.model.el[1]; if (hand(S.enzo)) { S.case.position.set(0, -0.48, 0); hand(S.enzo).add(S.case); }
+          const tw = walkSpot(w.x, w.z, 5, 8) || { x: w.x + 6, z: w.z };
+          S.thief = new Ped(tw.x, tw.z, { kind: 'npc', look: { female: false, skin3d: 'thief' } }); S.thief.keep = true; S.thief.state = 'scripted';
+          const ms = roadSpot(w.x, w.z, 8, 22, 1) || { x: w.x + 9, z: w.z, h: 0 };
+          S.moto = new Vehicle('moto', ms.x, ms.z, ms.h, { kind: 'abandoned', locked: false, color: '#e63946', keep: true });
+          const cs = roadSpot(player.x, player.z, 3, 16, 1); S.car = new Vehicle('compact', cs ? cs.x : D.x + 6, cs ? cs.z : D.z, cs ? cs.h : 0, { kind: 'abandoned', owned: true, locked: false, keep: true, color: '#111111', fuel: 1 });
+          face(S.enzo, ms.x, ms.z); S.at = { x: w.x, z: w.z };
+          const mx = S.moto.x - w.x, mz = S.moto.z - w.z;
+          S.shots = [
+            { from: [5, 2.0, 5], to: [3.5, 1.8, 3.2], look: [0, 1.5, 0], dur: 3.2 },
+            { from: [-3.5, 2.6, 3.5], to: [-2.5, 2.2, 2.4], look: [0, 1.1, 0], dur: 2.6 },
+            { from: [-mx * 0.25 + mz * 0.15, 2.8, -mz * 0.25 - mx * 0.15], to: [-mx * 0.15 + mz * 0.2, 3.4, -mz * 0.15 - mx * 0.2], look: [mx, 0.9, mz], dur: 3.8 },
+          ];
+          Missions.active.S = S; player.lock = true;
         } },
+        { type: 'scene', S },
+        { type: 'fn', fn: () => { player.lock = false; HUD.big('AU VOLEUR !', 'Rattrape-le — rien d\'autre ne compte', 3, '#ff5a3c'); Audio.play('star');
+          Subs.say([{ who: 'enzo', text: 'Toi ! Rattrape-le ! Prends ma voiture, la noire juste là, et percute son scooter !' }]); S.tag = tagSprite('💼', '#ffd23f'); S.thief.model.root.add(S.tag); } },
         { type: 'chase', S },
         { type: 'goto', at: null, dyn: () => S.enzo, radius: 3, onFoot: true, text: 'Rapporte la mallette à l\'homme en costume' },
-        { type: 'fn', fn: () => { if (S.enzo && !S.enzo.removed) { hold(S.enzo); S.enzo.getUp && S.enzo.state === 'knocked' && S.enzo.getUp(); face(S.enzo, player.x, player.z); } } },
+        { type: 'fn', fn: () => { if (S.enzo && !S.enzo.removed) { S.enzo.state = 'scripted'; S.enzo.vx = S.enzo.vz = 0; face(S.enzo, player.x, player.z); const h = S.enzo.model && S.enzo.model.el && S.enzo.model.el[1]; if (h && S.case) { S.case.position.set(0, -0.48, 0); h.add(S.case); } } } },
         { type: 'dialogue', lines: [
           { who: 'enzo', text: '(il ouvre la mallette, vérifie, referme) … Tout y est.' },
           { who: 'enzo', text: 'Tu ne m\'as même pas demandé ce qu\'il y avait dedans. J\'aime ça.' },
@@ -7375,7 +7446,7 @@ const Story = {
           { who: 'enzo', text: 'Si les flics tombent dessus, on tombe tous. Ramène-le-moi avant l\'aube. C\'est ça, ton épreuve.' },
           { who: 'enzo', text: 'Commence par Paco, l\'indic du Santa Monica Pier. Il traîne vers la grande roue. Il sait tout, il vend tout.' },
         ] },
-        { type: 'fn', fn: () => { for (const k in prev) if (prev[k] && !prev[k].removed && prev[k].remove) { prev[k].keep = false; if (prev[k].flee) prev[k].flee(player.x, player.z, 3); } S.paco = spawnNear('wheel', { female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true, glasses: false, jacket: false, tank: false }); Missions.active.S = S; } },
+        { type: 'fn', fn: () => { for (const k in prev) if (prev[k] && !prev[k].removed && prev[k].remove) { prev[k].keep = false; if (prev[k].flee) prev[k].flee(player.x, player.z, 3); } S.paco = spawnNear('wheel', { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true, glasses: false, jacket: false, tank: false }); Missions.active.S = S; } },
         // 1. l'indic
         { type: 'goto', dyn: () => S.paco, radius: 2.6, onFoot: true, text: '1/5 — Trouve Paco, l\'indic du Santa Monica Pier (près de la grande roue), à pied' },
         { type: 'fn', fn: () => face(S.paco, player.x, player.z) },
@@ -7438,6 +7509,28 @@ const Story = {
 };
 
 // ---------- étapes spéciales ----------
+// mise en scène du vol de la mallette (pendant la cinématique)
+STEPS.scene = {
+  start(s, c) { c.t = 0; c.snatch = false; c.mounted = false; const S = s.S; HUD.bigT = 0.01; Wanted.stars && clearWanted(); Cutscene.play(S.shots, S.at, () => { c.done = true; }); },
+  update(s, c, dt) {
+    const S = s.S, th = S.thief, g = S.enzo; c.t += dt;
+    const behind = { x: g.x - Math.sin(g.h) * 0.9, z: g.z - Math.cos(g.h) * 0.9 };
+    if (!c.snatch) { const d = th.moveTo(behind.x, behind.z, 2.4, dt); if (c.t > 3.6 && d > 0.6) { th.x = behind.x; th.z = behind.z; } if (d < 0.6 || c.t > 3.8) this.snatch(S, c); }
+    else if (!c.mounted) { if (th.moveTo(S.moto.x, S.moto.z, 5.8, dt) < 1.4 || c.t > 7) this.mount(S, c); }
+    if (c.done) { if (!c.snatch) this.snatch(S, c); if (!c.mounted) this.mount(S, c); return true; }
+    return false;
+  },
+  snatch(S, c) {
+    c.snatch = true; const hand = p => p.model && p.model.el && p.model.el[1];
+    if (S.case.parent) S.case.parent.remove(S.case); if (hand(S.thief)) hand(S.thief).add(S.case);
+    S.enzo.knock(4, Math.sin(S.enzo.h) * 2, Math.cos(S.enzo.h) * 2); Audio.play('punch'); S.thief.punch = 0.001;
+    Subs.say([{ who: 'enzo', text: 'HÉ ! MA MALLETTE !', dur: 1.8 }]);
+  },
+  mount(S, c) {
+    c.mounted = true; const th = S.thief, v = S.moto; th.x = v.x; th.z = v.z; th.enterVehicle(v); v.kind = 'traffic'; v.keep = true; setupTrafficAI(v, { spdK: 0.9, flee: 999, seed: Math.random() * 999 });
+    Audio.play('door', 0.5);
+  },
+};
 // poursuite : à pied → il saute sur un scooter → il faut le percuter / le coincer → la mallette tombe → ramasse-la
 STEPS.chase = {
   start(s, c) { c.t = 0; c.ram = 0; c.ph = s.S.moto ? 'moto' : 'foot'; Missions.objective(c.ph === 'moto' ? 'Monte dans la voiture noire et percute le scooter du voleur' : 'Rattrape le voleur !'); },
@@ -7473,7 +7566,7 @@ STEPS.chase = {
     return false;
   },
   drop(S, c) {
-    const th = S.thief; c.ph = 'drop'; c.bagAt = { x: th.x + 1, z: th.z + 0.6 };
+    const th = S.thief; c.ph = 'drop'; c.bagAt = { x: th.x + 1, z: th.z + 0.6 }; if (S.case && S.case.parent) S.case.parent.remove(S.case);
     const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.14), new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.5 })); b.position.y = 0.25; g.add(b);
     const hd = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.04), new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.8 })); hd.position.y = 0.46; g.add(hd);
     g.position.set(c.bagAt.x, GROUND_Y, c.bagAt.z); scene.add(g); S.bag = g;
@@ -7543,7 +7636,7 @@ window.__game.enterVehicle = enterVehicle; window.__game.Subs = Subs; window.__g
 // ---------- à l'intérieur (maison, magasins…) : le jeu continue à suivre l'histoire ----------
 function indoorTick(dt) {
   try {
-    if (Guide.mesh) Guide.mesh.visible = false; const gd = $('gpsdist'); if (gd) gd.textContent = '';
+    if (Guide.mesh) Guide.mesh.visible = false; const gd = $('gpsdist'); if (gd) gd.textContent = ''; const qa = $('questarrow'); if (qa) qa.style.display = 'none'; if (Guide.pin) Guide.pin.visible = false;
     Story.update(dt);
     // sécurité : « à l'intérieur » mais loin de la pièce = état cassé, on répare
     if (Indoor && Indoor.O && Math.hypot(player.x - Indoor.O.x, player.z - Indoor.O.z) > 80) { for (const L of Indoor.lights || []) L.visible = false; if (Indoor.root) Indoor.root.visible = false; G.inside = false; Indoor = null; return; }
@@ -7603,7 +7696,17 @@ respawnAt = function (key) {
   if (save.outfit && save.outfit._home && !G.inside) { delete save.outfit._home; makePlayerModel(); }
 };
 const _report0 = reportCrime; reportCrime = function (type, x, z, o) { if (gameClock < (Wanted.grace || 0)) return; return _report0(type, x, z, o); };
-const _stars0 = applyStars; applyStars = function (def, msg) { if (gameClock < (Wanted.grace || 0) && !(Missions.active && Missions.active.def.kind === 'story')) return; return _stars0(def, msg); };
+const _stars0 = applyStars; applyStars = function (def, msg) { if (Missions.active && Missions.active.def.noCrime) return; if (gameClock < (Wanted.grace || 0) && !(Missions.active && Missions.active.def.kind === 'story')) return; return _stars0(def, msg); };
+
+// ---------- rejouer la mallette (depuis le retour à la maison) ----------
+Story.replay2 = function () {
+  if (Missions.active) Missions.fail('Rejouer', true);
+  save.story.ch1 = 2; if (save.story.done) delete save.story.done.ch1; save.lastPos = null; clearWanted(); persist();
+  this.pending = false; this.obj = ''; notify('📖 Retour au moment où tu rentres chez toi : sors pour la scène de la mallette.', '#ff6b8b');
+  const P = PLACES.home; if (P && P.pos && !G.inside) { player.x = P.pos.x + Math.sin(P.h || 0) * 1.5; player.z = P.pos.z + Math.cos(P.h || 0) * 1.5; Cam.init = false; }
+};
+// une seule fois pour le compte de Marc : on repart de « je rentre chez moi » pour voir la nouvelle scène
+setInterval(() => { try { if (G.mode === 'play' && booted && Account.name && /^paulnareff$/i.test(Account.name) && !save.resetMallette1) { save.resetMallette1 = 1; Story.replay2(); } } catch (e) { } }, 2000);
 // ==== 19_city.js ====
 // =====================================================================
 //  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
@@ -8324,6 +8427,27 @@ window.__game.PoliceHQ = PoliceHQ; window.__game.AutoGarage = AutoGarage; window
 addEventListener('pagehide', () => { try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
 window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if (p.inCar || p.dead || p.cop || p.state === 'walk' || p.state === 'flee' || p.state === 'fight' || p.state === 'knocked') continue; t++; const ne = nearestEdge(p.x, p.z, e => e.drive, 12); if (ne && ne.d < (ne.e.w || 8) / 2 - 0.3) n++; } return [n, t]; };
+
+// ---------- mode « cinématique » (?cine=1 intro, ?cine=2 la mallette) : ne touche à aucune sauvegarde ----------
+(() => {
+  const q = new URLSearchParams(location.search), cine = +q.get('cine'); if (!cine) return;
+  persist = function () { }; acctHook = () => true; try { Account.sync = () => { }; Account.touch = () => { }; } catch (e) { } try { Presence.begin = () => { }; } catch (e) { }
+  saveNow = function () { };
+  const fresh = () => ({ money: 900, garage: [], story: { done: {}, ch1: cine === 1 ? 0 : 2, f0: 0 }, settings: { quality: 'high', volume: 0.8 }, stats: { stolen: 0, firstSeen: Date.now() }, furniture: cine === 2 ? { lamp: true, plants: true, nightstand: true } : {}, zones: ['Kujota'], career: { c1: true }, cine: true, resetMallette1: 1 });
+  let tries = 0; const go = () => {
+    if (++tries > 80) return;
+    try { if (!Device.mode0) Device.set('pc'); const dp = document.getElementById('devpick'); if (dp) dp.remove(); } catch (e) { }
+    // attendre que la reconnexion automatique d'un compte soit finie (sinon elle remplacerait la sauvegarde de démo)
+    let hasSess = false; try { hasSess = !!localStorage.getItem(Account.LS_SESSION); } catch (e) { }
+    if (hasSess && !Account.name && tries < 40) return setTimeout(go, 250);
+    const lg = document.getElementById('login'); if (lg && !lg.classList.contains('hidden')) { try { Login.done(); } catch (e) { } }
+    const b = document.getElementById('btnStory'); if (!b || b.offsetParent === null) return setTimeout(go, 250);
+    try { Login.done = function () { }; Account.resume = async () => false; } catch (e) { }
+    save = Object.assign(fresh(), {}); persist = function () { }; G.cine = cine; try { Account.name = null; } catch (e) { }
+    b.click();
+  };
+  setTimeout(go, 600);
+})();
 </script>
 </body>
 </html>
