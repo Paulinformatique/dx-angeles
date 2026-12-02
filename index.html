@@ -4254,6 +4254,17 @@ function wallHit(ax, az, bx, bz) {
   }
   return best;
 }
+// une voiture garée entre la cible et la caméra (sinon on filme le flanc d'une voiture noire en gros plan)
+function vehHit(ax, az, bx, bz) {
+  if (typeof vehicles === 'undefined') return 1; const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; if (L2 < 1e-6) return 1; let best = 1;
+  for (const v of vehicles) {
+    if (v.removed || v === player.vehicle) continue; const R = Math.max(1.6, ((v.C && v.C.len) || 4) * 0.55);
+    const ex = v.x - ax, ez = v.z - az; if (ex * ex + ez * ez > (Math.sqrt(L2) + R) ** 2) continue;
+    const t = clamp((ex * dx + ez * dz) / L2, 0, 1), qx = ax + dx * t - v.x, qz = az + dz * t - v.z, d2 = qx * qx + qz * qz;
+    if (d2 >= R * R) continue; const th = t - Math.sqrt(R * R - d2) / Math.sqrt(L2); if (th > 0.05 && th < best) best = th;
+  }
+  return best;
+}
 const Cutscene = {
   active: false, shots: [], i: 0, t: 0, ax: 0, az: 0, onEnd: null,
   play(shots, anchor, onEnd) {
@@ -4269,7 +4280,7 @@ const Cutscene = {
     const f = s.from, to = s.to || s.from, lk = s.look || [0, 1.5, 0];
     camera.position.set(this.ax + lerp(f[0], to[0], k), GROUND_Y + lerp(f[1], to[1], k), this.az + lerp(f[2], to[2], k));
     // la caméra ne doit pas se retrouver derrière un mur : on la rapproche de la cible
-    const lx = this.ax + lk[0], lz = this.az + lk[2], th = wallHit(lx, lz, camera.position.x, camera.position.z);
+    const lx = this.ax + lk[0], lz = this.az + lk[2], th = Math.min(wallHit(lx, lz, camera.position.x, camera.position.z), vehHit(lx, lz, camera.position.x, camera.position.z));
     if (th < 1) { const q = Math.max(0.12, th - 0.08 / Math.max(0.5, Math.hypot(camera.position.x - lx, camera.position.z - lz))); camera.position.x = lx + (camera.position.x - lx) * q; camera.position.z = lz + (camera.position.z - lz) * q; }
     camera.lookAt(lx, GROUND_Y + lk[1], lz);
     if (this.t >= s.dur && (!s.waitSubs || Subs.idle)) { this.i++; this.t = 0; }
@@ -5940,7 +5951,7 @@ function frame(now) {
   Input.pressed.clear(); Input.click = false;
 }
 requestAnimationFrame(frame);
-window.__game = { collideCircle, get Stadium() { return Stadium; }, get Street() { return Street; }, get Phone() { return Phone; }, get Arms() { return Arms; }, Stations, __ne: (x, z) => nearestEdge(x, z, e => e.drive, 60), inOpenArea, Shops, get Indoor() { return Indoor; }, House, Account, Guards, Login, G, player, vehicles, peds, World, Tiles, Wanted, Missions, STORY, PLACES, Env, setTime: t => timeOfDay = t, money, startGame };
+window.__game = { collideCircle, get Stadium() { return Stadium; }, get Street() { return Street; }, get Phone() { return Phone; }, get Arms() { return Arms; }, Stations, __ne: (x, z) => nearestEdge(x, z, e => e.drive, 60), inOpenArea, Shops, get Indoor() { return Indoor; }, House, Account, Guards, Login, G, player, vehicles, peds, World, Tiles, Wanted, Missions, STORY, PLACES, Env, setTime: t => timeOfDay = t, money, startGame, get scene() { return scene; }, get camera() { return camera; } };
 // ==== 12_mobile.js ====
 // =====================================================================
 //  MODE MOBILE / PC : choix au démarrage, commandes tactiles
