@@ -3178,7 +3178,7 @@ class Ped {
   }
   knock(t, vx = 0, vz = 0) { if (this.inCar) this.exitVehicle(); this.state = this.dead ? 'dead' : 'knocked'; this.knockT = t; this.vx = vx; this.vz = vz; this.witness = null; }
   damage(n, fx, fz, cause, byPlayer) {
-    if (this.dead) return; this.hp -= n; Particles.blood(this.x, this.y + 1.2, this.z);
+    if (this.dead) return; if (byPlayer) this.hitByPlayer = true; this.hp -= n; Particles.blood(this.x, this.y + 1.2, this.z);
     if (this.hp <= 0) {
       this.dead = true; this.state = 'dead'; this.t = 0; this.witness = null;
       if (byPlayer) reportCrime(this.cop ? 'killCop' : 'killPed', this.x, this.z, {});
@@ -6904,14 +6904,16 @@ const Gangs = {
   rel(id) { return ((save.gangs || {})[id]) || 0; },
   addRel(id, n) { save.gangs = save.gangs || {}; save.gangs[id] = clamp(this.rel(id) + n, -100, 100); persist(); },
   cut() { const l = Rep.level(); return GANGS.filter(g => this.rel(g.id) >= 60).length * (l >= 8 ? 250 : 120); },
+  nearHome() { const H = PLACES.home && PLACES.home.pos; return H && Math.hypot(player.x - H.x, player.z - H.z) < 120; },
   here() { const z = zoneName(player.x, player.z); return GANGS.find(g => g.zone === z) || null; },
   update(dt) {
     // réactions des membres (coups reçus = guerre)
     for (const p of peds) { if (!p.gang || p.removed) continue; const g = GANGS.find(x => x.id === p.gang);
-      if (!p.hurt && (p.dead || p.hp < p.hp0)) { p.hurt = true; this.addRel(g.id, p.dead ? -30 : -15); notifyOnce('gang' + g.id, '⚔ Tu as attaqué les ' + g.name + ' ! Ils s\'en souviendront.', 8); for (const q of peds) if (q.gang === g.id && !q.dead && d2(q.x, q.z, p.x, p.z) < 35 * 35) { q.state = 'fight'; q.t = 0; } }
-      if (!p.dead && p.state !== 'fight' && !player.vehicle && !G.inside && this.rel(g.id) <= -30 && d2(p.x, p.z, player.x, player.z) < 14 * 14) { p.state = 'fight'; p.t = 0; }
+      if (!p.hurt && p.hitByPlayer && (p.dead || p.hp < p.hp0)) { p.hurt = true; this.addRel(g.id, p.dead ? -30 : -15); notifyOnce('gang' + g.id, '⚔ Tu as attaqué les ' + g.name + ' ! Ils s\'en souviendront.', 8); for (const q of peds) if (q.gang === g.id && !q.dead && d2(q.x, q.z, p.x, p.z) < 35 * 35) { q.state = 'fight'; q.t = 0; } }
+      if (!p.dead && p.state !== 'fight' && !player.vehicle && !G.inside && this.rel(g.id) <= -30 && !this.nearHome() && d2(p.x, p.z, player.x, player.z) < 8 * 8) { p.state = 'fight'; p.t = 0; notifyOnce('gangatk' + g.id, '⚔ Les ' + g.name + ' t\'attaquent : tu les as frappés ou tu as bossé contre eux.', 20); }
     }
     if ((this.t -= dt) > 0) return; this.t = 2;
+    if (!save.gangFix) { save.gangFix = 1; save.gangs = save.gangs || {}; for (const k of ['vipers', 'canal']) if ((save.gangs[k] || 0) < 0) save.gangs[k] = 0; persist(); }
     const g = this.here(); if (!g || G.inside) return;
     if (this.rel(g.id) <= -30 && !this.warned[g.id]) { this.warned[g.id] = true; notify('⚠ Territoire des ' + g.name + ' — ils t\'en veulent.', '#ff5a3c'); }
     if (this.rel(g.id) > -30) this.warned[g.id] = false;
@@ -7779,11 +7781,7 @@ const Inst = {
     r.goIn(spawn, ret); setTimeout(() => notify(msg, '#ff9f9f'), 900);
   },
 };
-const _wasted0 = wasted;
-wasted = function (cause) {
-  if (player.dead) return; _wasted0(cause);
-  setTimeout(() => { try { Inst.wake(Inst.hospital(), 'hospital', { x: -4.5, z: -1.8 }, '✚ Tu te réveilles à l\'Hôpital Saint-Bakou, plein de bandages…'); } catch (e) { console.error(e); } }, 4700);
-};
+// mort : on se réveille chez soi (comme avant) — l'hôpital reste visitable
 const _busted0 = busted;
 busted = function () {
   if (player.dead) return; _busted0();
