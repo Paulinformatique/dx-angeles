@@ -3371,7 +3371,7 @@ class Ped {
       if (px < pz) { const sg = Math.sign(L.lx) || 1; this.x += c * px * sg; this.z -= s * px * sg; } else { const sg = Math.sign(L.lz) || 1; this.x += s * pz * sg; this.z += c * pz * sg; }
     }
     const wet = !G.set && landAt(this.x, this.z) === 0; this.y = wet ? WATER_Y - 1.1 : GROUND_Y;
-    this.syncModel(dt, { speed: this.speed, phone: this.state === 'call', cower: this.state === 'cower', punch: this.punch, fight: this.state === 'fight', aim: this.cop && this.aiming, swim: wet });
+    this.syncModel(dt, { sitGround: !!this.sitG, speed: this.sitG ? 0 : this.speed, phone: this.state === 'call', cower: this.state === 'cower', punch: this.punch, fight: this.state === 'fight', aim: this.cop && this.aiming, swim: wet });
   }
   getUp() {
     this.state = 'idle'; this.t = -0.5;
@@ -8577,34 +8577,47 @@ STEPS.final = Object.assign({}, STEPS.parking, {
     const pl = player, L = SAY, nm = (typeof Account !== 'undefined' && Account.name) || 'le nouveau', W = ParkingSet.w.bind(ParkingSet);
     return [
       { shot: { from: [0.4, 6, 14], to: [0, 2.6, 10], look: [0, 1.3, -4], dur: 99 }, min: 5.5, lines: [L('', '<i>Un peu plus tard. Parking de Cristiano.</i>', { dur: 2.6 }), L('', '<i>Toute la bande est déjà là.</i>', { dur: 2.4 })] },
-      { shot: () => camOn(S.jo, { d: 1.7, side: -0.3 }), min: 1, act: () => { player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; S.laugh = false; face(S.jo, S.guido.x, S.guido.z); for (const q of [S.guido, S.paco, S.ra, S.thor]) face(q, player.x, player.z); }, lines: [L('josephy', 'Et voilà : ' + nm + ', nouveau membre du gang !')] },
+      { shot: () => camOn(S.jo, { d: 1.7, side: -0.3 }), min: 1, act: () => { if (S.walkJo) { S.jo.x = S.walkJo.x; S.jo.z = S.walkJo.z; S.jo.vx = S.jo.vz = 0; S.walkJo = null; } player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; S.laugh = false; face(S.jo, S.guido.x, S.guido.z); for (const q of [S.guido, S.paco, S.ra, S.thor]) face(q, player.x, player.z); }, lines: [L('josephy', 'Et voilà : ' + nm + ', nouveau membre du gang !')] },
       { shot: () => camTwo(S.paco, S.ra, { d: 3, h: 1.55, lh: 1.35 }), min: 1, act: () => { S.cheer = 2.5; }, lines: [L('raph', 'OUAIIIS ! Le zig !', { dur: 1.8 }), L('paco', 'Le p\'tit nouveau, hein ?! Qui l\'eût cru !', { dur: 2.4 })] },
-      { shot: () => ({ from: [1.8, 1.4, 2.6], to: [1.5, 1.35, 2.2], look: [-0.3, 0.8, 0.6], dur: 99 }), min: 2.6, act: () => { player.sitG = true; S.walkThor = W(-1.4, -0.6); }, lines: [L('', '<i>Tu t\'assois. Un grand type en manteau rouge s\'approche, un pack de bières à la main.</i>', { dur: 3 })] },
-      { shot: () => camOn(S.thor, { d: 1.7, side: 0.35 }), min: 1, act: () => face(S.thor, player.x, player.z), lines: [L('thor', 'Alors c\'est toi, le nouveau. Moi, c\'est Thorfun.', { reveal: 'thor' }), L('thor', 'Désolé pour hier. J\'étais en retard… comme d\'hab.')] },
+      { shot: () => ({ from: [1.8, 1.4, 2.6], to: [1.5, 1.35, 2.2], look: [-0.3, 0.8, 0.6], dur: 99 }), min: 4.5, act: () => { player.sitG = true; S.walkThor = W(-1.4, -0.6); }, lines: [L('', '<i>Tu t\'assois. Un grand type en manteau rouge s\'approche, un pack de bières à la main.</i>', { dur: 3 })] },
+      { shot: () => camOn(S.thor, { d: 1.7, side: 0.35 }), min: 1, act: () => { if (S.walkThor) { S.thor.x = S.walkThor.x; S.thor.z = S.walkThor.z; S.thor.vx = S.thor.vz = 0; S.walkThor = null; } face(S.thor, player.x, player.z); }, lines: [L('thor', 'Alors c\'est toi, le nouveau. Moi, c\'est Thorfun.', { reveal: 'thor' }), L('thor', 'Désolé pour hier. J\'étais en retard… comme d\'hab.')] },
       { shot: () => camOn(S.ra, { d: 1.5 }), min: 1, lines: [L('raph', 'COMME D\'HAB !', { dur: 1.6 })] },
-      { shot: () => camOn(S.thor, { d: 1.6, side: -0.35 }), min: 1, act: () => { S.cheer = 2.5; }, lines: [L('thor', 'J\'ai ramené des bières. Fêtons ça !'), L('', '<i>Les bouteilles s\'entrechoquent. Tout le monde rigole.</i>', { dur: 2.6 })] },
-      { shot: () => camOn(S.guido, { d: 1.8, side: -0.35 }), min: 1, act: () => face(S.guido, player.x, player.z), lines: [L('enzo', 'Bon. Maintenant que t\'es des nôtres, écoute bien, petit.'), L('enzo', 'Le clan DX, tout le monde le connaît dans cette ville. On est une cinquantaine.'), L('enzo', 'Et à la tête de tout ça, il y a Kaimaxus. Le Grand Boss.')] },
-      { shot: () => camOver(pl, S.guido, { side: 0.55, h: 1.25, lh: 1.5 }), min: 1, lines: [L('enzo', 'Des rivaux ? Il y a bien les Kings, les Vipers, les Canaleros…'), L('enzo', 'Mais personne ne s\'y frotte vraiment. Kaimaxus fait peur à tout le monde.')] },
-      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, lines: [L('paco', 'Même à nous.', { dur: 1.8 })] },
-      { shot: () => camOn(S.guido, { d: 1.6, side: 0.35 }), min: 1, lines: [L('enzo', nm + '. Dis-moi pourquoi.'), L('enzo', 'Pourquoi as-tu choisi ce job, comme ça ?')] },
-      { shot: () => ({ from: [0.9, 1.1, -0.7], to: [0.7, 1.05, -0.3], look: [-0.3, 0.95, 0.6], dur: 99 }), min: 1, lines: [L('heros', 'Je veux grimper les échelons. Tout en haut.'), L('heros', 'Un jour, c\'est moi qui serai le Big Boss de cette ville.')] },
-      { shot: () => camTwo(S.jo, S.ra, { d: 2.6, h: 1.55 }), min: 2.2, lines: [L('', '<i>Silence. Raphasson siffle.</i>', { dur: 2 }), L('raph', 'Ouh… Il a de l\'ambition, le zig.', { dur: 2.2 })] },
-      { shot: () => camOn(S.guido, { d: 1.7, side: -0.35 }), min: 1, lines: [L('enzo', '… Ouais.', { dur: 2.2 }), L('enzo', 'On verra bien, petit. Pour ce soir, profite.')] },
+      { shot: () => camOn(S.thor, { d: 1.6, side: -0.35 }), min: 1, lines: [L('thor', 'J\'ai ramené des bières. Fêtons ça !')] },
+      { shot: { from: [2.6, 2.6, 3.2], to: [2.2, 2.2, 2.6], look: [-0.3, 0.6, -1.2], dur: 99 }, min: 3, act: () => this.sitAll(S), lines: [L('', '<i>Tout le monde s\'assoit en cercle. Les bouteilles s\'entrechoquent.</i>', { dur: 2.6 })] },
+      { shot: () => camOn(S.guido, { d: 1.6, side: -0.35, h: 1.05, lh: 0.85 }), min: 1, lines: [L('enzo', 'Bon. Maintenant que t\'es des nôtres, écoute bien, petit.'), L('enzo', 'Le clan DX, tout le monde le connaît dans cette ville. On est une cinquantaine.'), L('enzo', 'Et à la tête de tout ça, il y a Kaimaxus. Le Grand Boss.')] },
+      { shot: () => camOver(pl, S.guido, { side: 0.55, h: 1.05, lh: 0.85 }), min: 1, lines: [L('enzo', 'Des rivaux ? Il y a bien les Kings, les Vipers, les Canaleros…'), L('enzo', 'Mais personne ne s\'y frotte vraiment. Kaimaxus fait peur à tout le monde.')] },
+      { shot: () => camOn(S.paco, { d: 1.5, h: 1.05, lh: 0.85 }), min: 1, lines: [L('paco', 'Même à nous.', { dur: 1.8 })] },
+      { shot: () => camOn(S.guido, { d: 1.5, side: 0.35, h: 1.05, lh: 0.85 }), min: 1, lines: [L('enzo', nm + '. Dis-moi pourquoi.'), L('enzo', 'Pourquoi as-tu choisi ce job, comme ça ?')] },
+      { shot: () => camOn(pl, { d: 1.6, side: 0.5, h: 1.0, lh: 0.8 }), min: 1, lines: [L('heros', 'Je veux grimper les échelons. Tout en haut.'), L('heros', 'Un jour, c\'est moi qui serai le Big Boss de cette ville.')] },
+      { shot: () => camTwo(S.jo, S.ra, { d: 2.4, h: 1.05, lh: 0.8 }), min: 2.2, lines: [L('', '<i>Silence. Raphasson siffle.</i>', { dur: 2 }), L('raph', 'Ouh… Il a de l\'ambition, le zig.', { dur: 2.2 })] },
+      { shot: () => camOn(S.guido, { d: 1.6, side: -0.35, h: 1.05, lh: 0.85 }), min: 1, lines: [L('enzo', '… Ouais.', { dur: 2.2 }), L('enzo', 'On verra bien, petit. Pour ce soir, profite.')] },
       { shot: { from: [3.4, 2.4, 6.5], to: [4.2, 3.4, 9], look: [0, 1.1, -2], dur: 99 }, min: 3, act: () => { S.laugh = true; }, lines: [L('', '<i>Chapitre 1 — Repartir de zéro. Terminé.</i>', { dur: 3.2 })] },
     ];
   },
+  // tout le monde assis en cercle autour d'une caisse, une bière à la main
+  sitAll(S) {
+    const P = ParkingSet, C = P.w(-0.3, -1.2), at = (x, z) => P.w(x, z);
+    const spots = [[S.guido, -0.3, -3.1], [S.ra, 1.5, -2.3], [S.jo, 1.6, -0.4], [S.thor, -2.2, -0.4], [S.paco, -2.1, -2.3]];
+    S.walkJo = S.walkThor = null; S.cheer = 0;
+    for (const [q, x, z] of spots) { if (!q || q.removed) continue; const w = at(x, z); q.x = w.x; q.z = w.z; q.vx = q.vz = 0; q.sitG = true; face(q, C.x, C.z); this.bottle(q.model); }
+    const pw = at(-0.3, 0.7); player.x = pw.x; player.z = pw.z; player.sitG = true; player.h = Math.atan2(C.x - pw.x, C.z - pw.z); this.bottle(player.model); S.sat = true;
+    if (!S.crate) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.9 })); g.position.set(C.x, GROUND_Y + 0.22, C.z); scene.add(g); S.crate = g; for (let i = 0; i < 4; i++) { const b = this.bottleMesh(); b.position.set(C.x - 0.2 + i * 0.13, GROUND_Y + 0.55, C.z + (i % 2 ? 0.08 : -0.08)); scene.add(b); S.crateB = (S.crateB || []).concat(b); } }
+  },
+  bottleMesh() { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.22, 10), new THREE.MeshStandardMaterial({ color: 0x5a3210, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.9 })); const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.08, 8), b.material); neck.position.y = 0.15; b.add(neck); return b; },
+  bottle(m) { if (!m || !m.holder) return; const b = this.bottleMesh(); b.position.set(0, -0.3, 0.02); m.holder.add(b); m.beer = b; },
   update(s, c, dt) {
     const S = s.S;
+    if (S.sat) for (const q of [S.guido, S.ra, S.jo, S.thor, S.paco]) if (q && !q.removed) q.vx = q.vz = 0;
     if (S.jo && S.walkJo) { if (S.jo.moveTo(S.walkJo.x, S.walkJo.z, 1.6, dt) < 0.15) { S.jo.vx = S.jo.vz = 0; S.walkJo = null; face(S.jo, S.guido.x, S.guido.z); } }
-    if (S.thor && S.walkThor) { if (S.thor.moveTo(S.walkThor.x, S.walkThor.z, 1.4, dt) < 0.15) { S.thor.vx = S.thor.vz = 0; S.walkThor = null; face(S.thor, player.x, player.z); } }
+    if (S.thor && S.walkThor) { if (S.thor.moveTo(S.walkThor.x, S.walkThor.z, 1.8, dt) < 0.15) { S.thor.vx = S.thor.vz = 0; S.walkThor = null; face(S.thor, player.x, player.z); } }
     if (S.cheer > 0) { S.cheer -= dt; const tt = performance.now() / 1000; for (const [q, k] of [[S.paco, 0], [S.ra, 1], [S.jo, 2], [S.thor, 3]]) if (q && q.model && !q.walkTo) { q.model.root.position.y += Math.abs(Math.sin(tt * 9 + k)) * 0.12; if (Math.sin(tt * 4 + k) > 0.97) q.punch = 0.001; } }
     for (const q of [S.thor]) if (q && q.model && S.laugh) { const tt = performance.now() / 1000; q.model.root.rotation.x = Math.sin(tt * 11 + 3) * 0.06; }
     return STEPS.parking.update.call(this, s, c, dt);
   },
   finish(S, c) {
-    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null; player.sitG = false;
+    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null;
     save.story.known = save.story.known || {}; save.story.known.thor = true; persist();
-    Room.fade(() => { for (const k of ['paco', 'jo', 'ra', 'guido', 'thor']) if (S[k] && !S[k].removed) S[k].remove(); ParkingSet.show(false); G.set = false; const r = placePos('cristiano') || player; player.x = r.x; player.z = r.z; player.h = 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
+    Room.fade(() => { player.sitG = false; if (player.model && player.model.beer) { player.model.beer.parent && player.model.beer.parent.remove(player.model.beer); player.model.beer = null; } if (S.crate) { scene.remove(S.crate); for (const b of S.crateB || []) scene.remove(b); S.crate = null; } for (const k of ['paco', 'jo', 'ra', 'guido', 'thor']) if (S[k] && !S[k].removed) S[k].remove(); ParkingSet.show(false); G.set = false; const r = placePos('cristiano') || player; player.x = r.x; player.z = r.z; player.h = 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
   },
 });
 
