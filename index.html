@@ -2299,7 +2299,7 @@ function prepHumans(mi, rp, so) {
 const SKINS = { gang: 1.8, thief: 1.78, joseph: 1.88 };
 // la bande de Guido (pas encore dans l'histoire : chargés seulement dans la vitrine ?cine=3)
 const SKINS_LATER = { josephy: 1.86, raph: 1.84, thor: 1.82 };
-if (new URLSearchParams(location.search).get('cine') === '3') Object.assign(SKINS, SKINS_LATER); const SKIN_HAND = { gang: [0, 1.02, 0.26] };
+if (new URLSearchParams(location.search).get('cine') === '3') Object.assign(SKINS, SKINS_LATER); const SKIN_HAND = {};
 async function loadSkins() {
   const R = Remote.rtSrc; if (!R || Remote.skinsLoading) return; Remote.skinsLoading = true;
   // téléchargements en parallèle, préparation dès qu'un skin arrive
@@ -2371,9 +2371,12 @@ class RealHuman {
     this.cur = null; this.play('idle'); this.acc = 0; this.punchT = 0; this.mixer.update(Math.random() * 2);
   }
   // coups de poing / garde pour les skins : on oriente les bras par-dessus l'animation
-  armPose(st) {
-    const pk = st.punch > 0 ? (st.punch < 0.4 ? st.punch / 0.4 : 1 - (st.punch - 0.4) / 0.6) : 0, guard = st.fight ? 1 : 0;
-    if (!pk && !guard) return;
+  armPose(st, dt = 0.016) {
+    const pk0 = st.punch > 0 ? Math.sin(Math.min(1, st.punch) * Math.PI) : 0, g0 = st.fight ? 1 : 0;
+    // transitions douces (pas de bras qui se téléportent)
+    this.pkS = (this.pkS || 0) + (pk0 - (this.pkS || 0)) * Math.min(1, dt * 22); this.gS = (this.gS || 0) + (g0 - (this.gS || 0)) * Math.min(1, dt * 7);
+    const pk = this.pkS, guard = this.gS;
+    if (pk < 0.01 && guard < 0.01) return;
     if (!this.bones) { this.bones = {}; this.model.traverse(b => { if (b.isBone) { const m = b.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) this.bones[m[1] + m[2]] = b; } }); }
     const B = this.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
     this.root.updateMatrixWorld(true);
@@ -2382,8 +2385,8 @@ class RealHuman {
     for (const s of ['Left', 'Right']) {
       const side = new THREE.Vector3().crossVectors(up, fw).multiplyScalar(s === 'Left' ? 1 : -1);
       const A = B[s + 'Arm'], F = B[s + 'ForeArm'], H = B[s + 'Hand']; if (!A || !F || !H) continue;
-      if (s === 'Right' && pk > 0) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1)), Math.min(1, pk * 1.4)); }
-      else if (guard) { aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), 0.9); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), 0.9); }
+      if (s === 'Right' && pk > 0.01) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1)), Math.min(1, pk * 1.4)); }
+      if (guard > 0.01 && !(s === 'Right' && pk > 0.2)) { aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), 0.9 * guard); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), 0.9 * guard); }
     }
   }
   play(n, fade = 0.25) { const a = this.act[n] || this.act.idle; if (!a || a === this.cur) return; a.reset(); a.play(); a.setEffectiveWeight(1); if (this.cur) { this.cur.crossFadeTo(a, fade, false); } this.cur = a; }
@@ -2401,7 +2404,7 @@ class RealHuman {
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
     if (!far || this.acc > 0.1) { this.mixer.update(this.acc); this.acc = 0; }
-    if (this.handBone && !far) this.armPose(st);
+    if (this.handBone && !far) this.armPose(st, dt);
     if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); if (this.spineBone) { const p = this.spineBone.localToWorld(this.handOff.clone()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.48, p.z); } else { const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); } }
   }
 }
@@ -8562,7 +8565,7 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
       V.t += dt; try { timeOfDay = 13.5; } catch (e) { } const D = 2.2; V.ai = Math.floor(V.t / D) % ANIMS.length; const [a, lbl] = ANIMS[V.ai], k = (V.t % D) / D;
       document.getElementById('vitrineT').textContent = lbl;
       for (const o of V.models) {
-        const st = { speed: a === 'walk' ? 1.6 : a === 'run' ? 5.5 : 0, punch: a === 'punch' ? (k * 2) % 1 + 0.001 : 0, fight: a === 'fight' || a === 'punch', sit: a === 'sit', lie: a === 'lie' };
+        const st = { speed: a === 'walk' ? 1.6 : a === 'run' ? 5.5 : 0, punch: a === 'punch' ? ((k * 2) % 1) * 1.3 + 0.001 : 0, fight: a === 'fight' || a === 'punch', sit: a === 'sit', lie: a === 'lie' };
         o.m.root.position.set(o.x, GROUND_Y, o.z); o.m.animate(dt, st);
         const v = new THREE.Vector3(o.x, GROUND_Y + 2.1, o.z).project(camera); o.lab.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; o.lab.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
       }
