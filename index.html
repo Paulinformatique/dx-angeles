@@ -8237,7 +8237,7 @@ const CrisLot = {
     const arch = new THREE.Group(); arch.position.set(ex, GROUND_Y, ez); arch.rotation.y = h; g.add(arch);
     const metal = M('#2b2b2b', 0.5, 0.7);
     for (const s of [-3.4, 3.4]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, 0.25), metal); p.position.set(s, 2.2, 0); p.castShadow = true; arch.add(p); addPost(ex + Math.cos(h) * s, ez - Math.sin(h) * s, 0.25, 'pillar'); }
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.0, 0.18), M('#ffffff', 0.4, 0, { map: Room.texText('PARKING CRISTIANO', { bg: '#120812', color: '#ff2d55', size: 80, w: 1024, h: 140, glow: '#ff2d55', border: '#ff2d55' }), emissive: '#ffffff', emissiveIntensity: 0.9 }));
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.0, 0.18), M('#ffffff', 0.4, 0, { map: Room.texText('PARKING CRISTIANO', { bg: '#120812', color: '#ff2d55', size: 80, w: 1024, h: 140, glow: '#ff2d55', border: '#ff2d55' }), emissive: '#ffffff', emissiveIntensity: 0.35 }));
     sign.material.emissiveMap = sign.material.map; sign.position.set(0, 4.6, 0); arch.add(sign);
     const neon = new THREE.PointLight(0xff2d55, 0, 16, 1.6); neon.position.set(0, 4.2, 0.8); arch.add(neon); this.neon = neon;
     // tags sur un muret, conteneur, baril en feu
@@ -8251,7 +8251,7 @@ const CrisLot = {
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85 })); fl.position.set(-3.6, 1.2, -4.5); arch.add(fl); this.flame = fl;
     const fire = new THREE.PointLight(0xff8a3a, 0, 10, 1.6); fire.position.set(-3.6, 1.6, -4.5); arch.add(fire); this.fire = fire;
   },
-  tick() { if (!this.g) return; const t = performance.now() / 1000, n = Env.night; if (this.neon) this.neon.intensity = n > 0.2 ? 30 : 6; if (this.fire) this.fire.intensity = (n > 0.2 ? 18 : 4) + Math.sin(t * 13) * 3; if (this.flame) this.flame.scale.set(1 + Math.sin(t * 17) * 0.12, 1 + Math.sin(t * 11) * 0.25, 1); },
+  tick() { if (!this.g) return; const t = performance.now() / 1000, n = Env.night; if (this.neon) this.neon.intensity = n > 0.2 ? 12 : 3; if (this.fire) this.fire.intensity = (n > 0.2 ? 18 : 4) + Math.sin(t * 13) * 3; if (this.flame) this.flame.scale.set(1 + Math.sin(t * 17) * 0.12, 1 + Math.sin(t * 11) * 0.25, 1); },
   inside() { const p = placePos('cristiano'); return p && Math.hypot(player.x - p.x, player.z - p.z) < this.r; },
 };
 const _stadUpdC = Stadium.update;
@@ -8262,7 +8262,7 @@ Story.rdv = function () {
   const p = placePos('cristiano'); if (!p) return;
   const h = timeOfDay, ok = h >= 22.5 || h < 5, d = Math.hypot(player.x - p.x, player.z - p.z);
   const hh = String(Math.floor(h)).padStart(2, '0') + ' h ' + String(Math.floor(h % 1 * 60)).padStart(2, '0');
-  this.setObj(ok ? '<b>Maintenant !</b> RDV au parking de Cristiano' : `RDV ce soir à <b>23 h</b> au parking de Cristiano (il est ${hh})<br><small style="font-weight:600;opacity:.8">En avance ? Attends sur place (E)</small>`, p);
+  this.setObj(ok ? '<b>Maintenant !</b> RDV au parking de Cristiano' : 'RDV ce soir à <b>23 h</b> au parking de Cristiano<br><small style="font-weight:600;opacity:.8">En avance ? Attends sur place (E)</small>', p);
   if (ok && CrisLot.done && CrisLot.inside() && !Wanted.stars && !player.vehicle) { timeOfDay = RDV_H; Missions.start(this.m3()); }
   else if (ok && CrisLot.done && CrisLot.inside() && player.vehicle) notifyOnce('crispark', 'Descends de la voiture pour entrer dans le parking.', 8);
 };
