@@ -1563,8 +1563,11 @@ async function loadTile(T) {
   T.state = 'loading';
   let data = await Cache.get(CACHE_VER + ':t:' + T.id), src = 'cache';
   if (!data) {
-    try { const j = await overpass(tileQuery(T.bb)); data = compactOSM(j); src = 'osm'; Cache.set(CACHE_VER + ':t:' + T.id, data); }
-    catch (e) { data = proceduralTile(T.bb); src = 'proc'; T.fake = true; }
+    // les vraies rues d'abord : plusieurs essais (les serveurs OSM saturent parfois) avant le plan de secours
+    for (let k = 0; k < 3 && !data; k++) {
+      try { if (k) { overpassDown = false; await sleep(k === 1 ? 2500 : 7000); } const j = await overpass(tileQuery(T.bb)); data = compactOSM(j); src = 'osm'; Cache.set(CACHE_VER + ':t:' + T.id, data); } catch (e) { }
+    }
+    if (!data) { data = proceduralTile(T.bb); src = 'proc'; T.fake = true; MapFix.add(T); }
   }
   if (Tiles.coastP) await Tiles.coastP; // la côte (terre/mer) doit être prête avant de construire
   await nextFrame();
@@ -1574,6 +1577,40 @@ async function loadTile(T) {
 function updateTileVisibility(cx, cz) {
   for (const T of Tiles.map.values()) if (T.group) T.group.visible = d2(T.cx, T.cz, cx, cz) < 1900 * 1900;
 }
+
+// ---------- plan de secours → vraies rues ----------
+// si un quartier a dû être inventé (serveurs OSM indisponibles), on retélécharge les vraies données en tâche de fond.
+// Elles sont gardées en cache : au prochain lancement, les rues et les bâtiments sont exacts.
+const MapFix = {
+  list: [], busy: false, told: false,
+  add(T) { if (!this.list.includes(T)) this.list.push(T); this.kick(); },
+  kick() { if (this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.run(); }, 20000); },
+  async run() {
+    if (this.busy) return; this.busy = true;
+    try {
+      for (const T of [...this.list]) {
+        if (T.fixed) continue;
+        try { overpassDown = false; const j = await overpass(tileQuery(T.bb)); const d = compactOSM(j); await Cache.set(CACHE_VER + ':t:' + T.id, d); T.fixed = true; } catch (e) { }
+        await sleep(3000);
+      }
+    } finally { this.busy = false; }
+    const left = this.list.filter(T => !T.fixed).length;
+    if (!left && this.list.length && !this.told) { this.told = true; if (typeof notify === 'function') notify('🗺 Les vraies rues des quartiers simplifiés sont téléchargées : recharge la page pour les avoir (ta partie est sauvegardée).', '#7fd4ff'); }
+    if (left) this.kick();
+  },
+  // en plus : on met en cache tout le quartier ouvert, petit à petit, pour que la carte soit exacte partout au prochain lancement
+  async prefetch() {
+    if (this.pre) return; this.pre = true;
+    const all = []; for (const d of DISTRICTS) if (d.open) for (let ty = Math.floor(d.s / TILE_LAT); ty <= Math.floor(d.n / TILE_LAT); ty++) for (let tx = Math.floor(d.w / TILE_LON); tx <= Math.floor(d.e / TILE_LON); tx++) all.push([ty, tx]);
+    for (const [ty, tx] of all) {
+      const id = ty + ':' + tx; if (Tiles.map.get(id) && Tiles.map.get(id).src === 'osm') continue;
+      try { if (await Cache.get(CACHE_VER + ':t:' + id)) continue; } catch (e) { }
+      try { const j = await overpass(tileQuery(tileBB(ty, tx))); await Cache.set(CACHE_VER + ':t:' + id, compactOSM(j)); } catch (e) { }
+      await sleep(4000);
+    }
+  },
+};
+setTimeout(() => { try { MapFix.prefetch(); } catch (e) { } }, 60000);
 // ==== 04_models.js ====
 
 // =====================================================================
