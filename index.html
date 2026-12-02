@@ -8146,6 +8146,466 @@ Story.update = function (dt) {
   }
   return _storyUpdJ.call(this, dt);
 };
+// ==== 18c_test.js ====
+// =====================================================================
+//  CHAPITRE 1 — L'ÉPREUVE : « LA PHOTO DÉCHIRÉE » (avec Josephsson)
+//  Guido a laissé une enveloppe : une photo déchirée en 4 et une énigme. Chaque morceau a la suivante au dos.
+//  Étapes (save.story.tst) : 0 la grande roue → 1 Muscle Beach → 2 la plaque DX-0719 → 3 les Kings enlèvent Josephsson
+//  → 4 la planque sous les canaux (à deux) → 5 retour au parking de Cristiano → fin du chapitre.
+//  Si tu échoues : « mauvais rêve », tu te réveilles chez toi et tu reprends l'étape en cours.
+// =====================================================================
+PLACES.planque = { name: 'Canaux de Venice', lat: 33.9858, lon: -118.4667 };
+const JO_LOOK = { skin3d: 'josephy', female: false, shirt: '#ffffff', pants: '#8a8c90', hairStyle: 'short' };
+const SAY = (who, text, o = {}) => Object.assign({ who, text }, o);
+
+// ---------- Josephsson te suit (en traînant des pieds) ----------
+const Comp = {
+  jo: null, on: false, pause: false, quipT: 25, hidden: false,
+  QUIPS: [
+    ['T\'es lent.', 'Même ma grand-mère aurait déjà trouvé.', 'Tu réfléchis ou tu dors ?', 'Pff… Guido m\'a refilé le pire des nouveaux.'],
+    ['Allez, le zig, on va pas y passer la journée.', 'T\'as vu les muscles de ces gars ? Toi t\'as des allumettes.', 'Je te regarde, hein. Je t\'aide pas.'],
+    ['Une voiture qui porte le nom de la Famille… réfléchis deux secondes.', 'Si tu te fais choper, je te connais pas.', 'Roule moins vite, j\'ai pas mis ma ceinture. Ah si, j\'en ai pas.'],
+    [], ['Doucement… pas un bruit.', 'Ça pue, ici.'], ['On y va. Guido nous attend.'],
+  ],
+  spawn(x, z) { if (this.jo && !this.jo.removed) { this.jo.x = x; this.jo.z = z; this.show(); return this.jo; } const j = npc(x, z, JO_LOOK); j.state = 'scripted'; j.hp = j.hp0 = 99999; j.getUp = function () { this.state = 'scripted'; }; this.jo = j; Story.jo = j; return j; },
+  show() { if (this.jo && this.jo.model) this.jo.model.root.visible = true; this.hidden = false; },
+  hide() { if (this.jo && this.jo.model) this.jo.model.root.visible = false; this.hidden = true; },
+  update(dt) {
+    const j = this.jo; if (!this.on || this.pause || !j || j.removed || G.mode !== 'play') return;
+    if (j.state === 'knocked' || j.dead) return;
+    if (j.state !== 'scripted') { j.state = 'scripted'; j.vx = j.vz = 0; }
+    if (j.dead) { j.dead = false; j.hp = 99999; }
+    const v = player.vehicle;
+    if (v) { if (!this.hidden) this.hide(); j.x = v.x; j.z = v.z; j.vx = j.vz = 0; return; } // il monte avec toi
+    if (this.hidden) { const lv = vehicles.find(q => Math.hypot(q.x - player.x, q.z - player.z) < 4); const d = lv ? lv.doorPos(-1) : { x: player.x + 1.2, z: player.z + 0.6 }; j.x = d.x; j.z = d.z; this.show(); }
+    const d = Math.hypot(player.x - j.x, player.z - j.z);
+    if (d > 70) { j.x = player.x - Math.sin(player.h) * 3; j.z = player.z - Math.cos(player.h) * 3; }
+    else if (d > 2.4) j.moveTo(player.x, player.z, d > 7 ? 5.6 : 2.3, dt); else { j.vx = j.vz = 0; j.speed = 0; face(j, player.x, player.z); }
+    // une petite pique de temps en temps
+    if (Missions.active && Subs.idle && !Cutscene.active && (this.quipT -= dt) <= 0) { this.quipT = rnd(28, 45); const L = this.QUIPS[Math.min(Test.n, 5)] || []; if (L.length) Subs.say([SAY('josephy', pick(L), { dur: 2.6 })]); }
+  },
+};
+const _stadUpdT = Stadium.update;
+Stadium.update = function (dt) { _stadUpdT.call(this, dt); try { Comp.update(dt); if (DrainSet.root && DrainSet.root.visible) DrainSet.update(dt); } catch (e) { if (!Comp.err) { Comp.err = true; console.error('compagnon', e); } } };
+
+// ---------- les égouts sous les canaux (décor à part, comme le parking) ----------
+const DrainSet = {
+  O: { x: 36000, z: 0 }, built: false, root: null, lights: [], door: null,
+  build() {
+    if (this.built) return; this.built = true;
+    const R = new THREE.Group(); R.position.set(this.O.x, GROUND_Y, this.O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.85, m = 0, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, extra));
+    const box = (w, h, d, mat, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    const seg = (x0, z0, x1, z1) => addWallSeg(this.O.x + x0, this.O.z + z0, this.O.x + x1, this.O.z + z1, 3);
+    const conc = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4d4a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { const v = 55 + Math.random() * 40; g.fillStyle = `rgba(${v},${v + 4},${v},.6)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(40,60,30,.35)'; g.fillRect(Math.random() * w, 0, 3 + Math.random() * 5, h * Math.random()); } });
+    conc.repeat && conc.repeat.set(3, 2);
+    const wall = M('#ffffff', 0.95, 0, { map: conc }), dark = M('#2a2c2a', 0.9), water = M('#1f3a3a', 0.2, 0.3, { transparent: true, opacity: 0.85 }), metal = M('#5b6066', 0.4, 0.7), rust = M('#6a3d24', 0.8, 0.4);
+    // tunnel : 4,4 m de large, de z=+10 (entrée) à z=-12 (porte), puis la salle du coffre
+    box(6, 0.3, 32, wall, 0, -0.15, -3); box(1.6, 0.06, 22, water, 0, 0.02, -1); // le petit canal au milieu
+    box(0.5, 4, 32, wall, -2.45, 2, -3); box(0.5, 4, 32, wall, 2.45, 2, -3); box(5.4, 0.4, 32, dark, 0, 4.1, -3); box(5.4, 4, 0.5, wall, 0, 2, 11);
+    seg(-2.2, -19, -2.2, 10.8); seg(2.2, -19, 2.2, 10.8); seg(-2.2, 10.8, 2.2, 10.8); seg(-2.2, -18.8, 2.2, -18.8);
+    // tuyaux, grilles, lampes
+    for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 31, 8), i % 2 ? metal : rust); p.rotation.x = Math.PI / 2; p.position.set(i < 3 ? -2.05 : 2.05, 2.6 + (i % 3) * 0.35, -3); R.add(p); }
+    for (let i = 0; i < 4; i++) { box(0.5, 0.18, 0.25, M('#ffcf8a', 0.4, 0, { emissive: '#ffb347', emissiveIntensity: 2 }), 0, 3.85, 8 - i * 6); const L = new THREE.PointLight(0xffb56a, 0, 11, 1.6); L.position.set(this.O.x, GROUND_Y + 3.5, this.O.z + 8 - i * 6); L.visible = false; scene.add(L); this.lights.push(L); }
+    // le recoin à gauche (là où les gardes iront voir le bruit)
+    box(0.2, 1.1, 1.6, rust, -2.15, 0.55, -2); box(0.7, 0.8, 0.7, M('#7a5a35', 0.9), -1.7, 0.4, -0.8);
+    // la porte blindée + les deux leviers
+    this.door = box(4.4, 3.6, 0.3, metal, 0, 1.8, -12); seg(-2.2, -12, 2.2, -12); this.doorSeg = true;
+    const lever = x => { box(0.3, 0.5, 0.15, dark, x, 1.2, -11.8); const h = box(0.08, 0.5, 0.08, M('#c0392b', 0.5, 0.3), x, 1.45, -11.7); return h; };
+    this.levA = lever(-1.9); this.levB = lever(1.9);
+    // la salle du coffre
+    box(4.4, 0.06, 6, M('#3a3a3a', 0.6), 0, 0.02, -15.5); box(5.4, 4, 0.5, wall, 0, 2, -19);
+    const safe = box(0.9, 1.1, 0.8, M('#2d3436', 0.35, 0.7), 0, 0.55, -17.6); const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 16), M('#c0c0c0', 0.2, 0.9)); dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.62, -17.18); R.add(dial);
+    const Ls = new THREE.PointLight(0xfff0c8, 0, 8, 1.6); Ls.position.set(this.O.x, GROUND_Y + 3, this.O.z - 16); Ls.visible = false; scene.add(Ls); this.lights.push(Ls);
+  },
+  show(on) { this.build(); this.root.visible = on; for (const L of this.lights) L.visible = on; G.set = on; if (on) { this.door.position.y = 1.8; } },
+  update(dt) { for (const L of this.lights) L.intensity = 18 + Math.sin(performance.now() / 90 + L.position.z) * 1.5; },
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  openDoor() { this.opening = true; const step = () => { if (!this.door) return; this.door.position.y += 0.06; if (this.door.position.y < 5.4) requestAnimationFrame(step); }; step(); removeWallSegsNear(this.O.x, this.O.z - 12, 2.4); },
+};
+// enlève les murs de collision autour d'un point (la porte qui s'ouvre)
+function removeWallSegsNear(x, z, r) { const G0 = World.segGrid, cells = G0 && G0.values ? [...G0.values()] : Object.values(G0 || {}); for (const c of cells) { const arr = c && c.s; if (!arr) continue; for (let i = arr.length - 1; i >= 0; i--) { const q = arr[i]; if (Math.hypot((q.x1 + q.x2) / 2 - x, (q.z1 + q.z2) / 2 - z) < r && Math.abs(q.z1 - q.z2) < 0.01) arr.splice(i, 1); } } }
+
+// ---------- petites étapes sur mesure ----------
+// une énigme : l'objectif affiche l'énigme ; Josephsson finit par donner un indice (et le GPS apparaît)
+STEPS.riddle = {
+  start(s, c) { c.hint = false; Missions.objective('🧩 ' + s.text); if (s.zone) Missions.active.hint = null; },
+  update(s, c, dt) {
+    const p = s.at(); Missions.objective('🧩 ' + s.text + (c.hint ? '' : '  (cherche…)'));
+    if (!c.hint && c.t > (s.after || 35)) { c.hint = true; Subs.say([SAY('josephy', s.hint)]); Missions.active.hint = { x: p.x, z: p.z, r: s.r || 40 }; }
+    if (c.hint) Missions.target(p, s.r || 40);
+    return Math.hypot(player.x - p.x, player.z - p.z) < (s.r || 40) * 0.6;
+  }
+};
+// fouiller des bancs : un seul cache le morceau (celui avec le tag DX)
+STEPS.search = {
+  start(s, c) { c.tried = {}; Missions.objective(s.text); },
+  update(s, c, dt) {
+    const S = s.S; let near = -1;
+    for (let i = 0; i < S.spots.length; i++) if (Math.hypot(player.x - S.spots[i].x, player.z - S.spots[i].z) < 1.7) near = i;
+    if (near >= 0 && !player.vehicle) HUD.progress && (c.prog = true);
+    if (near >= 0 && !player.vehicle && Input.hit('e')) {
+      if (near === S.good) { Audio.play('cash'); HUD.big('🧩 MORCEAU 1/4', 'Collé sous le banc', 2.5, '#ffd23f'); return true; }
+      if (!c.tried[near]) { c.tried[near] = true; Audio.play('pick'); Subs.say([SAY('josephy', pick(['Raté. Regarde les bancs mieux que ça.', 'Rien ? T\'as pensé à regarder les tags ?', 'Hahaha. Encore raté.']))]); }
+    }
+    Missions.objective(s.text + (near >= 0 ? '  — appuie sur E pour fouiller' : ''));
+    return false;
+  }
+};
+// développé couché : appuie sur F quand l'aiguille est dans le vert (8 réussites, 4 ratés max)
+STEPS.lift = {
+  start(s, c) {
+    c.ok = 0; c.miss = 0; c.cur = 0; c.dir = 1; c.zc = 0.5; c.sp = 0.85; c.need = 8; c.max = 5; G.freeze = true;
+    let ui = $('liftui'); if (!ui) { ui = document.createElement('div'); ui.id = 'liftui'; ui.style.cssText = 'position:fixed;left:50%;bottom:24%;transform:translateX(-50%);width:min(440px,86vw);z-index:22;font:700 14px system-ui;color:#fff;text-align:center;text-shadow:0 1px 3px #000'; ui.innerHTML = '<div class="pl"></div><div style="position:relative;height:24px;margin-top:6px;border-radius:12px;background:rgba(10,10,20,.75);border:2px solid rgba(255,255,255,.35);overflow:hidden"><div class="pz" style="position:absolute;top:0;bottom:0;background:rgba(80,255,120,.6)"></div><div class="pn" style="position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2px;background:#fff;box-shadow:0 0 8px #fff"></div></div>'; document.body.appendChild(ui); }
+    ui.style.display = ''; c.ui = ui; Missions.objective('💪 Développé couché : appuie sur F (ou clic) quand le curseur est dans le vert');
+  },
+  update(s, c, dt) {
+    const zone = 0.2; c.cur += c.dir * c.sp * dt; if (c.cur > 1) { c.cur = 1; c.dir = -1; } if (c.cur < 0) { c.cur = 0; c.dir = 1; }
+    if (c.t > 0.4 && (Input.hit('f') || Input.hit('KeyF') || Input.click)) {
+      if (Math.abs(c.cur - c.zc) < zone / 2) { c.ok++; Audio.play('unlock', 0.6); c.zc = rnd(0.2, 0.8); c.sp *= 1.06; player.punch = 0.001; }
+      else { c.miss++; Audio.play('pick'); }
+    }
+    const ui = c.ui; ui.querySelector('.pz').style.left = ((c.zc - zone / 2) * 100) + '%'; ui.querySelector('.pz').style.width = (zone * 100) + '%'; ui.querySelector('.pn').style.left = (c.cur * 100) + '%';
+    ui.querySelector('.pl').textContent = 'Répétitions ' + c.ok + '/' + c.need + (c.miss ? '  ·  ' + c.miss + ' raté' + (c.miss > 1 ? 's' : '') + ' (' + c.max + ' max)' : '') + '   (F au bon moment)';
+    if (c.ok >= c.need || c.miss >= c.max) { ui.style.display = 'none'; G.freeze = false; s.S.lifted = c.ok >= c.need; return true; }
+    return false;
+  }
+};
+// une bagarre : finie quand tout le monde est au sol
+STEPS.brawl2 = {
+  start(s, c) { if (s.when && !s.when()) { c.skip = true; return; } c.list = s.who(); for (const q of c.list) { q.state = 'fight'; q.t = 0; q.hp0 = q.hp0 || q.hp; } Missions.objective(s.text); },
+  update(s, c, dt) {
+    if (c.skip) return true; let left = 0;
+    for (const q of c.list) {
+      if (q.removed) continue;
+      if (q.dead || q.state === 'knocked' || q.hp < q.hp0 * 0.3) { if (!q.beaten) { q.beaten = true; if (!q.dead) { q.state = 'knocked'; q.knockT = 9999; q.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } continue; }
+      left++; if (q.state !== 'fight') { q.state = 'fight'; } q.t = 0;
+    }
+    Missions.objective(s.text + (left ? '  (' + left + ' debout)' : '')); if (c.list[0]) Missions.track(c.list.find(q => !q.beaten) || null);
+    return left === 0;
+  }
+};
+// trouver et voler la voiture DX-0719
+STEPS.dxCar = {
+  start(s, c) { Missions.objective(s.text); },
+  update(s, c) {
+    const v = s.S.car; if (!v || v.removed || v.dead) { Missions.fail('La voiture est détruite.'); return false; }
+    if (c.t > (s.after || 30) && !c.hint) { c.hint = true; Subs.say([SAY('josephy', 'Bon… regarde les plaques. La Famille, c\'est DX. Elle doit être par là, dans la zone.')]); }
+    if (c.hint || c.t > 4) Missions.active.hint = { x: s.S.hx, z: s.S.hz, r: 75 };
+    if (Math.hypot(v.x - player.x, v.z - player.z) < 28) Missions.track(v);
+    if (player.vehicle === v) { Audio.play('cash'); HUD.big('🧩 MORCEAU 3/4', 'Dans la boîte à gants', 2.5, '#ffd23f'); Missions.active.hint = null; return true; }
+    return false;
+  }
+};
+// les Kings enlèvent Josephsson
+STEPS.ambush = {
+  start(s, c) {
+    const S = s.S, j = Comp.jo; Comp.pause = true; Comp.show(); if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); }
+    j.x = player.x + Math.sin(player.h + 1.4) * 1.4; j.z = player.z + Math.cos(player.h + 1.4) * 1.4; j.state = 'scripted';
+    const sp = roadSpot(player.x, player.z, 12, 34, 1) || { x: player.x + 16, z: player.z + 6, h: 0 };
+    S.van = new Vehicle('suv', sp.x, sp.z, sp.h, { kind: 'abandoned', locked: true, keep: true, color: '#3a1257' }); S.van.keep = true; S.van.health = S.van.C.health;
+    S.kings = []; for (let i = 0; i < 3; i++) { const q = new Ped(sp.x + rnd(-1.5, 1.5), sp.z + rnd(-1.5, 1.5), { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); q.gang = 'kings'; q.keep = true; q.hp = q.hp0 = 55; S.kings.push(q); }
+    // une voiture ouverte pour la poursuite
+    if (!S.car || S.car.removed || S.car.dead || Math.hypot(S.car.x - player.x, S.car.z - player.z) > 40) { const cs = roadSpot(player.x, player.z, 3, 14, 1); S.car = new Vehicle('compact', cs ? cs.x : player.x + 4, cs ? cs.z : player.z, cs ? cs.h : 0, { kind: 'abandoned', locked: false, keep: true, color: '#1d1d1d', fuel: 1 }); }
+    S.car.locked = false;
+    c.ph = 0; Cutscene.play([{ from: [3.2, 2.2, 4.2], to: [2.6, 1.9, 3.4], look: [0, 1.1, 0], dur: 99 }], { x: j.x, z: j.z }, () => { });
+    Subs.say([SAY('', '<i>Un crissement de pneus. Une camionnette violette pile à côté de vous.</i>', { dur: 2.4 }), SAY('josephy', 'Les Kings…'), SAY('', '<i>Trois types en sortent et foncent sur Josephsson.</i>', { dur: 2.2 })]);
+  },
+  update(s, c, dt) {
+    const S = s.S, j = Comp.jo;
+    for (const q of S.kings) if (!q.removed && c.ph < 2) { const d = q.moveTo(j.x, j.z, 4.2, dt); if (d < 1.1) { q.vx = q.vz = 0; face(q, j.x, j.z); if (Math.random() < dt * 2) q.punch = 0.001; } }
+    if (c.ph === 0 && c.t > 4.5) { c.ph = 1; j.knock(9999, 0, 0); j.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; Audio.play('punch'); Subs.clear(); Subs.say([SAY('josephy', 'Lâchez-moi, bande de…'), SAY('', '<i>« Le dernier morceau de la photo… on le prend. Et lui avec. »</i>', { dur: 2.6 })]); }
+    if (c.ph === 1 && c.t > 6.5 && Subs.idle) {
+      c.ph = 2; Comp.hide(); j.x = S.van.x; j.z = S.van.z; j.state = 'scripted'; j.knockT = 0;
+      for (const q of S.kings) if (!q.removed) q.remove(); S.kings = [];
+      const d = new Ped(S.van.x, S.van.z, { kind: 'gang', state: 'drive', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); d.keep = true; d.enterVehicle(S.van); S.van.kind = 'traffic'; S.van.locked = true;
+      setupTrafficAI(S.van, { spdK: 1.05, flee: 999, seed: Math.random() * 999 }); S.drv = d;
+      Cutscene.end(); Subs.clear(); HUD.big('ILS ONT EMBARQUÉ JOSEPHSSON !', 'Prends la voiture et percute leur camionnette', 3, '#ff5d5d'); Audio.play('star');
+      return true;
+    }
+    return false;
+  }
+};
+// percuter la camionnette jusqu'à ce qu'elle s'arrête
+STEPS.ramVan = {
+  start(s, c) { c.ram = 0; Missions.objective('Rattrape la camionnette des Kings et percute-la !'); },
+  update(s, c, dt) {
+    const S = s.S, v = S.van; if (!v || v.removed) { Missions.fail('La camionnette a disparu.'); return false; }
+    Missions.track(v); const pv = player.vehicle;
+    if (!pv) { Missions.objective('Monte dans la voiture et rattrape la camionnette !'); if (S.car && !S.car.removed) Missions.track(S.car); }
+    else Missions.objective('Percute la camionnette des Kings !');
+    if (pv && Math.hypot(pv.x - v.x, pv.z - v.z) < 4.6 && pv.speed > 3) c.ram += dt; else c.ram = Math.max(0, c.ram - dt * 0.4);
+    if (c.ram > 0.3 || v.health < v.C.health * 0.65 || v.dead) {
+      Audio.play('crash'); if (v.driver && v.driver !== player) { const d = v.driver; d.exitVehicle(); d.remove(); }
+      v.ai = null; v.driver = null; v.kind = 'abandoned'; v.vx *= 0.2; v.vz *= 0.2;
+      S.kings = []; for (let i = 0; i < 3; i++) { const dp = v.doorPos(i % 2 ? -1 : 1); const q = new Ped(dp.x + rnd(-1, 1), dp.z + rnd(-1, 1), { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); q.gang = 'kings'; q.keep = true; q.hp = q.hp0 = 50; S.kings.push(q); }
+      const j = Comp.jo, dp = v.doorPos(-1); j.x = dp.x + 1; j.z = dp.z + 1; Comp.show(); j.knock(9999); j.getUp = function () { this.state = 'knocked'; this.knockT = 9999; };
+      HUD.big('LA CAMIONNETTE EST À L\'ARRÊT', 'Sors et règle leur compte aux Kings', 2.5, '#ffd36b');
+      return true;
+    }
+    if (Math.hypot(player.x - v.x, player.z - v.z) > 380) { Missions.fail('La camionnette s\'est échappée.'); return false; }
+    return false;
+  }
+};
+// une réplique avec un plan (optionnel)
+STEPS.say = {
+  start(s, c) { if (s.shot) { const at = s.at ? s.at() : { x: player.x, z: player.z }; Cutscene.play([Object.assign({ dur: 99 }, typeof s.shot === 'function' ? s.shot() : s.shot)], at, () => { }); } if (s.fn) s.fn(); Subs.say(s.lines); },
+  update(s, c) { if (c.t > (s.min || 0.6) && Subs.idle) { if (s.shot && !s.keep && Cutscene.active) Cutscene.end(); return true; } return false; }
+};
+// les égouts : se faufiler, les deux leviers, le coffre
+STEPS.sneak = {
+  start(s, c) { c.spotted = false; Missions.objective('Faufile-toi jusqu\'à la porte du fond sans t\'approcher des gardes'); Missions.target(DrainSet.w(0, -10.8), 1.5); },
+  update(s, c, dt) {
+    const S = s.S;
+    for (const g of S.guards) { if (g.beaten || g.removed) continue; if (!c.spotted) { g.vx = g.vz = 0; face(g, DrainSet.O.x - 2.4, DrainSet.O.z - 2); if (Math.hypot(player.x - g.x, player.z - g.z) < 2.0) { c.spotted = true; Subs.say([SAY('', '<i>« HÉ ! QUI T\'ES, TOI ?! »</i>', { dur: 2 })]); for (const q of S.guards) { q.state = 'fight'; q.t = 0; } } } }
+    if (c.spotted) {
+      let left = 0; for (const g of S.guards) { if (g.removed) continue; if (g.dead || g.state === 'knocked' || g.hp < g.hp0 * 0.3) { if (!g.beaten) { g.beaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; g.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } } else { left++; g.state = 'fight'; g.t = 0; } }
+      Missions.objective(left ? 'Repéré ! Mets les gardes K.O. (' + left + ' debout)' : 'Va jusqu\'à la porte du fond'); if (left) return false;
+    }
+    return player.z - DrainSet.O.z < -9.6;
+  }
+};
+STEPS.levers = {
+  start(s, c) { c.k = 0; Missions.objective('Va au levier de gauche — Josephsson prend celui de droite'); Missions.target(DrainSet.w(-1.9, -11.2), 1.2); },
+  update(s, c, dt) {
+    const j = s.S.jo2, B = DrainSet.w(1.9, -11.1); const dj = j.moveTo(B.x, B.z, 2.4, dt); if (dj < 0.2) { j.vx = j.vz = 0; face(j, B.x, B.z - 1); }
+    const A = DrainSet.w(-1.9, -11.2), d = Math.hypot(player.x - A.x, player.z - A.z);
+    if (d < 1.3 && dj < 0.4) { Missions.objective('« À trois… » Maintiens E pour tirer le levier !'); if (Input.down('KeyE')) c.k += dt; else c.k = Math.max(0, c.k - dt); HUD.progress('Tirez ensemble !', c.k / 1.2); }
+    else if (d < 1.3) Missions.objective('Attends que Josephsson soit à son levier…');
+    if (c.k >= 1.2) { HUD.progress(null); DrainSet.levA.rotation.x = -0.9; DrainSet.levB.rotation.x = -0.9; DrainSet.openDoor(); Audio.play('unlock'); Missions.target(null); return true; }
+    return false;
+  }
+};
+STEPS.safeDX = {
+  start(s, c) { c.k = 0; Missions.objective('Ouvre le coffre : maintiens E (code 0-7-1-9)'); Missions.target(DrainSet.w(0, -16.9), 1.2); },
+  update(s, c, dt) {
+    const A = DrainSet.w(0, -16.9), d = Math.hypot(player.x - A.x, player.z - A.z);
+    if (d < 1.4 && Input.down('KeyE')) { c.k += dt; HUD.progress('0… 7… 1… 9…', c.k / 2.2); } else if (c.k > 0) { c.k = Math.max(0, c.k - dt * 0.5); HUD.progress('Maintiens E au coffre', c.k / 2.2); }
+    if (c.k >= 2.2) { HUD.progress(null); Audio.play('cash'); HUD.big('🔑 CLÉ DX RÉCUPÉRÉE', 'Une vieille clé en or, gravée « DX »', 3.5, '#ffd23f'); Missions.target(null); return true; }
+    return false;
+  }
+};
+
+// ---------- l'épreuve, étape par étape ----------
+const Test = {
+  get n() { return (save.story && save.story.tst) || 0; },
+  set n(v) { save.story.tst = v; persist(); },
+  dreamAt: 0, S: {},
+  base(title, steps, extra = {}) {
+    const S = this.S;
+    return Object.assign({
+      title, lock: true, kind: 'story', noCrime: true, steps,
+      onComplete: () => { this.cleanStage(); this.n = this.n + 1; if (extra.after) extra.after(); },
+      onFail: () => { this.cleanStage(true); this.dream(); },
+    }, extra.def || {});
+  },
+  cleanStage(failed) {
+    const S = this.S; G.freeze = false; const ui = $('liftui'); if (ui) ui.style.display = 'none'; HUD.progress(null);
+    for (const k of ['benches']) if (S[k]) { for (const m of S[k]) scene.remove(m); S[k] = null; }
+    for (const k of ['bb', 'drv']) if (S[k] && !S[k].removed) { S[k].keep = false; if (failed) S[k].remove(); }
+    for (const k of ['kings', 'guards']) if (S[k]) { for (const q of S[k]) if (!q.removed) { q.keep = false; if (failed || G.set) q.remove(); } S[k] = null; }
+    if (S.jo2 && !S.jo2.removed) { S.jo2.remove(); S.jo2 = null; }
+    if (failed) { for (const k of ['van', 'car']) if (S[k] && !S[k].removed && player.vehicle !== S[k]) S[k].remove(); S.van = S.car = null; }
+    if (S.van && !S.van.removed) S.van.keep = false;
+    if (failed && DrainSet.built && DrainSet.root.visible) DrainSet.show(false);
+    if (failed && ParkingSet.built && ParkingSet.root && ParkingSet.root.visible) STEPS.parking.cleanup(S.fin || {});
+    if (this.n >= 5 && !failed) return; Comp.pause = false; if (Comp.jo && !Comp.jo.removed && Comp.jo.state === 'knocked') { Comp.jo.state = 'scripted'; Comp.jo.knockT = 0; } Comp.show();
+    if (failed) G.set = false;
+  },
+  // « Aaaah… mauvais rêve » : tu te réveilles chez toi, on reprend l'étape
+  dream() {
+    this.dreamAt = gameClock + 999;
+    setTimeout(() => Room.fade(() => {
+      const D = homeDoor(); if (player.vehicle) ejectPlayer(false);
+      player.x = D.x; player.z = D.z; player.y = GROUND_Y; player.h = D.h || 0; player.vx = player.vz = 0; player.hp = 100; player.dead = false; player.knockT = 0; player.anim = null;
+      player.model.root.visible = true; clearWanted(); Wanted.lastSeen = null; Cam.init = false; G.set = false;
+      const j = Comp.spawn(D.x + Math.sin((D.h || 0) + 1.2) * 1.6, D.z + Math.cos((D.h || 0) + 1.2) * 1.6); j.state = 'scripted'; j.knockT = 0; Comp.on = true; Comp.pause = false;
+      HUD.big('AAAAH !', '… c\'était un mauvais rêve. On reprend.', 3.5, '#ff9f9f');
+      setTimeout(() => Subs.say([SAY('heros', 'Aaah… J\'ai rêvé ? …C\'était qu\'un mauvais rêve.', { think: true }), SAY('josephy', 'T\'as une sale tête, le zig. Bon, on reprend où on en était.')]), 900);
+      this.dreamAt = gameClock + 6;
+    }), 4700);
+  },
+  loop(dt) {
+    if (Missions.active || Cutscene.active || player.dead || gameClock < this.dreamAt) return;
+    const n = this.n; if (n >= 6) return;
+    let j = Comp.jo; if (!j || j.removed) { const D = homeDoor(); j = Comp.spawn(D.x + 1.4, D.z + 1.2); }
+    Comp.on = true;
+    const d = Math.hypot(player.x - j.x, player.z - j.z);
+    if (d > 12 && !player.vehicle) { Story.setObj('Retrouve Josephsson pour continuer l\'épreuve', { x: j.x, z: j.z }); return; }
+    Story.setObj('');
+    const def = this.stage(n); if (def) Missions.start(def);
+  },
+  stage(n) {
+    const S = this.S = this.S || {}, jo = () => Comp.jo;
+    if (n === 0) {
+      const W = ll2w(PLACES.wheel.lat, PLACES.wheel.lon);
+      return this.base('L\'épreuve — la grande roue', [
+        { type: 'say', shot: () => camOnW(Comp.jo, 1.6), at: () => ({ x: 0, z: 0 }), lines: [SAY('josephy', 'Bon. Guido m\'a filé ça : une enveloppe, une photo déchirée en quatre… et une énigme.'), SAY('josephy', '« Là où l\'on tourne sans jamais avancer. »'), SAY('josephy', 'Chaque morceau a la prochaine énigme au dos. Débrouille-toi. Moi, je regarde.')] },
+        { type: 'riddle', text: '« Là où l\'on tourne sans jamais avancer. »', at: () => W, r: 45, after: 40, hint: 'Pff… Une grande roue, ça tourne sans avancer, non ? Le pier, génie.' },
+        { type: 'fn', fn: () => this.benches(W) },
+        { type: 'say', lines: [SAY('josephy', 'Le morceau est forcément planqué quelque part ici. Regarde les bancs… et les tags.')] },
+        { type: 'search', S, text: 'Fouille les bancs autour de la grande roue (un tag « DX » peut t\'aider)' },
+        { type: 'say', lines: [SAY('heros', 'Y a un truc écrit au dos : « Le roi de la plage ne soulève que du fer. »'), SAY('josephy', '…Bon. Pas mal. Pour un zig.')] },
+      ]);
+    }
+    if (n === 1) {
+      const M = placePos('musclebeach') || ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon);
+      return this.base('L\'épreuve — Muscle Beach', [
+        { type: 'riddle', text: '« Le roi de la plage ne soulève que du fer. »', at: () => M, r: 40, after: 35, hint: 'Le roi de la plage… qui soulève du fer… Muscle Beach, au sud. Franchement.' },
+        { type: 'fn', fn: () => { const w = walkSpot(M.x, M.z, 3, 12) || { x: M.x + 3, z: M.z + 3 }; S.bb = npc(w.x, w.z, { female: false, shirt: '#ffffff', pants: '#1c1c1c', hairStyle: 'bald', beard: true, tank: true, jacket: false, chain: '#ffd700', scale: 1.15 }); S.bb.state = 'scripted'; S.bb.hp = S.bb.hp0 = 120; S.bb.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; S.lifted = false; } },
+        { type: 'goto', dyn: () => S.bb, radius: 2.6, onFoot: true, text: 'Trouve le « roi de la plage » à Muscle Beach' },
+        { type: 'fn', fn: () => { face(S.bb, player.x, player.z); face(player, S.bb.x, S.bb.z); } },
+        { type: 'say', lines: [SAY('', '<i>Un colosse huilé te barre la route.</i>', { dur: 2 }), SAY('', '<i>« Le bout de papier ? Bats mon record : 8 répétitions au développé couché. Sinon, dégage. »</i>', { dur: 3.4 }), SAY('josephy', 'Hahaha. Lui ? 8 répétitions ? Il va mourir.')] },
+        { type: 'lift', S },
+        { type: 'fn', fn: () => { if (S.lifted) { Subs.say([SAY('', '<i>« …Respect. Tiens, il est à toi. »</i>', { dur: 2.4 }), SAY('josephy', '…Ok. Ok. Pas mal.')]); } else Subs.say([SAY('', '<i>« Raté ! Bon… on va régler ça aux poings. »</i>', { dur: 2.4 })]); } },
+        { type: 'brawl2', when: () => !S.lifted, who: () => [S.bb], text: 'Mets le « roi de la plage » au tapis' },
+        { type: 'say', fn: () => { Audio.play('cash'); HUD.big('🧩 MORCEAU 2/4', S.lifted ? 'Record battu' : 'Le roi est tombé', 2.5, '#ffd23f'); }, lines: [SAY('heros', 'Au dos : « Trouve la voiture qui porte le nom de la Famille. »'), SAY('josephy', 'Le nom de la Famille… Réfléchis, le zig.')] },
+      ]);
+    }
+    if (n === 2) {
+      return this.base('L\'épreuve — la plaque', [
+        { type: 'fn', fn: () => {
+          const far = farSpot ? farSpot(player.x, player.z, 260, 520) : null; const base = far || { x: player.x + 300, z: player.z + 120 };
+          const sp = roadSpot(base.x, base.z, 0, 60, 1) || base;
+          S.car = new Vehicle('muscle', sp.x, sp.z, sp.h || 0, { kind: 'parked', locked: true, keep: true, color: '#0b0b0b', fuel: 1 }); S.car.keep = true; S.car.mission = { id: 'dx', must: false };
+          const tag = tagSprite('DX-0719', '#ffd23f'); tag.position.y = 2.2; S.car.mesh.root.add(tag); S.hx = sp.x + rnd(-35, 35); S.hz = sp.z + rnd(-35, 35);
+        } },
+        { type: 'dxCar', S, after: 30, text: '🧩 « Trouve la voiture qui porte le nom de la Famille. » (une plaque…)' },
+        { type: 'say', lines: [SAY('josephy', '« DX-0719 ». Le nom de la Famille. Bien joué… j\'imagine.'), SAY('heros', 'Le morceau était dans la boîte à gants. Il en manque un.'), SAY('josephy', 'Le dernier, c\'est moi qui l\'ai. Guido me l\'a donné ce matin. Roule, je te dirai où.')] },
+      ]);
+    }
+    if (n === 3) {
+      return this.base('L\'épreuve — les Kings', [
+        { type: 'say', lines: [SAY('josephy', 'Arrête-toi deux secondes… T\'as vu la camionnette violette ? Elle nous suit depuis tout à l\'heure.')], fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx *= 0.3; v.vz *= 0.3; } } },
+        { type: 'ambush', S },
+        { type: 'ramVan', S },
+        { type: 'brawl2', who: () => S.kings || [], text: 'Mets les Kings K.O. et libère Josephsson' },
+        { type: 'fn', fn: () => { const j = Comp.jo; j.state = 'scripted'; j.knockT = 0; j.getUp = function () { this.state = 'scripted'; }; face(j, player.x, player.z); face(player, j.x, j.z); Comp.show(); } },
+        { type: 'say', shot: () => camOnW(Comp.jo, 1.7), at: () => ({ x: 0, z: 0 }), lines: [SAY('', '<i>Tu tends la main à Josephsson et tu le relèves.</i>', { dur: 2.4 }), SAY('josephy', '… Merci.'), SAY('josephy', 'Bon. J\'ai toujours le dernier morceau. On le finit ensemble, ce truc.'), SAY('heros', 'Ensemble ? T\'es sûr ? Je croyais que tu regardais.', { dur: 2.4 }), SAY('josephy', 'Ferme-la et viens voir la photo.')] },
+        { type: 'say', fn: () => { HUD.big('🧩 PHOTO COMPLÈTE 4/4', 'Une grille d\'égout sous un petit pont des canaux de Venice', 3.5, '#ffd23f'); }, lines: [SAY('josephy', 'Les canaux de Venice… la grille sous le petit pont. C\'est là.')] },
+      ], { after: () => { if (this.S.van && !this.S.van.removed) this.S.van.keep = false; } });
+    }
+    if (n === 4) {
+      const P = () => placePos('planque') || resolveAt({ lat: PLACES.planque.lat, lon: PLACES.planque.lon });
+      return this.base('L\'épreuve — la planque', [
+        { type: 'goto', dyn: () => P(), radius: 7, onFoot: true, text: 'Va aux canaux de Venice, à la grille sous le petit pont (à pied)' },
+        { type: 'fn', fn: () => this.enterDrain() },
+        { type: 'say', shot: () => ({ from: [1.2, 1.7, 12.4], to: [0.9, 1.7, 11.6], look: [0, 1.3, -6] }), at: () => DrainSet.O, lines: [SAY('', '<i>Les égouts sous les canaux. Deux Kings gardent une porte blindée au fond.</i>', { dur: 3 }), SAY('josephy', 'Je m\'occupe d\'eux. Toi, tu passes derrière. Pas de bruit.')] },
+        { type: 'say', shot: () => ({ from: [1.6, 1.6, -1], to: [1.4, 1.6, -1.6], look: [-0.6, 1.2, -6] }), at: () => DrainSet.O, fn: () => { Audio.play('crash', 0.5); for (const g of S.guards) { const t = DrainSet.w(-1.4 + rnd(-0.3, 0.3), -2.4 + rnd(-0.5, 0.5)); g.walkTo = t; } }, lines: [SAY('', '<i>Josephsson jette une bouteille dans le recoin. CLANG !</i>', { dur: 2.2 }), SAY('', '<i>« C\'était quoi, ça ? Va voir ! »</i>', { dur: 2.2 })] },
+        { type: 'sneak', S },
+        { type: 'say', lines: [SAY('josephy', 'Deux leviers. Il faut les tirer en même temps. Prends celui de gauche.')] },
+        { type: 'levers', S },
+        { type: 'say', lines: [SAY('', '<i>La porte blindée se lève dans un grincement.</i>', { dur: 2 }), SAY('josephy', 'Le code du coffre… Regarde, au dos des quatre morceaux : 0, 7, 1, 9.'), SAY('heros', 'Comme la plaque. DX-0719.'), SAY('josephy', 'Ouvre. Vite.')] },
+        { type: 'safeDX' },
+        { type: 'say', lines: [SAY('josephy', 'La Clé DX… Guido va halluciner.'), SAY('josephy', 'On sort. Et on file au parking de Cristiano.')] },
+        { type: 'fn', fn: () => this.exitDrain() },
+        { type: 'wait', time: 0.8 },
+      ]);
+    }
+    if (n === 5) {
+      return this.base('L\'épreuve — retour à Cristiano', [
+        { type: 'goto', at: 'cristiano', radius: 14, text: 'Rapporte la Clé DX à Guido, au parking de Cristiano' },
+        { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } S.fin = S.fin || {}; S.fin.ret = { x: player.x, z: player.z, h: player.h }; Comp.hide(); Comp.pause = true; } },
+        { type: 'final', S: (S.fin = {}) },
+      ], { after: () => this.chapterDone() });
+    }
+    return null;
+  },
+  benches(W) {
+    const S = this.S; S.spots = []; S.benches = []; S.good = Math.floor(rnd(0, 3)) % 3;
+    for (let i = 0; i < 3; i++) {
+      const w = walkSpot(W.x, W.z, 6 + i * 4, 14 + i * 5) || { x: W.x + 8 * (i + 1), z: W.z + 4 }; S.spots.push(w);
+      const g = new THREE.Group(); g.position.set(w.x, GROUND_Y, w.z); g.rotation.y = rnd(0, Math.PI);
+      const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.6 });
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.45), wood); seat.position.y = 0.45; g.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 0.06), wood); back.position.set(0, 0.75, -0.2); g.add(back);
+      for (const x of [-0.8, 0.8]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.45), iron); l.position.set(x, 0.22, 0); g.add(l); }
+      if (i === S.good) { const t = tagSprite('DX', '#ff2d55'); t.scale.set(0.7, 0.35, 1); t.position.set(0.5, 0.95, -0.18); g.add(t); }
+      scene.add(g); S.benches.push(g); addPost(w.x, w.z, 0.5, 'pillar');
+    }
+  },
+  enterDrain() {
+    const S = this.S, D = DrainSet; S.ret = { x: player.x, z: player.z, h: player.h };
+    Comp.pause = true; Comp.hide();
+    Room.fade(() => {
+      D.show(true); const a = D.w(0, 9);
+      player.x = a.x; player.z = a.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      S.jo2 = npc(D.O.x + 0.9, D.O.z + 9.4, JO_LOOK); S.jo2.state = 'scripted'; S.jo2.h = Math.PI; S.jo2.hp = 99999; S.jo2.getUp = function () { this.state = 'scripted'; };
+      S.guards = []; for (const [x, z] of [[-0.9, -8], [1.0, -8.6]]) { const g = new Ped(D.O.x + x, D.O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); g.gang = 'kings'; g.keep = true; g.hp = g.hp0 = 45; g.h = 0; S.guards.push(g); }
+    });
+  },
+  exitDrain() {
+    const S = this.S;
+    Room.fade(() => {
+      if (S.jo2 && !S.jo2.removed) { S.jo2.remove(); S.jo2 = null; } for (const g of S.guards || []) if (!g.removed) g.remove(); S.guards = null;
+      DrainSet.show(false); const r = S.ret || player; player.x = r.x; player.z = r.z; player.h = r.h || 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false;
+      const j = Comp.jo; if (j) { j.x = player.x + 1.2; j.z = player.z + 0.6; j.state = 'scripted'; } Comp.pause = false; Comp.show();
+    });
+  },
+  chapterDone() {
+    Story.st = 5; save.story.done.ch1 = true; persist(); if (typeof Rep !== 'undefined') Rep.add(600, 'chapitre 1');
+    Missions.active || money(2500); if (Comp.jo && !Comp.jo.removed) { Comp.jo.keep = false; Comp.jo.remove(); } Comp.jo = null; Comp.on = false;
+    setTimeout(() => HUD.big('CHAPITRE 1 TERMINÉ', 'Tu fais partie de la bande de Guido · + 2 500 $', 5, '#ff6b8b'), 1200);
+    setTimeout(() => Phone.text('Numéro inconnu', 'Bienvenue, petite recrue. On se reverra. — K.'), 14000);
+    setTimeout(() => notify('Chapitre 2 : bientôt. Continue à monter ta réputation !', '#ff6b8b'), 20000);
+  },
+};
+// plan sur un perso de la ville (coordonnées absolues → relatives à (0,0))
+function camOnW(q, d = 1.6, side = 0.35) { const fx = Math.sin(q.h), fz = Math.cos(q.h), rx = Math.cos(q.h), rz = -Math.sin(q.h); return { from: [q.x + fx * d + rx * side, 1.6, q.z + fz * d + rz * side], to: [q.x + fx * (d - 0.25) + rx * side, 1.6, q.z + fz * (d - 0.25) + rz * side], look: [q.x, 1.5, q.z], dur: 99 }; }
+// les gardes vont voir le bruit (marche scriptée)
+const _sneakUpd = STEPS.sneak.update;
+STEPS.sneak.update = function (s, c, dt) { for (const g of s.S.guards || []) if (g.walkTo && !c.spotted && g.state === 'scripted') { if (g.moveTo(g.walkTo.x, g.walkTo.z, 1.4, dt) < 0.2) { g.vx = g.vz = 0; g.walkTo = null; g.h = -Math.PI / 2; } } return _sneakUpd.call(this, s, c, dt); };
+const _sayStart = STEPS.say.start;
+STEPS.say.start = function (s, c) { for (const g of (Test.S.guards || [])) if (g.walkTo) { } return _sayStart.call(this, s, c); };
+const _sayUpd = STEPS.say.update;
+STEPS.say.update = function (s, c, dt) { for (const g of (Test.S.guards || [])) if (g.walkTo && g.state === 'scripted') { if (g.moveTo(g.walkTo.x, g.walkTo.z, 1.4, dt) < 0.2) { g.vx = g.vz = 0; g.walkTo = null; g.h = -Math.PI / 2; } } return _sayUpd.call(this, s, c, dt); };
+
+// la scène finale au parking (même moteur que la première)
+STEPS.final = Object.assign({}, STEPS.parking, {
+  start(s, c) {
+    const S = s.S, P = ParkingSet; c.i = -1; c.t = 0;
+    Room.fade(() => {
+      P.show(true); timeOfDay = 23.1;
+      const w = P.w.bind(P);
+      player.x = w(0, 11).x; player.z = w(0, 11).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.auto = { x: w(-0.2, 0.6).x, z: w(-0.2, 0.6).z, sp: 1.6 };
+      const mk = (x, z, look, h = 0) => { const q = npc(P.O.x + x, P.O.z + z, look); q.state = 'scripted'; q.getUp = function () { this.state = 'scripted'; }; q.h = h; return q; };
+      S.guido = mk(0.5, -3.2, ENZO_LOOK); S.paco = mk(-1.9, -4.3, { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true }, 0.3);
+      S.ra = mk(2.2, -4.2, { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' }, -0.3);
+      S.jo = mk(1.0, 11.6, JO_LOOK, Math.PI); S.walkJo = w(1.0, 0.9);
+      c.i = 0; c.t = 0; this.beat(S, c);
+    });
+  },
+  beats(S) {
+    const pl = player, L = SAY;
+    return [
+      { shot: { from: [0.4, 6, 14], to: [0, 2.6, 10], look: [0, 1.3, -4], dur: 99 }, min: 5.5, lines: [L('', '<i>Minuit. Parking de Cristiano.</i>', { dur: 2.6 }), L('', '<i>Guido, Paco et Raphasson vous attendent.</i>', { dur: 2.6 })] },
+      { shot: () => camOn(S.guido, { d: 1.8, side: -0.35 }), min: 1, act: () => { player.auto = null; player.vx = player.vz = 0; player.h = Math.PI; }, lines: [L('enzo', 'Alors ?')] },
+      { shot: () => camOver(S.guido, pl, { side: 0.5 }), min: 1, lines: [L('heros', 'La Clé DX.'), L('', '<i>Tu lui lances la clé. Il la rattrape sans la regarder.</i>', { dur: 2.6 })] },
+      { shot: () => camOn(S.guido, { d: 1.6, side: -0.35 }), min: 1, lines: [L('enzo', '… À deux. C\'est exactement ce que je voulais voir.')] },
+      { shot: () => camOn(S.paco, { d: 1.6 }), min: 1, act: () => face(S.paco, player.x, player.z), lines: [L('paco', 'Attends… il a réussi ? Le p\'tit nouveau ?')] },
+      { shot: () => camOn(S.jo, { d: 1.6, side: -0.3 }), min: 1, act: () => face(S.jo, S.guido.x, S.guido.z), lines: [L('josephy', 'Il est réglo. Il m\'a sorti des griffes des Kings.'), L('josephy', '… Voilà. C\'est dit. Me regardez pas comme ça.')] },
+      { shot: () => camOn(S.ra, { d: 1.5 }), min: 1, act: () => face(S.ra, S.jo.x, S.jo.z), lines: [L('raph', 'Mon frère qui fait un compliment ?! Notez la date !')] },
+      { shot: () => camOn(S.guido, { d: 1.8, side: 0.35 }), min: 1, lines: [L('enzo', 'Bienvenue dans la bande, petit.'), L('enzo', 'Le Grand Boss entendra parler de toi.')] },
+      { shot: { from: [3.4, 2.4, 6.5], to: [4.2, 3.4, 9], look: [0, 1.3, -2], dur: 99 }, min: 3, act: () => { S.laugh = true; }, lines: [L('', '<i>Chapitre 1 — Repartir de zéro.</i>', { dur: 3 })] },
+    ];
+  },
+  update(s, c, dt) {
+    const S = s.S; if (S.jo && S.walkJo) { if (S.jo.moveTo(S.walkJo.x, S.walkJo.z, 1.6, dt) < 0.15) { S.jo.vx = S.jo.vz = 0; S.walkJo = null; face(S.jo, S.guido.x, S.guido.z); } }
+    return STEPS.parking.update.call(this, s, c, dt);
+  },
+  finish(S, c) {
+    Subs.clear(); if (Cutscene.active) Cutscene.end(); player.auto = null;
+    Room.fade(() => { for (const k of ['paco', 'jo', 'ra', 'guido']) if (S[k] && !S[k].removed) S[k].remove(); ParkingSet.show(false); G.set = false; const r = S.ret || player; player.x = r.x; player.z = r.z; player.h = r.h || 0; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
+  },
+});
+
+// l'épreuve démarre quand Josephsson a fini d'expliquer (10 h) : Story.update → Test.loop
+const _storyUpdT = Story.update;
+Story.update = function (dt) {
+  if (G.story && G.mode === 'play' && booted && save.story && save.story.ch1 === 4 && save.story.j10) { if ((this.tT = (this.tT || 0) - dt) <= 0) { this.tT = 0.4; try { Test.loop(dt); this.hud && this.hud(); } catch (e) { console.error('épreuve', e); } } return; }
+  return _storyUpdT.call(this, dt);
+};
+window.__game.Test = Test; window.__game.Comp = Comp; window.__game.DrainSet = DrainSet;
 // ==== 19_city.js ====
 // =====================================================================
 //  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
