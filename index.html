@@ -446,7 +446,13 @@ function ovFetch(url, query, ms) {
 }
 // interroge les miroirs : d'abord celui qui a marché la dernière fois, sinon tous en même temps (le premier qui répond gagne)
 let ovBest = null;
+// pas plus de 2 requêtes Overpass à la fois (au-delà, les serveurs refusent : 429 / 504)
+const ovSem = { n: 0, q: [] };
 async function overpass(query, ms = 40000) {
+  if (ovSem.n >= 2) await new Promise(r => ovSem.q.push(r)); ovSem.n++;
+  try { return await overpass1(query, ms); } finally { ovSem.n--; const nx = ovSem.q.shift(); if (nx) nx(); }
+}
+async function overpass1(query, ms) {
   if (navigator.onLine === false) throw new Error('hors ligne');
   const race = list => new Promise((res, rej) => { let left = list.length, err; for (const u of list) ovFetch(u, query, ms).then(j => { ovBest = u; res(j); }, e => { err = e; if (--left === 0) rej(err); }); });
   if (ovBest) { try { return await ovFetch(ovBest, query, Math.min(ms, 30000)); } catch (e) { ovBest = null; } }
@@ -1611,7 +1617,7 @@ async function fetchTileOSM(bb) {
   const ms = (bb.s + bb.n) / 2, mw = (bb.w + bb.e) / 2, parts = [{ s: bb.s, w: bb.w, n: ms, e: mw }, { s: bb.s, w: mw, n: ms, e: bb.e }, { s: ms, w: bb.w, n: bb.n, e: mw }, { s: ms, w: mw, n: bb.n, e: bb.e }];
   const seen = new Set(), els = [];
   for (const q of parts) {
-    let j = null; for (let k = 0; k < 2 && !j; k++) { try { overpassDown = false; j = await overpass(tileQuery(q), 30000); } catch (e) { await sleep(1500); } }
+    let j = null; for (let k = 0; k < 3 && !j; k++) { try { overpassDown = false; j = await overpass(tileQuery(q), 30000); } catch (e) { await sleep(2500 + k * 3500); } }
     if (!j) throw new Error('overpass (morceaux)');
     for (const el of j.elements || []) { const key = el.type + el.id; if (seen.has(key)) continue; seen.add(key); els.push(el); }
   }
