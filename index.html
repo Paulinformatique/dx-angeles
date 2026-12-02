@@ -55,7 +55,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#05070d;font-family:
 #bigmsg .s{font-size:22px;font-weight:700;margin-top:6px}
 #subtitle{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);width:max-content;max-width:min(860px,86vw);text-align:center;font-size:clamp(15px,2.1vw,21px);font-weight:600;line-height:1.35;z-index:46;box-sizing:border-box}
 #subtitle:not(:empty){background:rgba(0,0,0,.62);padding:9px 16px;border-radius:10px}
-body:has(#letterbox.on) #subtitle{bottom:calc(11vh + 14px)}
+body:has(#letterbox.on) #subtitle,body.cine #subtitle{bottom:calc(9vh + 12px)!important;z-index:60}
+body.cine #objective,body.cine #camhint,body.cine #mmwrap,body.cine #speedo,body.cine #topright,body.cine #radio,body.cine #timer,body.cine #prompt,body.cine #gpsdist,body.cine #questarrow{visibility:hidden!important}
+body.cine #notify{top:calc(9vh + 10px)}
 #subtitle b{font-weight:900}
 #notify{position:absolute;left:22px;top:18px;width:330px;display:flex;flex-direction:column;gap:6px}
 #notify div{background:rgba(10,14,24,.82);border-left:4px solid #ffcc00;padding:8px 12px;font-size:14px;font-weight:600;border-radius:4px;animation:nin .3s}
@@ -64,7 +66,7 @@ body:has(#letterbox.on) #subtitle{bottom:calc(11vh + 14px)}
 #letterbox{position:fixed;inset:0;pointer-events:none}
 #letterbox div{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s}
 #letterbox .top{top:0}#letterbox .bot{bottom:0}
-#letterbox.on div{height:11vh}
+#letterbox.on div{height:9vh}
 #skiphint{position:absolute;right:24px;bottom:2vh;font-size:13px;opacity:.7;z-index:2}
 #camhint{position:absolute;left:50%;top:64px;transform:translateX(-50%);font-size:14px;font-weight:700;background:rgba(0,0,0,.5);padding:6px 14px;border-radius:6px;white-space:nowrap}
 #crosshair{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff;opacity:.6}
@@ -2389,11 +2391,23 @@ class RealHuman {
       if (guard > 0.01 && !(s === 'Right' && pk > 0.2)) { aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), 0.9 * guard); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), 0.9 * guard); }
     }
   }
+  // assis par terre, jambes tendues devant (Guido après le vol de la mallette)
+  sitPose() {
+    if (!this.lb) { this.lb = {}; this.model.traverse(b => { if (b.isBone) { const m = b.name.match(/(Left|Right)(UpLeg|Leg|Foot)$/); if (m) this.lb[m[1] + m[2]] = b; if (/Hips$/.test(b.name)) this.lb.Hips = b; if (/Spine$/.test(b.name)) this.lb.Spine = b; } }); }
+    const B = this.lb; if (!B.Hips || !B.LeftUpLeg || !B.LeftLeg || !B.LeftFoot) return;
+    this.root.updateMatrixWorld(true);
+    if (this.hipY == null) this.hipY = B.Hips.getWorldPosition(new THREE.Vector3()).y - this.root.position.y;
+    const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())), down = new THREE.Vector3(0, -1, 0);
+    const aim = (b, c, dir) => { b.updateWorldMatrix(true, false); const p0 = b.getWorldPosition(new THREE.Vector3()), p1 = c.getWorldPosition(new THREE.Vector3()); const q = new THREE.Quaternion().setFromUnitVectors(p1.sub(p0).normalize(), dir.clone().normalize()); const bw = b.getWorldQuaternion(new THREE.Quaternion()), pw = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.copy(pw.invert().multiply(q.multiply(bw))); b.updateWorldMatrix(false, true); };
+    for (const s of ['Left', 'Right']) { const U = B[s + 'UpLeg'], L = B[s + 'Leg'], F = B[s + 'Foot']; if (!U || !L || !F) continue; const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), fw).multiplyScalar(s === 'Left' ? 0.12 : -0.12); aim(U, L, fw.clone().add(down.clone().multiplyScalar(0.08)).add(side)); aim(L, F, fw.clone().add(down.clone().multiplyScalar(0.18)).add(side)); }
+    this.sitDrop = Math.max(0, this.hipY - 0.13); this.model.position.y = (this.baseY ?? this.model.position.y) - this.sitDrop;
+  }
   play(n, fade = 0.25) { const a = this.act[n] || this.act.idle; if (!a || a === this.cur) return; if (!(a.isRunning() && a.getEffectiveWeight() > 0.05)) a.reset(); a.enabled = true; a.play(); a.setEffectiveWeight(1); if (this.cur) { this.cur.crossFadeTo(a, fade, false); } this.cur = a; }
   animate(dt, st) {
     const R = this.root, M = this.model; const sp = st.speed || 0;
     R.rotation.x = 0; M.rotation.set(0, this.rotY, 0); M.position.z = 0; let yOff = 0;
     if (st.lie) { R.rotation.x = -Math.PI / 2; yOff = 0.15; this.play('idle'); }
+    else if (st.sitGround) this.play('idle');
     else if (st.sit) { yOff = -0.45; this.play('idle'); }
     else if (st.swim) { yOff = -0.2; M.rotation.x = 0.9 * (this.rotY ? -1 : 1); this.play('walk'); }
     else if (st.cower) { yOff = -0.5; M.rotation.x = 0.45 * (this.rotY ? -1 : 1); this.play('idle'); }
@@ -2404,6 +2418,7 @@ class RealHuman {
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
     if (!far || this.acc > 0.1) { this.mixer.update(this.acc); this.acc = 0; }
+    if (st.sitGround) this.sitPose(); else if (this.sitDrop) { this.sitDrop = 0; }
     if (this.handBone && !far) this.armPose(st, dt);
     if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); if (this.spineBone) { const p = this.spineBone.localToWorld(this.handOff.clone()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.48, p.z); } else { const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); } }
   }
@@ -3282,7 +3297,8 @@ class Ped {
     if (st === 'dead' || st === 'knocked') {
       this.x += this.vx * dt; this.z += this.vz * dt; const k = Math.exp(-dt * 3); this.vx *= k; this.vz *= k;
       if (st === 'knocked') { this.knockT -= dt; if (this.knockT <= 0) this.getUp(); }
-      collideCircle(this, 0.3); this.syncModel(dt, { lie: true }); return;
+      if (this.sitUp && st === 'knocked') { this.vx = this.vz = 0; this.h = lerpAngle(this.h, Math.atan2(player.x - this.x, player.z - this.z), Math.min(1, dt * 3)); }
+      collideCircle(this, 0.3); this.syncModel(dt, this.sitUp && st === 'knocked' ? { sitGround: true } : { lie: true }); return;
     }
     // réactions aux événements
     for (const ev of events) {
@@ -4308,7 +4324,7 @@ const Cutscene = {
   active: false, shots: [], i: 0, t: 0, ax: 0, az: 0, onEnd: null,
   play(shots, anchor, onEnd) {
     this.active = true; this.shots = shots; this.i = 0; this.t = 0; this.ax = anchor.x; this.az = anchor.z; this.onEnd = onEnd;
-    $('letterbox').classList.add('on'); $('skiphint').classList.remove('hidden');
+    $('letterbox').classList.add('on'); document.body.classList.add('cine'); $('skiphint').classList.remove('hidden');
   },
   update(dt) {
     if (!this.active) return;
@@ -4324,7 +4340,7 @@ const Cutscene = {
     camera.lookAt(lx, GROUND_Y + lk[1], lz);
     if (this.t >= s.dur && (!s.waitSubs || Subs.idle)) { this.i++; this.t = 0; }
   },
-  end() { this.active = false; $('letterbox').classList.remove('on'); $('skiphint').classList.add('hidden'); Cam.init = false; const f = this.onEnd; this.onEnd = null; f && f(); }
+  end() { this.active = false; $('letterbox').classList.remove('on'); document.body.classList.remove('cine'); $('skiphint').classList.add('hidden'); Cam.init = false; const f = this.onEnd; this.onEnd = null; f && f(); }
 };
 
 // =====================================================================
@@ -7462,7 +7478,7 @@ const Story = {
           Subs.say([{ who: 'enzo', text: 'Toi ! Rattrape-le ! Prends ma voiture, la noire juste là, et percute son scooter !' }]); S.tag = tagSprite('💼', '#ffd23f'); S.thief.model.root.add(S.tag); } },
         { type: 'chase', S },
         { type: 'goto', at: null, dyn: () => S.enzo, radius: 3, onFoot: true, text: 'Rapporte la mallette à Guido, resté au sol devant chez toi' },
-        { type: 'fn', fn: () => { if (S.enzo && !S.enzo.removed) { S.enzo.getUp = function () { this.state = 'scripted'; this.vx = this.vz = 0; this.speed = 0; }; S.enzo.knockT = 0; S.enzo.state = 'scripted'; S.enzo.vx = S.enzo.vz = 0; face(S.enzo, player.x, player.z); const h = S.enzo.model && S.enzo.model.el && S.enzo.model.el[1]; if (h && S.case) { S.case.position.set(0, -0.48, 0); h.add(S.case); } } } },
+        { type: 'fn', fn: () => { if (S.enzo && !S.enzo.removed) { S.enzo.getUp = function () { this.state = 'scripted'; this.vx = this.vz = 0; this.speed = 0; }; S.enzo.knockT = 0; S.enzo.sitUp = false; S.enzo.state = 'scripted'; S.enzo.vx = S.enzo.vz = 0; face(S.enzo, player.x, player.z); const h = S.enzo.model && S.enzo.model.el && S.enzo.model.el[1]; if (h && S.case) { S.case.position.set(0, -0.48, 0); h.add(S.case); } } } },
         { type: 'dialogue', lines: [
           { who: 'enzo', text: '(il ouvre la mallette, vérifie, referme) … Tout y est.' },
           { who: 'enzo', text: 'Tu ne m\'as même pas demandé ce qu\'il y avait dedans. J\'aime ça.' },
@@ -7606,7 +7622,7 @@ STEPS.scene = {
     c.snatch = true; const hand = p => p.model && p.model.el && p.model.el[1];
     if (S.case.parent) S.case.parent.remove(S.case); if (hand(S.thief)) hand(S.thief).add(S.case);
     // Guido reste au sol, à côté de chez toi, jusqu'à ce que tu lui rapportes la mallette
-    S.enzo.knock(9999, Math.sin(S.enzo.h) * 1.2, Math.cos(S.enzo.h) * 1.2); S.enzo.getUp = function () { this.state = 'knocked'; this.knockT = 9999; this.vx = this.vz = 0; }; Audio.play('punch'); S.thief.punch = 0.001;
+    S.enzo.knock(9999, Math.sin(S.enzo.h) * 1.2, Math.cos(S.enzo.h) * 1.2); S.enzo.getUp = function () { this.state = 'knocked'; this.knockT = 9999; this.vx = this.vz = 0; }; setTimeout(() => { if (S.enzo && !S.enzo.removed) S.enzo.sitUp = true; }, 1400); Audio.play('punch'); S.thief.punch = 0.001;
     Subs.say([{ who: 'enzo', text: 'HÉ ! MA MALLETTE !', dur: 1.8 }]);
   },
   mount(S, c) {
