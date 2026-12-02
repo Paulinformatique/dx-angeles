@@ -2314,7 +2314,8 @@ async function loadSkins() {
       const clips = {}; for (const c in R.want) if (R.want[c]) clips[c] = bakeRetarget(R.src, R.want[c], sc);
       R.src.rotation.y = 0; R.src.updateMatrixWorld(true);
       if (!clips.walk) { console.warn('skin sans anim', k); return; }
-      sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      // normales nulles (triangles dégénérés) = NaN dans l'éclairage → gros rectangles noirs avec le bloom : on les répare
+      sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const n = o.geometry.attributes.normal; if (n) { for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z); if (!(l > 1e-4)) n.setXYZ(i, 0, 1, 0); else if (Math.abs(l - 1) > 1e-3) n.setXYZ(i, x / l, y / l, z / l); } n.needsUpdate = true; } } });
       Remote.humans[k] = { scene: sc, clips, scale: SKINS[k] / h, minY: b.min.y, recolor: false, rotY: 0, skin: true, handAt: SKIN_HAND[k] || null };
       Assets.log.push('Skin ' + k + ' chargé'); swapSkin(k);
       if (window.__game) window.__game.Remote = Remote;
@@ -8548,8 +8549,8 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
       document.body.appendChild(lab); V.models.push({ m, lab, x, z: c.z });
     });
     const tt = document.createElement('div'); tt.id = 'vitrineT'; tt.style.cssText = 'position:fixed;z-index:30;left:50%;top:12%;transform:translateX(-50%);font:900 30px system-ui;color:#ffd23f;text-shadow:0 2px 6px #000;pointer-events:none'; document.body.appendChild(tt);
-    V.c = c; V.on = true; player.model.root.visible = false; player.lock = true;
-    Cutscene.play([{ from: [0, 1.6, 7.2], to: [0, 1.6, 7.2], look: [0, 1.0, 0], dur: 9999 }], c, () => { });
+    V.c = c; V.on = true; player.model.root.visible = false; player.lock = true; try { timeOfDay = 13.5; } catch (e) { }
+    Cutscene.play([{ from: [0, 1.5, 6.3], to: [0, 1.5, 6.3], look: [0, 0.95, 0], dur: 9999 }], c, () => { });
     document.querySelectorAll('#hud,#minimap,#letterbox').forEach(e => e.style.visibility = 'hidden');
   };
   const _u = Stadium.update;
@@ -8558,7 +8559,7 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
     try {
       if (G.mode !== 'play') return;
       if (!V.on) { if (LIST.every(([k]) => Remote.humans[k]) || (V.wait = (V.wait || 0) + dt) > 25) start(); return; }
-      V.t += dt; const D = 2.2; V.ai = Math.floor(V.t / D) % ANIMS.length; const [a, lbl] = ANIMS[V.ai], k = (V.t % D) / D;
+      V.t += dt; try { timeOfDay = 13.5; } catch (e) { } const D = 2.2; V.ai = Math.floor(V.t / D) % ANIMS.length; const [a, lbl] = ANIMS[V.ai], k = (V.t % D) / D;
       document.getElementById('vitrineT').textContent = lbl;
       for (const o of V.models) {
         const st = { speed: a === 'walk' ? 1.6 : a === 'run' ? 5.5 : 0, punch: a === 'punch' ? (k * 2) % 1 + 0.001 : 0, fight: a === 'fight' || a === 'punch', sit: a === 'sit', lie: a === 'lie' };
