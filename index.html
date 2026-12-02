@@ -4050,7 +4050,7 @@ function reclaimCar(v) {
 const PLACES = {
   spawn: { name: 'Venice', lat: 33.9880, lon: -118.4728 },
   garage: { name: 'Ton garage', lat: 33.9918, lon: -118.4668, icon: 'G', color: '#8dffae' },
-  shop: { name: 'Palmline Customs', lat: 34.0152, lon: -118.4797, icon: '$', color: '#ffd36b' },
+  shop: { name: 'Palmline Customs (garage auto)', lat: 34.0152, lon: -118.4797, icon: '🔧', color: '#ffd36b' },
   hospital: { name: 'Hôpital', lat: 34.0272, lon: -118.4858, icon: 'H', color: '#ff6b6b' },
   police: { name: 'Commissariat', lat: 34.0112, lon: -118.4905, icon: 'P', color: '#4fa3ff' },
   depot: { name: 'Dépôt de livraisons', lat: 34.0012, lon: -118.4822, icon: 'L', color: '#c39bff' },
@@ -4108,7 +4108,7 @@ function openShop() {
   const hpF = v.health / v.C.health, repair = Math.round((1 - hpF) * 450 + (v.deformed ? 60 : 0)), paint = 300 + Wanted.stars * 250;
   const sell = v.kind === 'police' || v.cat === 'police' ? 0 : Math.round(v.C.value * (0.3 + 0.45 * hpF) * (v.owned ? 0.6 : 1));
   const sw = PAINTS.map(c => `<div class="swatch" data-a="paint" data-c="${c}" style="background:${c}"></div>`).join('');
-  openPanel(`<h2>Palmline Customs</h2><p>${v.C.name} · état ${Math.round(hpF * 100)} %${v.reported ? ' · <b style="color:#ff8a8a">signalée volée</b>' : ''}</p>
+  openPanel(`<h2>🔧 ${openShop.where || 'Palmline Customs'}</h2><p>${v.C.name} · état ${Math.round(hpF * 100)} %${v.reported ? ' · <b style="color:#ff8a8a">signalée volée</b>' : ''}</p>
     <h3>Peinture — ${fmtMoney(paint)}</h3><p>Une nouvelle couleur efface le signalement${Wanted.stars ? ' et fait perdre ta trace à la police si elle ne te voit pas' : ''}.</p><div class="row" style="flex-wrap:wrap;margin-top:8px">${sw}</div>
     <button class="btn" data-a="repair" ${repair < 5 ? 'disabled' : ''}>Réparer — ${fmtMoney(repair)}</button>
     <button class="btn" data-a="sell" ${sell ? '' : 'disabled'}>Revendre — ${sell ? fmtMoney(sell) : 'personne n\'en veut'}<small>Le receleur ne pose pas de questions… sauf si la police te colle.</small></button>`,
@@ -8033,7 +8033,7 @@ Phone.open = function (view = 'home') {
     return openPanel(`<div class="phone"><div class="pbar">Service <span>🚨</span></div><div class="pttl">Boulots de service</div><button class="prow" data-a="j" data-k="amb">🚑 Ambulancier — 3 blessés</button><button class="prow" data-a="j" data-k="fire">🚒 Pompier — 3 incendies</button><button class="prow" data-a="j" data-k="vigil">🚓 Justicier — 3 suspects</button><button class="prow" data-a="home">← Accueil</button></div>`, (a, d) => { if (a === 'home') return Phone.open('home'); if (a === 'j') { if (Wanted.stars) return notify('Pas avec la police aux trousses.'); closePanel(); CityJobs.start(d.k); } });
   }
   const r = _phOpen3.call(this, view);
-  if (view === 'home') { const grid = document.querySelector('#panelcard .pgrid'); if (grid && !grid.querySelector('[data-a=photos]')) { grid.insertAdjacentHTML('beforeend', '<button data-a="photos">📷<small>Photos</small></button><button data-a="service">🚨<small>Service</small></button><button data-a="codes">🎮<small>Codes</small></button>'); const prev = $('panelcard').onclick; $('panelcard').onclick = e => { const b = e.target.closest('[data-a]'); if (b && ['photos', 'service', 'codes'].includes(b.dataset.a)) { Audio.play('blip'); return Phone.open(b.dataset.a); } return prev && prev(e); }; } }
+  if (view === 'home') { const grid = document.querySelector('#panelcard .pgrid'); if (grid && !grid.querySelector('[data-a=photos]')) { grid.insertAdjacentHTML('beforeend', '<button data-a="autog">🔧<small>Garage</small></button><button data-a="photos">📷<small>Photos</small></button><button data-a="service">🚨<small>Service</small></button><button data-a="codes">🎮<small>Codes</small></button>'); const prev = $('panelcard').onclick; $('panelcard').onclick = e => { const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'autog') { Audio.play('blip'); closePanel(); return AutoGarage.gps(); } if (b && ['photos', 'service', 'codes'].includes(b.dataset.a)) { Audio.play('blip'); return Phone.open(b.dataset.a); } return prev && prev(e); }; } }
   return r;
 };
 
@@ -8178,10 +8178,76 @@ Shops.storefront = function (S, E) {
   } catch (e) { }
 };
 
+// ---------- garages auto : faciles à trouver, on y entre en voiture ----------
+Object.assign(PLACES, {
+  auto1: { name: 'Kujota Motors (garage auto)', lat: 33.9902, lon: -118.4688, icon: '🔧', color: '#ffd36b' },
+  auto2: { name: 'Ocean Park Auto (garage auto)', lat: 34.0045, lon: -118.4855, icon: '🔧', color: '#ffd36b' },
+  auto3: { name: 'Sunset Body Shop (garage auto)', lat: 34.0160, lon: -118.4625, icon: '🔧', color: '#ffd36b' },
+});
+const AutoGarage = {
+  keys: ['shop', 'auto1', 'auto2', 'auto3'], marks: {},
+  list() { return this.keys.map(k => ({ k, P: PLACES[k], pos: placePos(k) })).filter(o => o.pos); },
+  nearest() { return this.list().filter(o => o.k !== 'plates').sort((a, b) => d2(a.pos.x, a.pos.z, player.x, player.z) - d2(b.pos.x, b.pos.z, player.x, player.z))[0]; },
+  gps() { const g = this.nearest(); if (!g) return notify('Les garages ne sont pas encore chargés.'); HUD.waypoint = { x: g.pos.x, z: g.pos.z }; if (!Missions.active) HUD.gps = { x: g.pos.x, z: g.pos.z }; HUD.routeT = 0; HUD.routeKey = ''; notify('📍 GPS : ' + g.P.name.replace(' (garage auto)', '') + ' (' + Math.round(Math.hypot(g.pos.x - player.x, g.pos.z - player.z)) + ' m)', '#ffd36b'); },
+  update() {
+    // gros panneau 🔧 visible de loin + anneau au sol
+    for (const o of this.list()) {
+      if (this.marks[o.k] || !PLACES[o.k].pos) continue;
+      const g = new THREE.Group(); g.position.set(o.pos.x, 0, o.pos.z);
+      const ic = PLACES[o.k].icon || '🔧', co = PLACES[o.k].color || '#ffd36b'; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(ic, co), depthTest: true, transparent: true })); sp.scale.set(3.2, 3.2, 1); sp.position.y = GROUND_Y + 7; g.add(sp);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.4, 8), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.6 })); pole.position.y = GROUND_Y + 2.7; g.add(pole);
+      g.add(makeRing(co, 4.5, 0.5)); scene.add(g); this.marks[o.k] = g;
+    }
+  },
+};
+const _nearby9 = nearbyInteraction;
+nearbyInteraction = function () {
+  if (!G.inside && !Missions.active) {
+    const pv = player.vehicle;
+    for (const o of AutoGarage.list()) {
+      if (o.k === 'plates' || Math.hypot(player.x - o.pos.x, player.z - o.pos.z) > (pv ? 9 : 5)) continue; const nm = o.P.name.replace(' (garage auto)', '');
+      if (pv) return { label: '🔧 ' + nm + ' : réparer · repeindre · revendre', fn: () => { openShop.where = nm; openShop(); } };
+      if (o.k !== 'shop') return { label: '🔧 ' + nm + ' : viens en voiture pour réparer, repeindre ou revendre', fn: () => notify('Gare-toi dans le cercle jaune avec la voiture.') };
+    }
+    // garages d'occasion (concessionnaires) : on peut aussi vendre sans descendre
+    const D = pv && Shops.list.find(s => s.type === 'dealer' && d2(s.x, s.z, pv.x, pv.z) < 11 * 11);
+    if (D) return { label: '🚘 ' + D.name + ' (occasion) : vendre cette voiture', fn: () => {
+      const c = UsedCars.carOf(pv), wreck = c.hp < 0.25, price = wreck ? UsedCars.scrap(c) : UsedCars.offer(c);
+      openPanel(`<h2>🚘 ${D.name} — reprise</h2><p>${pv.md ? pv.md.name : pv.C.name} · état ${Math.round(c.hp * 100)} % · ${Math.round(c.km / 1000)} 000 km${c.hot ? ' · <b style="color:#ff8a8a">signalée volée (−40 %)</b>' : ''}</p>${wreck ? '' : `<button class="btn" data-a="sell">Vendre — ${fmtMoney(price)}</button>`}<button class="btn" data-a="scrap">🔩 Casse — ${fmtMoney(UsedCars.scrap(c))}</button><p style="font-size:12px;opacity:.7">Pour acheter une occasion, entre dans le magasin à pied.</p>`, a => {
+        if (Wanted.stars) return notify('« Avec les flics dehors ? Non merci. »', '#ff5a3c'); const p = a === 'scrap' ? UsedCars.scrap(c) : price;
+        ejectPlayer(false); pv.remove(); _money0(p, 'vente'); stInc('sold'); Rep.add(30 + p / 40, 'vente'); closePanel(); notify((a === 'scrap' ? '🔩 Partie à la casse : ' : '💵 Vendue : ') + fmtMoney(p), '#8dffae');
+      });
+    } };
+  }
+  return _nearby9();
+};
+
+// ---------- garage louche : fausse plaque + double des clés = la voiture est à toi ----------
+PLACES.plates = { name: 'Lucky 7 (plaques & clés, louche)', lat: 33.9972, lon: -118.4575, icon: '🔑', color: '#c0392b' };
+AutoGarage.keys.push('plates');
+function platePrice(v) { const base = v.md ? carValue(v.md) : Math.round(CATS[v.cat].value * 1.6); return Math.max(300, Math.round(base * 0.18 / 50) * 50); }
+const _nearby10 = nearbyInteraction;
+nearbyInteraction = function () {
+  const pv = player.vehicle, p = placePos('plates');
+  if (pv && p && !G.inside && !Missions.active && Math.hypot(pv.x - p.x, pv.z - p.z) < 9) {
+    if (pv.owned) return { label: '🔑 Lucky 7 : cette voiture est déjà à toi', fn: () => notify('« Elle est déjà en règle… enfin, presque. »') };
+    if (pv.kind === 'police' || pv.cat === 'police') return { label: '🔑 Lucky 7 : « Une voiture de flic ? T\'es malade ! »', fn: () => { } };
+    const price = platePrice(pv);
+    return { label: '🔑 Lucky 7 : fausse plaque + clés (' + fmtMoney(price) + ')', fn: () => openPanel(`<h2>🔑 Lucky 7</h2><p><i>« Pas de questions, pas de facture. Je te pose une plaque propre et je te fais un double des clés. »</i></p><p>${pv.md ? pv.md.name : pv.C.name} — la voiture devient <b>à toi</b> : plus de signalement, la police ne la reprend plus, tu peux la ranger et la revendre au prix normal.</p><button class="btn" data-a="buy">Plaque + clés — ${fmtMoney(price)}</button>`, a => {
+      if (a !== 'buy') return; if (Wanted.stars) return notify('« T\'as les flics au cul, reviens quand c\'est calme. »', '#ff5a3c'); if (save.money < price) return notify('Pas assez d\'argent.', '#ff6b6b');
+      money(-price, 'plaque'); pv.owned = true; pv.stolen = false; pv.reported = false; pv.flagged = false; pv.hot = false; pv.tracker = 0; pv.keep = true; pv.locked = false;
+      const plate = 'DX ' + Math.floor(rnd(100, 999)) + ' ' + String.fromCharCode(65 + Math.floor(rnd(0, 26))) + String.fromCharCode(65 + Math.floor(rnd(0, 26)));
+      pv.plate = plate; stInc('plates_bought'); Rep.add(40, 'plaque'); closePanel(); Audio.play('cash');
+      HUD.big('🔑 VOITURE À TOI', 'Nouvelle plaque : ' + plate, 3.5, '#8dffae');
+    }) };
+  }
+  return _nearby10();
+};
+
 // ---------- boucle ----------
 const _stadUpd5 = Stadium.update;
-Stadium.update = function (dt) { _stadUpd5.call(this, dt); try { if (G.mode !== 'play') return; PoliceHQ.tick(dt); Tow.update(dt); LastPos.update(dt); } catch (e) { if (!Tow.err) { Tow.err = true; console.error('correctifs', e); } } };
-window.__game.PoliceHQ = PoliceHQ; window.__game.LastPos = LastPos; window.__game.Tow = Tow;
+Stadium.update = function (dt) { _stadUpd5.call(this, dt); try { if (G.mode !== 'play') return; PoliceHQ.tick(dt); Tow.update(dt); LastPos.update(dt); if ((AutoGarage.t = (AutoGarage.t || 0) - dt) <= 0) { AutoGarage.t = 3; AutoGarage.update(); } } catch (e) { if (!Tow.err) { Tow.err = true; console.error('correctifs', e); } } };
+window.__game.PoliceHQ = PoliceHQ; window.__game.AutoGarage = AutoGarage; window.__game.LastPos = LastPos; window.__game.Tow = Tow;
 
 addEventListener('pagehide', () => { try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') try { LastPos.t = 0; LastPos.update(0); persist(); } catch (e) { } });
