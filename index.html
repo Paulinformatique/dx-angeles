@@ -394,6 +394,7 @@ const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
 ];
 const CACHE_VER = 'v4';
 const GROUND_Y = 0.15;      // hauteur moyenne chaussée / trottoir
@@ -443,22 +444,13 @@ function ovFetch(url, query, ms) {
     .then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); clearTimeout(to); return j; })
     .finally(() => clearTimeout(to));
 }
-// interroge un miroir ; si rien après 9 s, relance en parallèle sur un autre miroir et garde le premier qui répond
+// interroge les miroirs : d'abord celui qui a marché la dernière fois, sinon tous en même temps (le premier qui répond gagne)
+let ovBest = null;
 async function overpass(query) {
-  if (overpassDown || navigator.onLine === false) throw new Error('hors ligne');
-  const n = OVERPASS.length; const start = ovIdx++ % n; let lastErr;
-  for (let round = 0; round < 2; round++) {
-    const a = OVERPASS[(start + round) % n], b = OVERPASS[(start + round + 1) % n];
-    try {
-      return await new Promise((res, rej) => {
-        let pending = 0, hedged = false;
-        const go = u => { pending++; ovFetch(u, query, 30000).then(res, e => { pending--; lastErr = e; if (!hedged) { hedged = true; go(b); } else if (!pending) rej(e); }); };
-        go(a); setTimeout(() => { if (!hedged) { hedged = true; go(b); } }, 9000);
-      });
-    } catch (e) { if (e && e.name === 'TypeError' && round === 0 && /fetch/i.test(e.message)) break; await sleep(800); }
-  }
-  overpassDown = true; setTimeout(() => overpassDown = false, 45000);
-  throw lastErr || new Error('overpass');
+  if (navigator.onLine === false) throw new Error('hors ligne');
+  const race = list => new Promise((res, rej) => { let left = list.length, err; for (const u of list) ovFetch(u, query, 40000).then(j => { ovBest = u; res(j); }, e => { err = e; if (--left === 0) rej(err); }); });
+  if (ovBest) { try { return await ovFetch(ovBest, query, 30000); } catch (e) { ovBest = null; } }
+  try { return await race(OVERPASS); } catch (e) { overpassDown = true; setTimeout(() => overpassDown = false, 20000); throw e; }
 }
 
 // =====================================================================
