@@ -446,10 +446,10 @@ function ovFetch(url, query, ms) {
 }
 // interroge les miroirs : d'abord celui qui a marché la dernière fois, sinon tous en même temps (le premier qui répond gagne)
 let ovBest = null;
-async function overpass(query) {
+async function overpass(query, ms = 40000) {
   if (navigator.onLine === false) throw new Error('hors ligne');
-  const race = list => new Promise((res, rej) => { let left = list.length, err; for (const u of list) ovFetch(u, query, 40000).then(j => { ovBest = u; res(j); }, e => { err = e; if (--left === 0) rej(err); }); });
-  if (ovBest) { try { return await ovFetch(ovBest, query, 30000); } catch (e) { ovBest = null; } }
+  const race = list => new Promise((res, rej) => { let left = list.length, err; for (const u of list) ovFetch(u, query, ms).then(j => { ovBest = u; res(j); }, e => { err = e; if (--left === 0) rej(err); }); });
+  if (ovBest) { try { return await ovFetch(ovBest, query, Math.min(ms, 30000)); } catch (e) { ovBest = null; } }
   try { return await race(OVERPASS); } catch (e) { overpassDown = true; setTimeout(() => overpassDown = false, 20000); throw e; }
 }
 
@@ -1556,8 +1556,8 @@ async function loadTile(T) {
   let data = await Cache.get(CACHE_VER + ':t:' + T.id), src = 'cache';
   if (!data) {
     // les vraies rues d'abord : plusieurs essais (les serveurs OSM saturent parfois) avant le plan de secours
-    for (let k = 0; k < 3 && !data; k++) {
-      try { if (k) { overpassDown = false; await sleep(k === 1 ? 2500 : 7000); } const j = await overpass(tileQuery(T.bb)); data = compactOSM(j); src = 'osm'; Cache.set(CACHE_VER + ':t:' + T.id, data); } catch (e) { }
+    for (let k = 0; k < 2 && !data; k++) {
+      try { if (k) { overpassDown = false; await sleep(3000); } const j = await fetchTileOSM(T.bb); data = compactOSM(j); src = 'osm'; Cache.set(CACHE_VER + ':t:' + T.id, data); } catch (e) { }
     }
     if (!data) { data = proceduralTile(T.bb); src = 'proc'; T.fake = true; MapFix.add(T); }
   }
@@ -1582,7 +1582,7 @@ const MapFix = {
     try {
       for (const T of [...this.list]) {
         if (T.fixed) continue;
-        try { overpassDown = false; const j = await overpass(tileQuery(T.bb)); const d = compactOSM(j); await Cache.set(CACHE_VER + ':t:' + T.id, d); T.fixed = true; } catch (e) { }
+        try { overpassDown = false; const j = await fetchTileOSM(T.bb); const d = compactOSM(j); await Cache.set(CACHE_VER + ':t:' + T.id, d); T.fixed = true; } catch (e) { }
         await sleep(3000);
       }
     } finally { this.busy = false; }
@@ -1597,12 +1597,27 @@ const MapFix = {
     for (const [ty, tx] of all) {
       const id = ty + ':' + tx; if (Tiles.map.get(id) && Tiles.map.get(id).src === 'osm') continue;
       try { if (await Cache.get(CACHE_VER + ':t:' + id)) continue; } catch (e) { }
-      try { const j = await overpass(tileQuery(tileBB(ty, tx))); await Cache.set(CACHE_VER + ':t:' + id, compactOSM(j)); } catch (e) { }
+      try { const j = await fetchTileOSM(tileBB(ty, tx)); await Cache.set(CACHE_VER + ':t:' + id, compactOSM(j)); } catch (e) { }
       await sleep(4000);
     }
   },
 };
 setTimeout(() => { try { MapFix.prefetch(); } catch (e) { } }, 60000);
+
+// une tuile entière d'un coup ; si les serveurs saturent, on la demande en 4 morceaux plus légers et on recolle
+let ovSplit = false;
+async function fetchTileOSM(bb) {
+  if (!ovSplit) { try { return await overpass(tileQuery(bb), 20000); } catch (e) { } }
+  const ms = (bb.s + bb.n) / 2, mw = (bb.w + bb.e) / 2, parts = [{ s: bb.s, w: bb.w, n: ms, e: mw }, { s: bb.s, w: mw, n: ms, e: bb.e }, { s: ms, w: bb.w, n: bb.n, e: mw }, { s: ms, w: mw, n: bb.n, e: bb.e }];
+  const seen = new Set(), els = [];
+  for (const q of parts) {
+    let j = null; for (let k = 0; k < 2 && !j; k++) { try { overpassDown = false; j = await overpass(tileQuery(q), 30000); } catch (e) { await sleep(1500); } }
+    if (!j) throw new Error('overpass (morceaux)');
+    for (const el of j.elements || []) { const key = el.type + el.id; if (seen.has(key)) continue; seen.add(key); els.push(el); }
+  }
+  ovSplit = true; setTimeout(() => ovSplit = false, 300000); // les serveurs saturent : on reste en petits morceaux un moment
+  return { elements: els };
+}
 // ==== 04_models.js ====
 
 // =====================================================================
