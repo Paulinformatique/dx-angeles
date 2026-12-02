@@ -2277,6 +2277,7 @@ function prepHumans(mi, rp, so) {
   if (!so) return;
   const src = so.scene; const clipOf = n => so.animations.find(a => a.name === n);
   const want = { idle: clipOf('Idle'), walk: clipOf('Walk'), run: clipOf('Run') };
+  Remote.rtSrc = { src, want }; setTimeout(() => loadSkins(), 0);
   const prep = (g, key, height, recolor) => {
     if (!g) return; const sc = g.scene;
     const b = new THREE.Box3().setFromObject(sc); const h = b.getSize(new THREE.Vector3()).y || 1;
@@ -2291,6 +2292,29 @@ function prepHumans(mi, rp, so) {
   prep(mi, 'michelle', 1.68, false);
   prep(rp, 'rpm', 1.8, true);
   prep(so, 'soldier', 1.82, false);
+}
+
+// ---------- skins uniques (modèles .glb riggés : Guido, le voleur, les gangsters, le vieux) ----------
+const SKINS = { guido: 1.84, thief: 1.78, gang: 1.8, joseph: 1.88 };
+async function loadSkins() {
+  const R = Remote.rtSrc; if (!R || Remote.skinsLoading) return; Remote.skinsLoading = true;
+  for (const k in SKINS) {
+    try {
+      const r = await fetch('skins/' + k + '.txt', { cache: 'force-cache' }); if (!r.ok) continue;
+      const s = (await r.text()).replace(/\s+/g, ''); const raw = atob(s); const bin = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+      const g = await new Promise((res, rej) => gltfL().parse(bin.buffer, '', res, rej));
+      const sc = g.scene; const b = new THREE.Box3().setFromObject(sc); const h = b.getSize(new THREE.Vector3()).y || 1;
+      R.src.rotation.y = Math.PI; R.src.updateMatrixWorld(true);
+      const clips = {}; for (const c in R.want) if (R.want[c]) clips[c] = bakeRetarget(R.src, R.want[c], sc);
+      R.src.rotation.y = 0; R.src.updateMatrixWorld(true);
+      if (!clips.walk) { console.warn('skin sans anim', k); continue; }
+      sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      Remote.humans[k] = { scene: sc, clips, scale: SKINS[k] / h, minY: b.min.y, recolor: false, rotY: 0, skin: true };
+      Assets.log.push('Skin ' + k + ' chargé');
+      if (typeof onSkinReady === 'function') onSkinReady(k);
+    } catch (e) { console.warn('skin', k, e); }
+  }
 }
 const OUTFIT = ['#2c3e50', '#c0392b', '#ecf0f1', '#27ae60', '#8e44ad', '#f39c12', '#16a085', '#34495e', '#d35400', '#7f8c8d', '#1abc9c', '#e84393'];
 class RealHuman {
@@ -2316,6 +2340,11 @@ class RealHuman {
       if (o.h) this.model.scale.multiplyScalar(o.h);
     }
     if (o.hairTint) this.model.traverse(m => { if (m.isMesh && m.material && /Hair|Beard|Eyebrow/i.test((m.material.name || '') + (m.name || ''))) { m.material = m.material.clone(); m.material.color.set(o.hairTint); } });
+    if (o.tint) this.model.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.lerp(new THREE.Color(o.tint), o.tintK || 0.35); } });
+    if (A.skin) { // une « main » comme les persos procéduraux (pour tenir la mallette)
+      let hb = null; this.model.traverse(b => { if (b.isBone && /RightHand$/.test(b.name)) hb = b; });
+      if (hb) { this.handBone = hb; this.holder = new THREE.Group(); this.root.add(this.holder); this.el = [null, this.holder]; }
+    }
     this.mixer = new THREE.AnimationMixer(this.model); this.act = {};
     for (const k in A.clips) if (A.clips[k]) this.act[k] = this.mixer.clipAction(A.clips[k]);
     this.cur = null; this.play('idle'); this.acc = 0; this.punchT = 0; this.mixer.update(Math.random() * 2);
@@ -2335,10 +2364,12 @@ class RealHuman {
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
     if (!far || this.acc > 0.1) { this.mixer.update(this.acc); this.acc = 0; }
+    if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); }
   }
 }
 function makeHumanModel(kind, look = {}) {
   const H = Remote.humans;
+  if (look && look.skin3d && H[look.skin3d]) return new RealHuman(look.skin3d, { noTint: true, tint: look.tint, tintK: look.tintK });
   if (kind === 'player' && H.michelle) return new RealHuman('michelle');
   if (kind === 'swat' && H.soldier) return new RealHuman('soldier');
   if (kind === 'cop' && H.rpm) return new RealHuman('rpm', { top: '#1f3158', bottom: '#141d33', cop: true });
@@ -6908,9 +6939,9 @@ const GANGS = [
 for (const g of GANGS) PLACES['gang_' + g.id] = { name: g.name + ' (QG)', lat: g.lat, lon: g.lon, icon: '✪', color: g.col, noRing: true };
 // des tenues qu'on reconnaît de loin
 const GANG_LOOK = {
-  vipers: () => ({ shirt: '#1fbf5f', pants: '#101010', hairStyle: 'cap', capColor: '#101010', bandana: '#101010', chain: '#ffd700', tank: true, jacket: false, shoes: '#1fbf5f', glasses: false }),
-  kings: () => ({ shirt: '#3a1257', jacket: '#9b59b6', pants: '#161616', hairStyle: pick(['short', 'bald']), headband: '#ffd700', chain: '#ffd700', glasses: true, number: pick(['K', 'K', '♛']), shoes: '#ffffff', tank: false }),
-  canal: () => ({ shirt: '#f4f4f4', pants: '#2b3a55', hairStyle: pick(['bald', 'short']), bandana: '#ff8c1a', headband: '#ff8c1a', tank: true, jacket: false, shoes: '#ff8c1a', glasses: false }),
+  vipers: () => ({ skin3d: 'gang', tint: '#1fbf5f', tintK: 0.3, shirt: '#1fbf5f', pants: '#101010', hairStyle: 'cap', capColor: '#101010', bandana: '#101010', chain: '#ffd700', tank: true, jacket: false, shoes: '#1fbf5f', glasses: false }),
+  kings: () => ({ skin3d: 'gang', tint: '#9b59b6', tintK: 0.3, shirt: '#3a1257', jacket: '#9b59b6', pants: '#161616', hairStyle: pick(['short', 'bald']), headband: '#ffd700', chain: '#ffd700', glasses: true, number: pick(['K', 'K', '♛']), shoes: '#ffffff', tank: false }),
+  canal: () => ({ skin3d: 'gang', tint: '#ff8c1a', tintK: 0.3, shirt: '#f4f4f4', pants: '#2b3a55', hairStyle: pick(['bald', 'short']), bandana: '#ff8c1a', headband: '#ff8c1a', tank: true, jacket: false, shoes: '#ff8c1a', glasses: false }),
 };
 const Gangs = {
   t: 0, warned: {},
@@ -7237,7 +7268,7 @@ PLACES.cristiano = { name: 'Parking de la Famille (Cristiano)', lat: 34.0158, lo
 PLACES.famille = { name: 'Garage de la Famille DX', lat: 34.0178, lon: -118.4776 };
 const ENZO_LOOK_OLD = { female: false, skin: '#c99a6e', shirt: '#f2f2f2', jacket: '#141414', pants: '#141414', hairStyle: 'short', hair: '#1b1b1b', beard: true, glasses: true, shoes: '#3a2416', chain: '#ffd700', tank: false };
 // Guido : chapeau noir, costume noir, lunettes noires, gants noirs… et pas de pantalon : claquettes-chaussettes
-const ENZO_LOOK = { female: false, skin: '#c99a6e', shirt: '#111111', jacket: '#0b0b0b', longSleeves: true, pants: '#151515', noPants: true, hairStyle: 'hat', hatColor: '#0b0b0b', hair: '#1b1b1b', glasses: true, gloves: '#0b0b0b', socks: '#f2f2f2', shoes: '#111111', beard: true, tank: false };
+const ENZO_LOOK = { skin3d: 'guido', female: false, skin: '#c99a6e', shirt: '#111111', jacket: '#0b0b0b', longSleeves: true, pants: '#151515', noPants: true, hairStyle: 'hat', hatColor: '#0b0b0b', hair: '#1b1b1b', glasses: true, gloves: '#0b0b0b', socks: '#f2f2f2', shoes: '#111111', beard: true, tank: false };
 const GUARD_LOOK = { female: false, shirt: '#111111', jacket: '#1d1d1d', pants: '#111111', hairStyle: 'bald', glasses: true, beard: false, shoes: '#111111', tank: false };
 function furnCount() { return FURN.filter(f => ownedFurn(f.id)).length; }
 function npc(x, z, look, h) { const p = new Ped(x, z, { kind: 'npc', look }); p.keep = true; hold(p); if (h != null) p.h = h; return p; }
@@ -7319,7 +7350,7 @@ const Story = {
           S.case = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x3a2416, roughness: 0.5 }));
           const hand = p => p.model && p.model.el && p.model.el[1]; if (hand(S.enzo)) { S.case.position.set(0, -0.48, 0); hand(S.enzo).add(S.case); }
           const tw = walkSpot(w.x, w.z, 5, 8) || { x: w.x + 6, z: w.z };
-          S.thief = new Ped(tw.x, tw.z, { kind: 'npc', look: { female: false } }); S.thief.keep = true; S.thief.state = 'scripted';
+          S.thief = new Ped(tw.x, tw.z, { kind: 'npc', look: { female: false, skin3d: 'thief' } }); S.thief.keep = true; S.thief.state = 'scripted';
           const ms = roadSpot(w.x, w.z, 8, 22, 1) || { x: w.x + 9, z: w.z, h: 0 };
           S.moto = new Vehicle('moto', ms.x, ms.z, ms.h, { kind: 'abandoned', locked: false, color: '#e63946', keep: true });
           const cs = roadSpot(player.x, player.z, 3, 16, 1); S.car = new Vehicle('compact', cs ? cs.x : D.x + 6, cs ? cs.z : D.z, cs ? cs.h : 0, { kind: 'abandoned', owned: true, locked: false, keep: true, color: '#111111', fuel: 1 });
@@ -7403,7 +7434,7 @@ const Story = {
           { who: 'enzo', text: 'Si les flics tombent dessus, on tombe tous. Ramène-le-moi avant l\'aube. C\'est ça, ton épreuve.' },
           { who: 'enzo', text: 'Commence par Paco, l\'indic du Santa Monica Pier. Il traîne vers la grande roue. Il sait tout, il vend tout.' },
         ] },
-        { type: 'fn', fn: () => { for (const k in prev) if (prev[k] && !prev[k].removed && prev[k].remove) { prev[k].keep = false; if (prev[k].flee) prev[k].flee(player.x, player.z, 3); } S.paco = spawnNear('wheel', { female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true, glasses: false, jacket: false, tank: false }); Missions.active.S = S; } },
+        { type: 'fn', fn: () => { for (const k in prev) if (prev[k] && !prev[k].removed && prev[k].remove) { prev[k].keep = false; if (prev[k].flee) prev[k].flee(player.x, player.z, 3); } S.paco = spawnNear('wheel', { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true, glasses: false, jacket: false, tank: false }); Missions.active.S = S; } },
         // 1. l'indic
         { type: 'goto', dyn: () => S.paco, radius: 2.6, onFoot: true, text: '1/5 — Trouve Paco, l\'indic du Santa Monica Pier (près de la grande roue), à pied' },
         { type: 'fn', fn: () => face(S.paco, player.x, player.z) },
