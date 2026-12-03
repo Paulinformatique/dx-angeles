@@ -479,10 +479,14 @@ function addWallSeg(x1, z1, x2, z2, h) {
   const ix0 = Math.floor(Math.min(x1, x2) / C), ix1 = Math.floor(Math.max(x1, x2) / C);
   const iz0 = Math.floor(Math.min(z1, z2) / C), iz1 = Math.floor(Math.max(z1, z2) / C);
   for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) gridCell(World.segGrid, gkey(ix, iz)).s.push(s);
+  if (WALL_REC) WALL_REC.push(s);
 }
+// enregistrer des murs pour pouvoir les retirer plus tard (ex. la maison qui doit changer de terrain)
+let WALL_REC = null;
+function removeWalls(list) { const C = World.CELL; for (const s of list || []) { if (s._post) { const a = gridCell(World.segGrid, gkey(Math.floor(s.x / C), Math.floor(s.z / C))).c, i = a.indexOf(s); if (i >= 0) a.splice(i, 1); continue; } const ix0 = Math.floor(Math.min(s.x1, s.x2) / C), ix1 = Math.floor(Math.max(s.x1, s.x2) / C), iz0 = Math.floor(Math.min(s.z1, s.z2) / C), iz1 = Math.floor(Math.max(s.z1, s.z2) / C); for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) { const a = gridCell(World.segGrid, gkey(ix, iz)).s, i = a.indexOf(s); if (i >= 0) a.splice(i, 1); } } }
 function addPost(x, z, r, kind) {
   const C = World.CELL; const o = { x, z, r, st: 0, kind };
-  gridCell(World.segGrid, gkey(Math.floor(x / C), Math.floor(z / C))).c.push(o);
+  gridCell(World.segGrid, gkey(Math.floor(x / C), Math.floor(z / C))).c.push(o); o._post = true; if (WALL_REC) WALL_REC.push(o);
   return o;
 }
 // pousse un cercle hors des murs ; renvoie la normale de la plus forte pénétration
@@ -5263,10 +5267,23 @@ const House = Object.assign(Object.create(Room), {
     }
     return best;
   },
+  // un bâtiment OSM chargé après coup est-il en train de traverser la parcelle ?
+  lotBlocked(L) {
+    const W = 22, D = 12, nx = -L.fx, nz = -L.fz, ux = -nz, uz = nx;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const qx = L.cx + ux * i * W / 4 + nx * j * D / 4, qz = L.cz + uz * i * W / 4 + nz * j * D / 4; if (this.insideBuilding(qx, qz)) return true; }
+    return false;
+  },
+  validateLot() {
+    if (!this.lot || !this.ext || (G.inside && Indoor === this)) return;
+    if (!this.lotBlocked(this.lot)) return;
+    scene.remove(this.ext); this.ext = null; removeWalls(this.extSegs); this.extSegs = []; this.lot = null; save.homeLot = null;
+    const nl = this.findLot(); if (!nl) return; this.lot = nl; save.homeLot = nl; persist(); this.extTier = -1; this.buildExterior();
+    notify('🏠 Ta maison était coincée entre des immeubles : elle a été replacée sur un terrain libre (GPS → Chez moi).', '#7fd4ff');
+  },
   buildExterior() {
-    if (!this.lot) { this.lot = this.findLot(); if (!this.lot) return false; }
+    if (!this.lot) { const S = save.homeLot; this.lot = S && isFinite(S.cx) && !this.lotBlocked(S) ? S : this.findLot(); if (!this.lot) return false; save.homeLot = this.lot; persist(); }
     const L = this.lot, tier = this.tier; if (this.ext && this.extTier === tier) return true;
-    if (this.ext) scene.remove(this.ext);
+    if (this.ext) scene.remove(this.ext); removeWalls(this.extSegs); WALL_REC = this.extSegs = [];
     const g = new THREE.Group(); g.position.set(L.cx, GROUND_Y, L.cz); g.rotation.y = Math.atan2(L.fx, L.fz); scene.add(g); this.ext = g; this.extTier = tier;
     const og = this.group, oO = this.O, oT = this.T; const hg = new THREE.Group(); hg.position.x = -3.5; g.add(hg); this.group = hg; this.T = null; this.O = { x: 0, z: 0 }; let OX = -3.5;
     const yaw = g.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), W2 = (x, z) => ({ x: L.cx + x * c + z * s, z: L.cz - x * s + z * c });
@@ -5312,6 +5329,7 @@ const House = Object.assign(Object.create(Room), {
     // point d'entrée = devant la porte ; garage = devant la porte du garage
     const d = W2(doorX - 3.5, wallZ + 1.1); const P = PLACES.home; P.pos = { x: d.x, z: d.z }; P.h = Math.atan2(L.fx, L.fz); P.door = d;
     const gp = W2(gx, -1.2 + gd / 2 + 3.2), GP = PLACES.garage; GP.pos = { x: gp.x, z: gp.z }; GP.h = P.h; GP.noRing = true; GP.name = 'Ton garage (' + garageCap() + (garageCap() > 1 ? ' places)' : ' place)'); if (GP.marker) { scene.remove(GP.marker); GP.marker = null; }
+    WALL_REC = null;
     return true;
   },
   winMats: [],
@@ -6034,7 +6052,7 @@ async function boot() {
   buildPropGeos(); initSignals(); Particles.init(); Skids.init(); Tracers.init(); ObjMarker.init(); makePlayerModel(); Ferris.build();
   const L0 = save.lastPos, resume = !!(L0 && save.story && save.story.ch1 >= 1 && isFinite(L0.x));
   const sp = resume ? { x: L0.x, z: L0.z } : ll2w(PLACES.spawn.lat, PLACES.spawn.lon); player.x = sp.x; player.z = sp.z;
-  Tiles.onBuilt.push(() => { snapPlaces(); placePendingSignals(); Shops.scan(); if (!House.ext && booted) House.buildExterior(); for (const k of ['bank1', 'bank2', 'base']) { const P = PLACES[k]; if (P.pos && !P.lab) { P.lab = true; Guards.label(P); } } });
+  Tiles.onBuilt.push(() => { snapPlaces(); placePendingSignals(); Shops.scan(); if (!House.ext && booted) House.buildExterior(); else if (House.ext) try { House.validateLot(); } catch (e) { } for (const k of ['bank1', 'bank2', 'base']) { const P = PLACES[k]; if (P.pos && !P.lab) { P.lab = true; Guards.label(P); } } });
   Tiles.coastP = loadCoast().catch(e => console.warn('côte', e));
   const need = requestTilesAround(sp.x, sp.z, 300);
   requestTilesAround(sp.x, sp.z, 650); // le reste se précharge derrière
@@ -10448,6 +10466,7 @@ const StreetPark = {
 const _stadPark = Stadium.update;
 Stadium.update = function (dt) { _stadPark.call(this, dt); try { if (G.mode === 'play') StreetPark.update(dt); } catch (e) { if (!StreetPark.err) { StreetPark.err = true; console.error('street park', e); } } };
 window.__game.StreetPark = StreetPark;
+window.__game.House = House; window.__game.World = World;
 </script>
 </body>
 </html>
