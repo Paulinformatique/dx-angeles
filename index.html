@@ -484,6 +484,8 @@ function addWallSeg(x1, z1, x2, z2, h) {
 // enregistrer des murs pour pouvoir les retirer plus tard (ex. la maison qui doit changer de terrain)
 let WALL_REC = null;
 function removeWalls(list) { const C = World.CELL; for (const s of list || []) { if (s._post) { const a = gridCell(World.segGrid, gkey(Math.floor(s.x / C), Math.floor(s.z / C))).c, i = a.indexOf(s); if (i >= 0) a.splice(i, 1); continue; } const ix0 = Math.floor(Math.min(s.x1, s.x2) / C), ix1 = Math.floor(Math.max(s.x1, s.x2) / C), iz0 = Math.floor(Math.min(s.z1, s.z2) / C), iz1 = Math.floor(Math.max(s.z1, s.z2) / C); for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) { const a = gridCell(World.segGrid, gkey(ix, iz)).s, i = a.indexOf(s); if (i >= 0) a.splice(i, 1); } } }
+// un point est-il sur la chaussée d'une route (avec une petite marge) ?
+function onRoad(x, z, m = 0.35) { const ne = nearestEdge(x, z, e => e.drive, 25); return !!(ne && ne.d < (ne.e.w || 8) / 2 + m); }
 function addPost(x, z, r, kind) {
   const C = World.CELL; const o = { x, z, r, st: 0, kind };
   gridCell(World.segGrid, gkey(Math.floor(x / C), Math.floor(z / C))).c.push(o); o._post = true; if (WALL_REC) WALL_REC.push(o);
@@ -1281,8 +1283,8 @@ function buildTile(T, data) {
           RB.curb.strip(Q, w / 2, w / 2, yr, 0.2, 1 / 4); RB.curb.strip(Q, -w / 2, -w / 2, 0.2, yr, 1 / 4);
           RB.curb.strip(Q, w / 2 + sw, w / 2 + sw, 0.2, 0, 1 / 4); RB.curb.strip(Q, -w / 2 - sw, -w / 2 - sw, 0, 0.2, 1 / 4);
           const L = polyLen(Q); const Rr = srand(hash01(typeof r.id === 'number' ? r.id + i : i) * 1e6);
-          if (L > 25 && Rr() < 0.5) { const p = pointAt(Q, 3, (Rr() < 0.5 ? 1 : -1) * (w / 2 + 0.55)); hydr.push({ x: p.x, z: p.z, r: Rr() * TAU }); }
-          if (L > 40 && info.cls >= 3 && Rr() < 0.4) { const p = pointAt(Q, L * Rr(), (Rr() < 0.5 ? 1 : -1) * (w / 2 + 0.6)); trash.push({ x: p.x, z: p.z, r: Rr() * TAU }); }
+          if (L > 25 && Rr() < 0.5) { const p = pointAt(Q, 3, (Rr() < 0.5 ? 1 : -1) * (w / 2 + 0.55)); if (!onRoad(p.x, p.z)) hydr.push({ x: p.x, z: p.z, r: Rr() * TAU }); }
+          if (L > 40 && info.cls >= 3 && Rr() < 0.4) { const p = pointAt(Q, L * Rr(), (Rr() < 0.5 ? 1 : -1) * (w / 2 + 0.6)); if (!onRoad(p.x, p.z)) trash.push({ x: p.x, z: p.z, r: Rr() * TAU }); }
         }
         if (info.cls >= 2) {
           if (!r.ow && info.mark === 'major') { RB.markY.strip(Q, 0.09, 0.21, ym, ym, 1 / 6); RB.markY.strip(Q, -0.21, -0.09, ym, ym, 1 / 6); }
@@ -1353,7 +1355,7 @@ function buildTile(T, data) {
       while (lampy && nextL < acc + L) {
         const t = (nextL - acc) / L; const bx = x0 + (x1 - x0) * t, bz = z0 + (z1 - z0) * t;
         const off = w / 2 + 1.1; const x = bx + lx * off * lampSide, z = bz + lz * off * lampSide;
-        if (isLand(x, z) && !collideCircle({ x, z }, 0.8, true)) {
+        if (isLand(x, z) && !collideCircle({ x, z }, 0.8, true) && !onRoad(x, z, 0.5)) {
           const ux = -lx * lampSide, uz = -lz * lampSide; lamps.push({ x, z, a: Math.atan2(-uz, ux), hx: x + ux * 2.1, hz: z + uz * 2.1 });
         }
         lampSide = -lampSide; nextL += 30 + R() * 8;
@@ -1363,7 +1365,7 @@ function buildTile(T, data) {
   }
   // arbres OSM
   for (let i = 0; i < data.t.length; i += 2) {
-    const w = ll2w(data.t[i], data.t[i + 1]); if (!isLand(w.x, w.z) || collideCircle({ x: w.x, z: w.z }, 0.8, true)) continue;
+    const w = ll2w(data.t[i], data.t[i + 1]); if (!isLand(w.x, w.z) || collideCircle({ x: w.x, z: w.z }, 0.8, true) || onRoad(w.x, w.z, 0.6)) continue;
     const r = hash01(i * 7 + w.x);
     if (r < 0.6) palms.push({ x: w.x, z: w.z, h: 8 + r * 20, r: r * 40, s: 0.9 + r * 0.3 }); else trees.push({ x: w.x, z: w.z, h: 3 + r * 2, r: r * 9, s: 2.2 + r * 1.5 });
   }
@@ -6571,7 +6573,7 @@ const Radars = {
       if (Shops.hash(i * 31, j * 17) % 3) continue; // pas partout
       const ne = nearestEdge(cx, cz, e => e.drive && e.cls >= 4, 300); if (!ne) continue;
       const e = ne.e, ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len, off = (e.w || 12) / 2 + 1.2, x = ne.px + uz * off, z = ne.pz - ux * off;
-      if (!isLand(x, z) || !inOpenArea(x, z)) continue;
+      if (!isLand(x, z) || !inOpenArea(x, z) || onRoad(x, z, 0.5)) continue;
       const g = new THREE.Group(); g.position.set(x, GROUND_Y, z); g.rotation.y = Math.atan2(-ux, -uz); scene.add(g);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.6, roughness: 0.4 })); pole.position.y = 1.7; g.add(pole);
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.7), new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.5 })); box.position.set(0, 3.5, 0); g.add(box);
@@ -10672,6 +10674,7 @@ const Billboards = {
       const ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len, sd = hs & 8 ? 1 : -1, nx = uz * sd, nz = -ux * sd, off = (e.w || 10) / 2 + 4.5;
       const t = 0.3 + ((hs >>> 5) % 40) / 100, x = e.a.x + (e.b.x - e.a.x) * t + nx * off, z = e.a.z + (e.b.z - e.a.z) * t + nz * off;
       if (!isLand(x, z) || !inOpenArea(x, z) || House.insideBuilding(x, z) || collideCircle({ x, z }, 1.6, true) || nearestEdge(x, z, null, 3)) continue;
+      { const gr = new THREE.Vector3(); let bad = false; for (const px of [-2.2, 0, 2.2]) { const a = Math.atan2(-nx, -nz); if (onRoad(x + px * Math.cos(a), z - px * Math.sin(a), 1.0)) bad = true; } if (bad) continue; }
       if (this.list.some(b => d2(b.x, b.z, x, z) < 160 * 160)) continue;
       if (House.lot && Math.hypot(x - House.lot.cx, z - House.lot.cz) < 20) continue;
       const g = new THREE.Group(); g.position.set(x, GROUND_Y, z); g.rotation.y = Math.atan2(-nx, -nz) + (hs & 16 ? 0.35 : -0.35);
@@ -10728,6 +10731,17 @@ const _stadW3 = Stadium.update;
 Stadium.update = function (dt) { _stadW3.call(this, dt); try { if (G.mode !== 'play') return; PokeCenter.update(dt); Billboards.update(); BeachBalls.update(dt); } catch (e) { if (!PokeCenter.err) { PokeCenter.err = true; console.error('monde3', e); } } };
 Object.assign(window.__game, { PokeCenter, Plush, Billboards, BeachBalls, Props });
 Object.assign(window.__game, { CustomCars, Assets, prepConcept });
+// les objets de rue posés avant que la route d'à côté soit chargée : on retire ceux qui finissent sur la chaussée
+const PostSweep = {
+  kinds: new Set(['lamp', 'hydrant', 'trash', 'tree', 'palm', 'radar']),
+  run() {
+    const G0 = World.segGrid; if (!G0) return; let n = 0;
+    for (const c of G0.values ? G0.values() : Object.values(G0)) { const a = c && c.c; if (!a) continue; for (let i = a.length - 1; i >= 0; i--) { const o = a[i]; if (this.kinds.has(o.kind) && onRoad(o.x, o.z, 0.15)) { a.splice(i, 1); n++; } } }
+    return n;
+  },
+};
+Tiles.onBuilt.push(() => { try { PostSweep.run(); } catch (e) { } });
+window.__game.PostSweep = PostSweep;
 </script>
 </body>
 </html>
