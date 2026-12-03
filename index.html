@@ -4992,6 +4992,7 @@ const FURN = [
   { id: 'bath', name: 'Salle de bain neuve', price: 1200 },
   { id: 'hall', name: 'Meuble d\'entrée + portemanteau', price: 250 },
   { id: 'desk', name: 'Bureau + ordinateur', price: 1100, big: true },
+  { id: 'safe', name: 'Coffre-fort (ton argent à l\'abri)', price: 1800, desc: 'L\'argent dedans ne se perd jamais (K.O., arrestation…)' },
 ];
 const HOMES = [
   { tier: 0, name: 'Studio miteux', price: 0 },
@@ -5104,8 +5105,8 @@ const House = Object.assign(Object.create(Room), {
   },
   // emplacements des meubles selon le logement : [x, z, rotation]
   LAYOUT: [
-    { mattress: [-3.3, -2.2, 0], bed: [-3.3, -2.2, 0], nightstand: [-1.85, -3.0, 0], kitchen: [-0.2, -3.15, 0], fridge: [1.5, -3.15, 0], wardrobe: [3.95, 1.5, -Math.PI / 2], sofa: [1.2, 1.0, 0], coffee: [1.2, 2.15, 0], tv: [1.2, 3.15, Math.PI], shelf: [-4.25, 2.0, Math.PI / 2], lamp: [3.9, 3.0, 0], plants: [[-4.0, -0.9], [-1.4, 3.0]], art: [-4.42, 0.3, Math.PI / 2], neon: [-0.2, -3.42, 0], dining: [-2.6, 0.6, 0], bath: [3.4, -2.0, 0], hall: [-1.5, 3.2, Math.PI] },
-    { mattress: [6.8, -4.5, 0], bed: [6.8, -4.5, 0], nightstand: [6.8, -5.5, 0], kitchen: [-6.5, -5.6, 0], fridge: [-4.7, -5.55, 0], wardrobe: [6.4, 0.6, Math.PI], sofa: [0, -1.2, Math.PI], coffee: [-0.4, -3.0, 0], tv: [-0.4, -5.6, 0], shelf: [-3.7, 1.6, Math.PI / 2], lamp: [3.4, -0.3, 0], plants: [[3.4, 5.3], [-3.4, -5.4], [-8.4, 5.3]], art: [3.87, 2.6, -Math.PI / 2], neon: [-0.4, -5.88, 0], dining: [-6.6, -1.8, 0], bath: [7.0, 4.2, 0], hall: [-8.4, 2.0, Math.PI / 2], desk: [8.5, -1.6, -Math.PI / 2] },
+    { mattress: [-3.3, -2.2, 0], bed: [-3.3, -2.2, 0], nightstand: [-1.85, -3.0, 0], kitchen: [-0.2, -3.15, 0], fridge: [1.5, -3.15, 0], wardrobe: [3.95, 1.5, -Math.PI / 2], sofa: [1.2, 1.0, 0], coffee: [1.2, 2.15, 0], tv: [1.2, 3.15, Math.PI], shelf: [-4.25, 2.0, Math.PI / 2], lamp: [3.9, 3.0, 0], plants: [[-4.0, -0.9], [-1.4, 3.0]], art: [-4.42, 0.3, Math.PI / 2], neon: [-0.2, -3.42, 0], dining: [-2.6, 0.6, 0], bath: [3.4, -2.0, 0], hall: [-1.5, 3.2, Math.PI], safe: [-4.05, 0.45, Math.PI / 2] },
+    { mattress: [6.8, -4.5, 0], bed: [6.8, -4.5, 0], nightstand: [6.8, -5.5, 0], kitchen: [-6.5, -5.6, 0], fridge: [-4.7, -5.55, 0], wardrobe: [6.4, 0.6, Math.PI], sofa: [0, -1.2, Math.PI], coffee: [-0.4, -3.0, 0], tv: [-0.4, -5.6, 0], shelf: [-3.7, 1.6, Math.PI / 2], lamp: [3.4, -0.3, 0], plants: [[3.4, 5.3], [-3.4, -5.4], [-8.4, 5.3]], art: [3.87, 2.6, -Math.PI / 2], neon: [-0.4, -5.88, 0], dining: [-6.6, -1.8, 0], bath: [7.0, 4.2, 0], hall: [-8.4, 2.0, Math.PI / 2], desk: [8.5, -1.6, -Math.PI / 2], safe: [8.45, 1.5, -Math.PI / 2] },
   ],
   addPiece(id) {
     const L = this.LAYOUT[this.tier], pos = L[id]; if (!pos) return false;
@@ -5150,12 +5151,14 @@ const House = Object.assign(Object.create(Room), {
     bath(big) { const porc = this.mat('#ffffff', 0.15); if (big) { this.box(1.7, 0.6, 0.8, porc, 1.0, 0.3, 1.25); this.box(1.5, 0.05, 0.6, this.mat('#7fb7d6', 0.05, 0, { transparent: true, opacity: 0.8 }), 1.0, 0.55, 1.25); this.solid(1.0, 1.25, 1.7, 0.8); this.box(0.8, 0.8, 0.45, this.mat('#f2f2f0', 0.4), -1.6, 0.4, -2.8); this.solid(-1.6, -2.8, 0.8, 0.5); this.plane(0.8, 0.9, this.mat('#cfe8ff', 0.05, 1), -1.6, 1.6, -3.05); }
       else { this.box(0.9, 0.08, 0.9, porc, 0.35, 0.04, 0.8); this.box(0.04, 2.0, 0.9, this.mat('#bfe3ff', 0.05, 0, { transparent: true, opacity: 0.35 }), -0.1, 1.0, 0.8); this.cyl(0.08, 0.08, 0.05, this.mat('#c0c0c0', 0.2, 0.9), 0.35, 2.0, 0.8, 10); this.plane(0.6, 0.7, this.mat('#cfe8ff', 0.05, 1), -0.8, 1.5, -1.38); } },
     hall() { this.box(1.6, 0.9, 0.4, this.mat('#2f2f35', 0.5), 0, 0.45, 0); this.solid(0, 0, 1.6, 0.4); const blk = this.mat('#222222', 0.4, 0.6); this.cyl(0.03, 0.03, 1.8, blk, 1.1, 0.9, 0); for (let i = 0; i < 3; i++) this.box(0.35, 0.7, 0.18, this.mat(pick(['#aa3333', '#333344', '#cc9966', '#22aa55']), 0.9), 1.1 + Math.cos(i * 2.1) * 0.2, 1.3, Math.sin(i * 2.1) * 0.2, i * 2.1); },
+    safe() { const st = this.mat('#2d3436', 0.35, 0.75); this.box(0.8, 1.0, 0.7, st, 0, 0.5, 0); this.box(0.7, 0.85, 0.03, this.mat('#3d4548', 0.3, 0.8), 0, 0.52, 0.36); this.cyl(0.11, 0.11, 0.05, this.mat('#c9c9c9', 0.2, 0.9), 0.12, 0.6, 0.39); this.box(0.05, 0.22, 0.05, this.mat('#c9a227', 0.3, 0.8), -0.2, 0.55, 0.39); this.solid(0, 0, 0.8, 0.7); },
     desk() { const white = this.mat('#f2f2f0', 0.4), blk = this.mat('#1b1b1f', 0.4, 0.3); this.box(1.3, 0.05, 0.6, white, 0, 0.75, 0); for (const x of [-0.6, 0.6]) this.box(0.04, 0.75, 0.55, white, x, 0.37, 0); this.box(0.55, 0.33, 0.03, blk, 0, 1.0, -0.2); this.plane(0.5, 0.28, this.mat('#3a7bd5', 0.3, 0, { emissive: '#3a7bd5', emissiveIntensity: 0.8 }), 0, 1.0, -0.18); this.solid(0, 0, 1.3, 0.6); },
   },
   refreshSpots() {
     this.spots = []; const L = this.LAYOUT[this.tier];
     this.spot(this.door.x, this.door.z - 0.2, 1.4, 'Sortir', () => this.goOut());
     const bed = L.bed; this.T = { x: bed[0], z: bed[1], ry: bed[2] }; this.spot(0, 1.6, 1.6, ownedFurn('bed') ? 'Dormir (sauvegarde · +8 h · soigne)' : 'Dormir sur le vieux matelas (sauvegarde · +8 h)', () => this.sleep()); this.T = null;
+    if (ownedFurn('safe')) { const p = L.safe; this.T = { x: p[0], z: p[1], ry: p[2] }; this.spot(0, 0.9, 1.3, '🔒 Coffre-fort (' + fmtMoney(save.safe || 0) + ')', () => safePanel()); this.T = null; }
     if (ownedFurn('wardrobe')) { const p = L.wardrobe; this.T = { x: p[0], z: p[1], ry: p[2] }; this.spot(0, 0.9, 1.3, 'Armoire : changer de tenue', () => clothesPanel('Ton armoire', false)); this.T = null; }
     if (ownedFurn('fridge')) { const p = L.fridge; this.T = { x: p[0], z: p[1], ry: p[2] }; this.spot(0, 0.9, 1.3, 'Frigo : manger un morceau (soigne)', () => { heal(100); Audio.play('blip'); notify('Miam. Santé au max.', '#8dffae'); }); this.T = null; }
     if (ownedFurn('tv')) { const p = ownedFurn('sofa') ? L.sofa : L.coffee; this.T = { x: p[0], z: p[1], ry: p[2] }; this.spot(0, ownedFurn('sofa') ? 0.8 : 0, 1.6, 'Regarder la télé', () => this.watch()); this.T = null; }
@@ -5580,6 +5583,21 @@ Shops.robTick = function (r, dt) {
   if (R.t >= R.need) { HUD.progress(null); r.robbing = null; r.robbed = gameClock; const gain = r.type === 'jewel' ? Math.round(rnd(2500, 6000)) : Math.round(rnd(80, 420)); money(gain, 'braquage'); notify('💰 +' + fmtMoney(gain) + ' — file avant que les flics arrivent !', '#ffcc00'); applyStars({ min: r.type === 'jewel' ? 3 : 2, inc: 0, label: r.type === 'jewel' ? 'Braquage de bijouterie' : 'Braquage' }); Wanted.seen = true; Wanted.lastSeen = { x: r.cur.x, z: r.cur.z }; r.wantedPending = true; }
 };
 // on ne peut pas rester planqué dans un magasin braqué
+
+// ---------- coffre-fort : l'argent dedans est à l'abri (pas de frais d'hôpital, pas d'amende) ----------
+function safePanel() {
+  const s = save.safe || 0, m = save.money;
+  openPanel(`<h2>🔒 Coffre-fort</h2><p>Dans le coffre : <b>${fmtMoney(s)}</b> · Sur toi : <b>${fmtMoney(m)}</b></p><p style="opacity:.8;font-size:13px">L'argent du coffre ne se perd jamais : ni K.O., ni arrestation.</p>` +
+    `<div class="shoprow"><span class="nm">Déposer</span><span>${[100, 1000].map(v => `<button class="mini buy" data-a="in" data-v="${v}" ${m < v ? 'disabled' : ''}>${fmtMoney(v)}</button>`).join(' ')} <button class="mini buy" data-a="in" data-v="all" ${m <= 0 ? 'disabled' : ''}>Tout</button></span></div>` +
+    `<div class="shoprow"><span class="nm">Retirer</span><span>${[100, 1000].map(v => `<button class="mini buy" data-a="out" data-v="${v}" ${s < v ? 'disabled' : ''}>${fmtMoney(v)}</button>`).join(' ')} <button class="mini buy" data-a="out" data-v="all" ${s <= 0 ? 'disabled' : ''}>Tout</button></span></div>` +
+    `<button class="prow" data-a="close">Fermer</button>`, (a, d) => {
+      if (a === 'close') return closePanel();
+      const v = d.v === 'all' ? (a === 'in' ? save.money : (save.safe || 0)) : +d.v; if (!(v > 0)) return;
+      if (a === 'in' && save.money >= v) { money(-v, 'coffre'); save.safe = (save.safe || 0) + v; Audio.play('cash'); }
+      if (a === 'out' && (save.safe || 0) >= v) { save.safe -= v; money(v, 'coffre'); Audio.play('cash'); }
+      persist(); if (House.built) House.refreshSpots(); safePanel();
+    });
+}
 // ==== 10_hud.js ====
 
 // =====================================================================
@@ -5859,6 +5877,7 @@ const headSpot = new THREE.SpotLight(0xfff1d6, 0, 70, 0.55, 0.6, 1.4); scene.add
 const Ferris = {
   g: null, wheel: null, bulbs: null,
   build() {
+    return; // une seule grande roue : celle du pier (Fair, posée à un endroit sans bâtiment)
     const P = ll2w(34.00868, -118.49752); const g = new THREE.Group(); g.position.set(P.x, 0.16, P.z); g.rotation.y = 0.55;
     const steel = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.4, metalness: 0.6 });
     const R = 12, H = 14.5; const wheel = new THREE.Group(); wheel.position.y = H; g.add(wheel);
@@ -5873,6 +5892,7 @@ const Ferris = {
     scene.add(g); this.g = g; this.wheel = wheel; this.gond = gond; this.bulbs = bulbs; addPost(P.x, P.z, 5, 'ferris');
   },
   update(dt) {
+    if (!this.wheel) return;
     this.wheel.rotation.z += dt * 0.06;
     for (const o of this.gond) { const a = o.a + this.wheel.rotation.z; o.c.position.set(Math.cos(o.a) * 12, Math.sin(o.a) * 12 - 1, 0); o.c.rotation.z = -this.wheel.rotation.z; }
     const n = Env.night, t = gameClock; const col = new THREE.Color();
