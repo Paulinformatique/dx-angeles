@@ -2354,11 +2354,14 @@ function prepHumans(mi, rp, so) {
 const SKINS = { gang: 1.8, thief: 1.78, joseph: 1.88 };
 // la bande de Guido : chargée juste après les skins principaux
 const SKINS_LATER = { josephy: 1.86, raph: 1.84, thor: 1.82 };
+// gangs, passants et costauds (modèles Sketchfab riggés chez nous) : chargés plus tard, un par un, pour ne pas ralentir le démarrage
+const SKINS_STREET = { vipers: 1.8, canal: 1.8, kings2: 1.78, bb: 1.92, han: 1.64, cit1: 1.78, cit2: 1.78, cit3: 1.76, cit4: 1.66, cit5: 1.7, cit6: 1.8, cit7: 1.72, cit8: 1.68, cit9: 1.75, indian: 1.76 };
+const STREET_CIV = ['cit1', 'cit2', 'cit3', 'cit4', 'cit5', 'cit6', 'cit7', 'cit8', 'cit9', 'indian', 'han'];
 if (new URLSearchParams(location.search).get('cine') === '3') Object.assign(SKINS, SKINS_LATER); const SKIN_HAND = {};
 async function loadSkins() {
   const R = Remote.rtSrc; if (!R || Remote.skinsLoading) return; Remote.skinsLoading = true;
   // téléchargements en parallèle, préparation dès qu'un skin arrive
-  const HT = Object.assign({}, SKINS_LATER, SKINS);
+  const HT = Object.assign({}, SKINS_STREET, SKINS_LATER, SKINS);
   const loadOne = async k => {
     if (Remote.humans[k]) return;
     try {
@@ -2381,6 +2384,8 @@ async function loadSkins() {
   await Promise.all(Object.keys(SKINS).map(loadOne));
   // la bande (Josephsson, Raphasson, Thorfun) : chargée ensuite, en tâche de fond
   setTimeout(() => { for (const k of Object.keys(SKINS_LATER)) loadOne(k); }, 2500);
+  // la rue : un skin après l'autre (moins sur mobile)
+  setTimeout(async () => { const mob = typeof Device !== 'undefined' && (Device.mode === 'mobile' || Device.mode0 === 'mobile'); const L = Object.keys(SKINS_STREET).filter(k => !mob || !['indian', 'cit7', 'cit8', 'cit9'].includes(k)); for (const k of L) { await loadOne(k); await new Promise(r => setTimeout(r, 400)); } }, 7000);
 }
 // un perso déjà créé avec l'ancien modèle prend son skin dès qu'il est prêt
 function swapSkin(k) {
@@ -2494,6 +2499,8 @@ function makeHumanModel(kind, look = {}) {
   if (kind === 'cop' && H.rpm) return new RealHuman('rpm', { top: '#1f3158', bottom: '#141d33', cop: true });
   if (kind === 'military' && H.soldier) return new RealHuman('soldier', { noTint: true });
   if (kind === 'military') return new Human({ cop: true, shirt: '#4b5320', pants: '#3b4a2a', female: false, hairStyle: 'cap', capColor: '#3b4a2a' });
+  // passants Sketchfab (une bonne moitié des passants quand ils sont chargés)
+  if (kind === 'civ' && (!look || !Object.keys(look).length)) { const L = STREET_CIV.filter(k => H[k]); if (L.length && Math.random() < 0.55) return new RealHuman(pick(L), { noTint: true, h: rnd(0.97, 1.03) }); }
   // passants : mélange de modèles réalistes (teints/cheveux variés) et de persos procéduraux (visages, coiffures, tenues variés)
   if (kind === 'civ' && (H.rpm || H.michelle) && Math.random() < 0.6) { const k = H.michelle && (!H.rpm || Math.random() < 0.4) ? 'michelle' : 'rpm'; return new RealHuman(k, { h: rnd(0.93, 1.06) }); }
   const of = (typeof save !== 'undefined' && save.outfit) || {};
@@ -7209,9 +7216,9 @@ const GANGS = [
 for (const g of GANGS) PLACES['gang_' + g.id] = { name: g.name + ' (QG)', lat: g.lat, lon: g.lon, icon: '✪', color: g.col, noRing: true };
 // des tenues qu'on reconnaît de loin
 const GANG_LOOK = {
-  vipers: () => ({ shirt: '#1fbf5f', pants: '#101010', hairStyle: 'cap', capColor: '#101010', bandana: '#101010', chain: '#ffd700', tank: true, jacket: false, shoes: '#1fbf5f', glasses: false }),
-  kings: () => ({ shirt: '#3a1257', jacket: '#9b59b6', pants: '#161616', hairStyle: pick(['short', 'bald']), headband: '#ffd700', chain: '#ffd700', glasses: true, number: pick(['K', 'K', '♛']), shoes: '#ffffff', tank: false }),
-  canal: () => ({ shirt: '#f4f4f4', pants: '#2b3a55', hairStyle: pick(['bald', 'short']), bandana: '#ff8c1a', headband: '#ff8c1a', tank: true, jacket: false, shoes: '#ff8c1a', glasses: false }),
+  vipers: () => ({ skin3d: 'vipers', shirt: '#1fbf5f', pants: '#101010', hairStyle: 'cap', capColor: '#101010', bandana: '#101010', chain: '#ffd700', tank: true, jacket: false, shoes: '#1fbf5f', glasses: false }),
+  kings: () => ({ skin3d: pick(['thief', 'kings2']), shirt: '#3a1257', jacket: '#9b59b6', pants: '#161616', hairStyle: pick(['short', 'bald']), headband: '#ffd700', chain: '#ffd700', glasses: true, number: pick(['K', 'K', '♛']), shoes: '#ffffff', tank: false }),
+  canal: () => ({ skin3d: 'canal', shirt: '#f4f4f4', pants: '#2b3a55', hairStyle: pick(['bald', 'short']), bandana: '#ff8c1a', headband: '#ff8c1a', tank: true, jacket: false, shoes: '#ff8c1a', glasses: false }),
 };
 const Gangs = {
   t: 0, warned: {},
@@ -8704,7 +8711,7 @@ const Test = {
       const M = placePos('musclebeach') || ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon);
       return this.base('L\'épreuve — Muscle Beach', [
         { type: 'riddle', text: '« Le roi de la plage ne soulève que du fer. »', at: () => M, r: 40, after: 35, hint: 'Le roi de la plage… qui soulève du fer… Muscle Beach, au sud. Franchement.' },
-        { type: 'fn', fn: () => { const w = freeSpot(M.x, M.z, 3, 18, []) || walkSpot(M.x, M.z, 3, 12) || { x: M.x + 3, z: M.z + 3 }; S.bb = npc(w.x, w.z, { female: false, shirt: '#ffffff', pants: '#1c1c1c', hairStyle: 'bald', beard: true, tank: true, jacket: false, chain: '#ffd700', scale: 1.2 }); { const m = S.bb.model, o = m.model || m.root; o.scale.x *= 1.45; o.scale.z *= 1.35; } this.gym(w); S.bb.state = 'scripted'; S.bb.hp = S.bb.hp0 = 120; S.bb.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; S.lifted = false; } },
+        { type: 'fn', fn: () => { const park = StreetPark.ensure(), w0 = park || freeSpot(M.x, M.z, 3, 18, []) || walkSpot(M.x, M.z, 3, 12) || { x: M.x + 3, z: M.z + 3 }, w = park ? StreetPark.at(1.6, 1.3) : w0; S.bb = npc(w.x, w.z, { skin3d: 'bb', female: false, shirt: '#ffffff', pants: '#1c1c1c', hairStyle: 'bald', beard: true, tank: true, jacket: false, chain: '#ffd700', scale: 1.2 }); if (!S.bb.model.handBone) { const m = S.bb.model, o = m.model || m.root; o.scale.x *= 1.45; o.scale.z *= 1.35; } if (!park) this.gym(w0); S.bb.state = 'scripted'; S.bb.hp = S.bb.hp0 = 120; S.bb.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; S.lifted = false; } },
         { type: 'goto', dyn: () => S.bb, radius: 2.6, onFoot: true, text: 'Trouve le « roi de la plage » à Muscle Beach' },
         { type: 'fn', fn: () => { face(S.bb, player.x, player.z); face(player, S.bb.x, S.bb.z); } },
         { type: 'say', lines: [SAY('', '<i>Un colosse huilé te barre la route.</i>', { dur: 2 }), SAY('', '<i>« Le bout de papier ? Bats mon record : 8 répétitions au développé couché. Sinon, dégage. »</i>', { dur: 3.4 }), SAY('josephy', 'Hahaha. Lui ? 8 répétitions ? Il va mourir.')] },
@@ -10403,6 +10410,44 @@ Story.update = function (dt) {
 Object.assign(window.__game, { Shops, Race, clearWanted, applyStars, Wanted });
 Object.defineProperty(window.__game, 'Indoor', { get() { return Indoor; }, configurable: true });
 window.__game.setTime = h => { timeOfDay = h; };
+// ==== 24_assets.js ====
+// ==================== décor : le street-workout de Muscle Beach (permanent) + les deux culturistes qui posent ====================
+const StreetPark = {
+  w: null, built: false, g: null,
+  at(x, z) { return { x: this.w.x + x, z: this.w.z + z }; },
+  ensure() {
+    if (this.built) return this.w;
+    const M = placePos('musclebeach') || (PLACES.musclebeach && ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon)); if (!M) return null;
+    if (!nearestEdge(M.x, M.z, e => e.drive || e.foot, 150)) return null; // quartier pas encore chargé
+    save.parkAt = save.parkAt || null;
+    let w = save.parkAt && isFinite(save.parkAt.x) ? save.parkAt : null;
+    if (!w) { for (let t = 0; t < 60 && !w; t++) { const p = freeSpot(M.x, M.z, 2, 30, []); if (!p) continue; let ok = true; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; if (House.insideBuilding(p.x + Math.sin(a) * 5.5, p.z + Math.cos(a) * 5.5) || collideCircle({ x: p.x + Math.sin(a) * 4, z: p.z + Math.cos(a) * 4 }, 0.8, true)) { ok = false; break; } } if (ok) w = p; } if (w) { save.parkAt = { x: Math.round(w.x * 10) / 10, z: Math.round(w.z * 10) / 10 }; persist(); } }
+    if (!w) return null;
+    this.w = w; this.built = true;
+    try { Test.gym.call({ S: {} }, w); } catch (e) { console.warn('street park', e); }
+    this.loadPair();
+    return w;
+  },
+  async loadPair() {
+    try {
+      const r = await fetch('skins/bbpair.txt'); if (!r.ok) return;
+      const raw = atob((await r.text()).replace(/\s+/g, '')); const bin = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+      const g = await new Promise((res, rej) => gltfL().parse(bin.buffer, '', res, rej));
+      const sc = g.scene; sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      const p = this.at(0.2, 3.4); sc.position.set(p.x, GROUND_Y, p.z); sc.rotation.y = Math.PI; scene.add(sc); this.g = sc;
+      try { thickWall(p.x - 0.7, p.z, p.x + 0.7, p.z, 1.0); } catch (e) { }
+    } catch (e) { console.warn('culturistes', e); }
+  },
+  update(dt) {
+    if (this.built || G.set || G.inside) return;
+    if ((this.t = (this.t || 0) - dt) > 0) return; this.t = 2;
+    const M = PLACES.musclebeach && ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon); if (!M) return;
+    if (Math.hypot(player.x - M.x, player.z - M.z) < 300) this.ensure();
+  },
+};
+const _stadPark = Stadium.update;
+Stadium.update = function (dt) { _stadPark.call(this, dt); try { if (G.mode === 'play') StreetPark.update(dt); } catch (e) { if (!StreetPark.err) { StreetPark.err = true; console.error('street park', e); } } };
+window.__game.StreetPark = StreetPark;
 </script>
 </body>
 </html>
