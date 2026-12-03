@@ -2221,7 +2221,7 @@ async function loadRemoteAssets(onMsg) {
 function prepConcept(g, paintRe) {
   const root = g.scene; root.updateMatrixWorld(true);
   const findW = re => { let f = null; root.traverse(o => { if (!f && re.test(o.name || '')) f = o; }); return f; };
-  let W = { fl: findW(/wheel\s*front\s*l/i), fr: findW(/wheel\s*front\s*r/i), rl: findW(/wheel\s*rear\s*l/i), rr: findW(/wheel\s*rear\s*r/i) };
+  let W = { fl: findW(/wheel[\s_]*front[\s_]*l/i), fr: findW(/wheel[\s_]*front[\s_]*r/i), rl: findW(/wheel[\s_]*rear[\s_]*l/i), rr: findW(/wheel[\s_]*rear[\s_]*r/i) };
   const wc = o => { const b = new THREE.Box3().setFromObject(o); return b.getCenter(new THREE.Vector3()); };
   let C, F, R, fwd, left, up;
   if (!W.fl || !W.fr || !W.rl || !W.rr) {
