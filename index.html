@@ -4687,15 +4687,15 @@ const Race = {
     const dx = nodes[1].x - n0.x, dz = nodes[1].z - n0.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
     pv.x = n0.x - uz * 2.2; pv.z = n0.z + ux * 2.2; pv.h = Math.atan2(ux, uz); pv.vx = pv.vz = pv.w = 0;
     const racers = [];
-    const slots = [[-2.2, -7], [2.2, -7], [-2.2, 0]];
+    const slots = R.solo ? [[2.6, 0]] : [[-2.2, -7], [2.2, -7], [-2.2, 0]];
     for (const [lat, back] of slots) {
-      const x = n0.x - uz * lat + ux * back, z = n0.z + ux * lat + uz * back; const cat = pick(['sports', 'muscle', pv.cat === 'moto' ? 'moto' : 'sports']);
-      const v = new Vehicle(cat, x, z, pv.h, { kind: 'racer', locked: true }); v.keep = true;
-      const d = new Ped(x, z, { state: 'drive' }); d.enterVehicle(v); d.myCar = v;
+      const x = n0.x - uz * lat + ux * back, z = n0.z + ux * lat + uz * back; const cat = R.oppCat || pick(['sports', 'muscle', pv.cat === 'moto' ? 'moto' : 'sports']);
+      const v = new Vehicle(cat, x, z, pv.h, { kind: 'racer', locked: true }); v.keep = true; if (R.oppColor) v.setColor(R.oppColor);
+      const d = new Ped(x, z, R.oppLook ? { state: 'drive', look: R.oppLook } : { state: 'drive' }); d.enterVehicle(v); d.myCar = v;
       const pts = []; for (let i = 1; i < nodes.length; i++) { const a = nodes[i - 1], b = nodes[i], bl = Math.hypot(b.x - a.x, b.z - a.z) || 1; pts.push({ x: b.x + rnd(-1, 1), z: b.z + rnd(-1, 1), node: b, e: b.e[0], dx: (b.x - a.x) / bl, dz: (b.z - a.z) / bl }); }
       for (const p of pts) { const e = p.node.e.find(e => otherEnd(e, p.node) && e.drive); p.e = { spd: 30, w: e ? e.w : 9 }; }
       const last = nodes[nodes.length - 1], lastE = last.e[0];
-      v.ai = { mode: 'traffic', racer: true, pts, lastNode: last, lastEdge: lastE, spdK: rnd(0.83, 0.98), blocked: 0, stuck: 0, honkT: 0, flee: 0, angry: 0, revT: 0, maxV: 0 };
+      v.ai = { mode: 'traffic', racer: true, pts, lastNode: last, lastEdge: lastE, spdK: R.spdK || rnd(0.83, 0.98), blocked: 0, stuck: 0, honkT: 0, flee: 0, angry: 0, revT: 0, maxV: 0 };
       racers.push({ v, cp: 0, done: false });
     }
     this.st = { R, cps, racers, cp: 0, count: 3.5, started: false, finished: [], t: 0 };
@@ -4709,7 +4709,7 @@ const Race = {
     if (!pv) { S.out = (S.out || 0) + dt; Missions.objective('Remonte dans un véhicule ! (' + Math.ceil(10 - S.out) + ')'); if (S.out > 10) { Missions.fail('Tu as abandonné la course.'); return false; } return false; } else S.out = 0;
     const cp = S.cps[S.cp];
     Missions.target(cp, 7, S.cps[S.cp + 1]);
-    if (Math.hypot(pv.x - cp.x, pv.z - cp.z) < 13) { S.cp++; Audio.play('checkpoint'); if (S.cp >= S.cps.length) { const place = S.finished.length + 1; Missions.active.place = place; const prize = [1500, 700, 300, 0][place - 1]; Missions.active.reward += prize; if (prize) money(prize); HUD.big(place === 1 ? 'VICTOIRE !' : place + 'e place', prize ? '+ ' + fmtMoney(prize) : 'Pas de prime', 3, '#ffd36b'); return true; } }
+    if (Math.hypot(pv.x - cp.x, pv.z - cp.z) < 13) { S.cp++; Audio.play('checkpoint'); if (S.cp >= S.cps.length) { const place = S.finished.length + 1; Missions.active.place = place; const prize = S.R.noPrize ? 0 : [1500, 700, 300, 0][place - 1]; Missions.active.reward += prize; if (prize) money(prize); HUD.big(place === 1 ? 'VICTOIRE !' : place + 'e place', prize ? '+ ' + fmtMoney(prize) : S.R.noPrize ? '' : 'Pas de prime', 3, place === 1 ? '#ffd36b' : '#ff8a8a'); return true; } }
     // position
     const myScore = S.cp * 1e5 - Math.hypot(pv.x - cp.x, pv.z - cp.z); let pos = 1;
     for (const r of S.racers) { if (r.done) { pos++; continue; } const c2 = S.cps[Math.min(r.cp, S.cps.length - 1)]; if (r.cp * 1e5 - Math.hypot(r.v.x - c2.x, r.v.z - c2.z) > myScore) pos++; }
@@ -6095,7 +6095,7 @@ function frame(now) {
   handleKeys();
   if (G.ui) { if (BigMap.open) { if (fpsN % 30 === 0) BigMap.req(); } else renderFrame(); Input.pressed.clear(); Input.click = false; Input.mdx = Input.mdy = 0; return; }
   if (G.inside) { // dans la maison : le reste du monde est en pause
-    gameClock += dt; Env.update(dt); updatePlayerFoot(dt); if (Indoor) Indoor.update(dt); indoorTick(dt); updateCamera(dt); camera.updateMatrixWorld(); updateFrustum();
+    gameClock += dt; Env.update(dt); updatePlayerFoot(dt); if (Indoor) Indoor.update(dt); indoorTick(dt); if (Missions.active && Missions.active.def.indoor) { Missions.update(dt); Subs.update(dt); } updateCamera(dt); camera.updateMatrixWorld(); updateFrustum();
     sky.position.copy(camera.position); HUD.update(dt); Audio.update(dt); renderFrame(); Input.pressed.clear(); Input.click = false; return;
   }
   gameClock += dt; Env.update(dt); Weather.update(dt);
@@ -6544,7 +6544,7 @@ const Phone = {
     let body = '';
     if (view === 'home') body = `<div class="pgrid">
       <button data-a="sms">💬<small>Messages</small></button><button data-a="gps">📍<small>GPS</small></button><button data-a="mech">🔧<small>Mécano</small></button>
-      <button data-a="taxi">🚕<small>Taxi</small></button><button data-a="bank">🏦<small>Banque</small></button><button data-a="meteo">${Weather.state === 'rain' ? '🌧' : Weather.state === 'cloudy' ? '⛅' : '☀️'}<small>Météo</small></button><button data-a="career">⭐<small>Carrière</small></button><button data-a="jobs">💼<small>Boulots</small></button>${save.upg && save.upg.autoHome ? '<button data-a="recall">📡<small>Rappel auto</small></button>' : ''}</div>`;
+      <button data-a="taxi">🚕<small>Taxi</small></button><button data-a="bank">🏦<small>Banque</small></button><button data-a="meteo">${Weather.state === 'rain' ? '🌧' : Weather.state === 'cloudy' ? '⛅' : '☀️'}<small>Météo</small></button><button data-a="career">⭐<small>Carrière</small></button><button data-a="jobs">💼<small>Boulots</small></button>${save.upg && save.upg.autoHome ? '<button data-a="recall">📡<small>Rappel auto</small></button>' : ''}${typeof Ch2 !== 'undefined' && Ch2.on() ? '<button data-a="dx">🦂<small>DX</small></button>' : ''}</div>`;
     if (view === 'sms') body = '<div class="pttl">Messages</div>' + this.sms.slice().reverse().map(m => `<div class="psms"><b>${m.from}</b><br>${m.t}</div>`).join('');
     if (view === 'gps') body = '<div class="pttl">GPS</div>' + [['home', '🏠 Chez moi'], ['garage', '🚗 Mon garage'], ['shop', '🔧 Palmline Customs'], ['dojo', '🥋 Dojo de Maître Wu'], ['near:fuel', '⛽ Station la plus proche'], ['near:clothes', '👕 Vêtements'], ['near:furniture', '🛋 Meubles'], ['near:market', '🛒 Supérette'], ['near:food', '🍔 Fast-food'], ['near:gun', '🔫 Armurerie'], ['near:dealer', '🚘 Concessionnaire'], ['near:tuning', '⚙ Tuning'], ['near:club', '🍸 Club']].map(([k, n]) => `<button class="prow" data-a="go" data-k="${k}">${n}</button>`).join('');
     if (view === 'bank') body = `<div class="pttl">Banque</div><div class="psms"><b style="font-size:26px">${fmtMoney(save.money)}</b><br>solde</div><div class="psms">Voitures volées : ${save.stats.stolen || 0}<br>Temps de jeu : ${Math.round((save.stats.play || 0) / 60)} min</div>`;
@@ -6553,6 +6553,7 @@ const Phone = {
       if (a === 'home' || a === 'sms' || a === 'gps' || a === 'bank' || a === 'meteo' || a === 'career' || a === 'jobs') return this.open(a);
       if (a === 'go') { let p = null; if (d.k.startsWith('near:')) { const t = d.k.slice(5); const L = t === 'fuel' ? Stations.list : Shops.list.filter(s => s.type === t); p = L.slice().sort((A, B) => d2(A.x, A.z, player.x, player.z) - d2(B.x, B.z, player.x, player.z))[0]; } else p = placePos(d.k); if (!p) return notify('Rien de ce genre dans le coin pour l\'instant.'); HUD.waypoint = { x: p.x, z: p.z }; HUD.gps = { x: p.x, z: p.z }; HUD.routeT = 0; HUD.routeKey = ''; closePanel(); notify('📍 Itinéraire GPS lancé', '#c56cf0'); }
       if (a === 'recall') { closePanel(); return AutoHome.send(); }
+      if (a === 'dx') return this.open('dx');
       if (a === 'mech') { closePanel(); this.mechanic(); }
       if (a === 'taxi') { closePanel(); this.callTaxi(); }
     });
@@ -10003,6 +10004,360 @@ Test.chapterDone = function () {
     after: () => setTimeout(() => Phone.text('Numéro inconnu', 'Bienvenue, petite recrue. On se reverra. — K.'), 12000),
   }), 900);
 };
+// ==== 23_ch2.js ====
+// =====================================================================
+//  CHAPITRE 2 — FAIRE SES PREUVES
+//  Guido envoie 5 petits boulots par SMS (dans l'ordre qu'on veut, ~200 $ chacun).
+//  Quand les 5 sont faits : Guido passe chez toi et t'offre un coffre-fort. Le chapitre continue ensuite.
+// =====================================================================
+Object.assign(STORY.characters, {
+  han: { name: 'Mr Han', color: '#9ad0ff' },
+  momo: { name: 'Momo', color: '#c7a6ff' },
+  recv: { name: 'La cliente', color: '#ffb3c7' },
+  taxi: { name: 'Le chauffeur', color: '#f2c200' },
+  kingsR: { name: 'Le pilote des Kings', color: '#b072d6' },
+});
+const C2_PAY = 200;
+const C2_JOBS = [
+  { k: 'han', icon: '💸', n: 'Le magasin de Mr Han', d: 'Mr Han doit trois mois au clan. Va vider sa caisse.' },
+  { k: 'colis', icon: '📦', n: 'Le colis', d: 'Récupère un colis chez Momo et livre-le à l\'adresse.' },
+  { k: 'paco', icon: '🎒', n: 'Le sac de Paco', d: 'Paco a oublié un sac dans un taxi. Retrouve-le (appelle Paco).' },
+  { k: 'raph', icon: '🏁', n: 'La course de Raphasson', d: 'Une course contre un pilote des Kings, avec la caisse de Raphasson.' },
+  { k: 'thor', icon: '📸', n: 'Le guet avec Thorfun', d: 'La nuit (21 h – 4 h) : photographie les plaques des voleurs.' },
+];
+const KINGS_SKIN = () => Object.assign({ skin3d: 'thief', female: false }, GANG_LOOK.kings());
+const PACO_LOOK = { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true };
+const RAPH_LOOK = { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' };
+const THOR_LOOK = { skin3d: 'thor', female: false, shirt: '#7a1f1f', pants: '#333333', hairStyle: 'short' };
+PLACES.race_ch2 = { name: 'Course de Raphasson', lat: PLACES.cristiano.lat, lon: PLACES.cristiano.lon, race: null };
+const C2_RACE = { id: 'ch2', name: 'Course contre les Kings', len: 1900, seed: 31, solo: true, noPrize: true, spdK: 0.86, oppCat: 'muscle', oppColor: '#3a1257', oppLook: null };
+
+const Ch2 = {
+  S: {},
+  get D() { save.story = save.story || { done: {} }; return (save.story.c2 = save.story.c2 || { ph: 0, jobs: {} }); },
+  on() { return G.story && save.story && (save.story.ch1 || 0) >= 5 && this.D.ph >= 1; },
+  done(k) { return !!this.D.jobs[k]; },
+  count() { return C2_JOBS.filter(j => this.done(j.k)).length; },
+  night() { return timeOfDay >= 21 || timeOfDay < 4; },
+  raceLocked() { return this.D.raceDay != null && this.D.raceDay === gameDays; },
+
+  // ---------- lieux des boulots (calculés une fois, puis gardés) ----------
+  spot(k) {
+    const D = this.D; D.at = D.at || {};
+    if (D.at[k]) return D.at[k];
+    const lot = placePos('cristiano') || { x: player.x, z: player.z }, home = homeDoor();
+    let p = null;
+    if (k === 'han') {
+      const L = Shops.list.filter(s => s.type === 'market').concat(Shops.list.filter(s => s.type === 'food'));
+      const sh = L.sort((a, b) => d2(a.x, a.z, lot.x, lot.z) - d2(b.x, b.z, lot.x, lot.z))[0];
+      if (sh) p = { x: sh.x, z: sh.z, h: sh.h, name: sh.name };
+    }
+    if (k === 'colis') { const a = rnd(TAU); p = walkSpot(home.x + Math.sin(a) * 380, home.z + Math.cos(a) * 380, 0, 120); }
+    if (k === 'raph') { const w = walkSpot(lot.x, lot.z, 4, 22); p = w || { x: lot.x + 6, z: lot.z }; }
+    if (k === 'thor') { const c = ll2w(33.9958, -118.4668); p = walkSpot(c.x, c.z, 0, 80); }
+    if (p && isFinite(p.x)) { D.at[k] = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, h: p.h || 0, name: p.name || '' }; persist(); }
+    return D.at[k] || null;
+  },
+
+  // ---------- marqueurs (3D + carte) ----------
+  marks: {},
+  syncMarks() {
+    for (const J of C2_JOBS) {
+      const key = 'c2_' + J.k, want = this.on() && this.D.ph === 1 && !this.done(J.k) && J.k !== 'paco' && !Missions.active;
+      const p = want ? this.spot(J.k) : null;
+      if (p) {
+        PLACES[key] = PLACES[key] || { name: J.n + ' (Guido)', icon: J.icon, color: '#ff2d55', noRing: true }; PLACES[key].pos = { x: p.x, z: p.z };
+        if (!this.marks[key]) { const g = new THREE.Group(); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(J.icon, '#ff2d55'), depthTest: false })); sp.scale.set(2, 2, 1); sp.position.y = 3.4; sp.renderOrder = 10; g.add(sp); g.position.set(p.x, GROUND_Y, p.z); scene.add(g); this.marks[key] = g; }
+      } else { if (PLACES[key]) delete PLACES[key]; if (this.marks[key]) { scene.remove(this.marks[key]); delete this.marks[key]; } }
+    }
+  },
+  near(k, r) { const p = PLACES['c2_' + k] && PLACES['c2_' + k].pos; return p && Math.hypot(player.x - p.x, player.z - p.z) < r; },
+
+  // ---------- boucle (appelée par Story.update quand le chapitre 1 est fini) ----------
+  loop(dt) {
+    const D = this.D;
+    if (!D.kn) { D.kn = 1; save.story.known = save.story.known || {}; for (const k of ['enzo', 'josephy', 'raph', 'paco', 'thor']) save.story.known[k] = true; }
+    if (Missions.active || Cutscene.active || ChapterCard.open || G.ui) return;
+    if (D.ph === 0) {
+      D.wait = (D.wait || 0) + dt; Story.setObj('');
+      if (D.wait > 40 && !G.inside) { D.ph = 1; persist(); Phone.text('Guido', '5 boulots pour toi. L\'ordre, je m\'en fous. Fais-les proprement. Détails : téléphone → DX.'); setTimeout(() => notify('📱 Nouveau : onglet DX dans ton téléphone (T)', '#ff2d55'), 2500); }
+      return;
+    }
+    if (D.ph === 1) {
+      const n = this.count();
+      if (n >= 5) { D.ph = 2; persist(); Phone.text('Guido', 'Cinq sur cinq. Rentre chez toi, j\'arrive.'); return; }
+      Story.setObj('Les boulots de Guido : ' + n + '/5 — téléphone → DX');
+      return;
+    }
+    if (D.ph === 2) {
+      const H = homeDoor(); Story.setObj('Guido t\'attend devant chez toi', H);
+      if (!G.inside && !player.vehicle && Math.hypot(player.x - H.x, player.z - H.z) < 18) Missions.start(this.endDef());
+      return;
+    }
+    if (D.ph >= 3) Story.setObj('À suivre… (chapitre 2)');
+  },
+
+  base(k, title, steps, extra = {}) {
+    return Object.assign({
+      title, kind: 'story', lock: false, allowIn: true, noCrime: false, steps,
+      onComplete: (A) => { this.clean(); if (extra.done !== false && (!extra.check || extra.check(A))) { this.D.jobs[k] = 1; persist(); setTimeout(() => { const n = this.count(); if (n < 5) Phone.text('Guido', ['Bien.', 'Propre.', 'Ok. Suivant.', 'Pas mal.'][n % 4] + ' (' + n + '/5)'); }, 3500); } if (extra.after) extra.after(A); },
+      onFail: () => { this.clean(true); },
+    }, extra.def || {});
+  },
+  clean(failed) {
+    const S = this.S;
+    for (const k in S) { const q = S[k]; if (q && q.remove && !q.removed && q !== player.vehicle) { q.keep = false; q.remove(); } if (Array.isArray(q)) for (const o of q) if (o && o.remove && !o.removed && o !== player.vehicle) o.remove(); }
+    if (S.car && player.vehicle === S.car && failed) { /* on la laisse */ }
+    this.S = {}; const ui = $('c2bar'); if (ui) ui.style.display = 'none';
+  },
+  bar(label, k) {
+    let el = $('c2bar'); if (!el) { el = document.createElement('div'); el.id = 'c2bar'; el.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);width:min(420px,84vw);z-index:22;font:800 13px system-ui;color:#fff;text-align:center;text-shadow:0 1px 3px #000'; el.innerHTML = '<div class="l"></div><div style="height:16px;margin-top:6px;border-radius:8px;background:rgba(10,10,20,.75);border:2px solid rgba(255,255,255,.35);overflow:hidden"><div class="f" style="height:100%;width:0;background:linear-gradient(90deg,#8dffae,#ffd36b)"></div></div>'; document.body.appendChild(el); }
+    if (label == null) { el.style.display = 'none'; return; }
+    el.style.display = 'block'; el.querySelector('.l').textContent = label; el.querySelector('.f').style.width = Math.round(clamp(k, 0, 1) * 100) + '%';
+  },
+
+  // ======================= 1. Le magasin de Mr Han =======================
+  hanDef() {
+    const P = this.spot('han'); if (!P) return null; const door = { x: P.x + Math.sin(P.h) * 1.2, z: P.z + Math.cos(P.h) * 1.2 };
+    const inShop = () => G.inside && Indoor && Indoor.cur && Math.hypot(Indoor.cur.x - P.x, Indoor.cur.z - P.z) < 3;
+    return this.base('han', 'Le magasin de Mr Han', [
+      { type: 'say', lines: [SAY('heros', 'Mr Han doit trois mois au clan. Guido veut que je « vide la caisse ».', { think: true }), SAY('heros', 'Bon. C\'est pas comme si j\'avais le choix.', { think: true })] },
+      { type: 'fn', fn: (c) => { Missions.objective('Entre dans la supérette de Mr Han' + (P.name ? ' (' + P.name + ')' : '') + ' — E devant la porte'); Missions.target(door, 2); }, until: () => inShop() },
+      { type: 'say', fn: () => { const I = Indoor, q = I.toRoom(0.4, -4.1); this.S.till = { x: I.O.x + q.x, z: I.O.z + q.z }; const t = I.toRoom(1.3, -4.3); this.S.stand = { x: I.O.x + t.x, z: I.O.z + t.z }; }, lines: [SAY('han', 'Encore vous, les DX ?! J\'ai dit à Guido : la semaine prochaine !'), SAY('heros', 'La semaine prochaine, c\'était y a trois mois.'), SAY('han', 'Non… Non non non, pas la caisse !')] },
+      { type: 'c2till' },
+      { type: 'say', lines: [SAY('han', 'Voleurs ! J\'appelle la police ! Vous allez le regretter !'), SAY('heros', 'Dis-le à Guido.', { think: true })] },
+      { type: 'fn', fn: () => { Missions.objective('Sors du magasin'); }, until: () => !G.inside },
+      { type: 'fn', fn: () => { setTimeout(() => { try { applyStars({ min: 2, label: 'Braquage' }); } catch (e) { } }, 600); }, until: (c) => c.t > 1.2 },
+      { type: 'loseWanted', text: 'Mr Han a appelé les flics : sème la police' },
+      { type: 'reward', money: C2_PAY },
+    ], { def: { indoor: true } });
+  },
+
+  // ======================= 2. Le colis =======================
+  colisDef() {
+    const A = this.spot('colis'); if (!A) return null; const S = this.S;
+    let B = null; for (let t = 0; t < 30 && !B; t++) { const a = rnd(TAU), w = walkSpot(A.x + Math.sin(a) * rnd(650, 950), A.z + Math.cos(a) * rnd(650, 950), 0, 100); if (w && inOpenArea(w.x, w.z)) B = w; }
+    B = B || walkSpot(A.x + 600, A.z, 0, 200) || { x: A.x + 600, z: A.z };
+    return this.base('colis', 'Le colis', [
+      { type: 'fn', fn: () => { S.momo = npc(A.x + 0.8, A.z + 0.8, { female: false, shirt: '#3d2a5c', pants: '#1c1c1c', hairStyle: 'cap', capColor: '#111111', beard: true }); S.momo.state = 'scripted'; S.momo.hp = 99999; face(S.momo, player.x, player.z); } },
+      { type: 'say', lines: [SAY('momo', 'C\'est toi, le nouveau de Guido ? Tiens.'), SAY('momo', 'Tu l\'ouvres pas. Tu le secoues pas. Tu poses pas de questions.'), SAY('heros', 'C\'est quoi, dedans ?'), SAY('momo', '…Qu\'est-ce que je viens de dire ?')] },
+      { type: 'fn', fn: () => { Audio.play('blip'); HUD.big('📦 COLIS RÉCUPÉRÉ', '', 1.8, '#ffd36b'); } },
+      { type: 'goto', at: B, radius: 4, text: '📦 Livre le colis à l\'adresse (' + zoneName(B.x, B.z) + ')' },
+      { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; } const w = walkSpot(B.x, B.z, 1, 4) || { x: B.x + 1, z: B.z + 1 }; S.recv = npc(w.x, w.z, { female: true, shirt: '#ff8fab', pants: '#222222', hairStyle: 'long', hair: '#2a1a10' }); S.recv.state = 'scripted'; S.recv.hp = 99999; face(S.recv, player.x, player.z); } },
+      { type: 'fn', fn: () => { Missions.objective('Donne le colis à la cliente (à pied)'); Missions.target({ x: S.recv.x, z: S.recv.z }, 1.5); }, until: () => !player.vehicle && S.recv && Math.hypot(player.x - S.recv.x, player.z - S.recv.z) < 4 },
+      { type: 'say', fn: () => face(S.recv, player.x, player.z), lines: [SAY('recv', 'Pile à l\'heure. Dis à Guido que c\'est bon.'), SAY('heros', 'Facile.', { think: true })] },
+      { type: 'reward', money: C2_PAY },
+    ]);
+  },
+
+  // ======================= 3. Le sac de Paco (le taxi) =======================
+  pacoDef() {
+    const S = this.S;
+    return this.base('paco', 'Le sac de Paco', [
+      { type: 'say', lines: [SAY('paco', '📱 Allô ?! Gros, c\'est Paco. J\'ai oublié un sac dans un taxi. Un taxi jaune.'), SAY('paco', '📱 Il tourne dans le coin. Si Guido apprend ça, je suis mort.'), SAY('heros', 'Y a quoi dans le sac ?'), SAY('paco', '📱 …Ramène-le, c\'est tout.')] },
+      { type: 'fn', fn: () => {
+        let p = null; for (let t = 0; t < 30 && !p; t++) { const a = rnd(TAU), r = rnd(220, 380); const ne = nearestEdge(player.x + Math.sin(a) * r, player.z + Math.cos(a) * r, e => e.drive && e.cls >= 2, 60); if (ne && inOpenArea(ne.px, ne.pz) && isLand(ne.px, ne.pz) && !inView(ne.px, 1, ne.pz, 3)) p = { x: ne.px, z: ne.pz }; }
+        p = p || { x: player.x + 250, z: player.z };
+        const v = new Vehicle('compact', p.x, p.z, rnd(TAU), { kind: 'traffic' }); v.setColor('#f2c200'); v.keep = true; v.locked = true; v.taxi = true;
+        const d = new Ped(p.x, p.z, { state: 'drive', look: { female: false, shirt: '#ffffff', pants: '#333333', hairStyle: 'short', glasses: true } }); d.enterVehicle(v); d.myCar = v; d.keep = true; setupTrafficAI(v); v.ai.spdK = 0.7;
+        S.taxi = v; S.drv = d; Missions.active.vehicles.taxi = v; v.mission = { id: 'taxi', must: false };
+      } },
+      { type: 'c2findTaxi' },
+      { type: 'say', fn: () => { const v = S.taxi; if (v && v.ai) { v.ai.flee = 999; v.ai.spdK = 1.0; } }, lines: [SAY('', '<i>Le chauffeur te voit dans le rétro… et écrase l\'accélérateur !</i>', { dur: 2.2 })] },
+      { type: 'c2stopTaxi' },
+      { type: 'fn', fn: () => { const d = S.drv, v = S.taxi; if (d && !d.removed && d.inCar) { d.exitVehicle(); d.x += 1.2; } if (d) { d.hp = d.hp0 = 60; d.keep = true; } if (v) { v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; } Subs.say([SAY('taxi', 'C\'est pas à moi ! Je savais pas ! Laisse-moi !', { dur: 2 })]); } },
+      { type: 'catchPed', who: () => S.drv, text: 'Rattrape le chauffeur (il a le sac) !', maxD: 200 },
+      { type: 'say', lines: [SAY('taxi', 'Prends-le ! Prends-le, je veux pas d\'histoires !'), SAY('heros', 'Le sac est lourd. Très lourd. Je veux pas savoir.', { think: true })] },
+      { type: 'fn', fn: () => { HUD.big('🎒 SAC RÉCUPÉRÉ', '', 1.8, '#ffd36b'); Audio.play('blip'); const v = S.taxi; if (v && !v.removed) { v.keep = false; v.mission = null; } } },
+      { type: 'goto', at: () => placePos('cristiano'), dyn: () => placePos('cristiano'), radius: 9, text: 'Ramène le sac à Paco (parking Cristiano)' },
+      { type: 'fn', fn: () => { const L = placePos('cristiano'), w = walkSpot(L.x, L.z, 1, 6) || { x: L.x + 2, z: L.z }; S.paco = npc(w.x, w.z, PACO_LOOK); S.paco.state = 'scripted'; S.paco.hp = 99999; } },
+      { type: 'goto', dyn: () => S.paco, radius: 2.6, onFoot: true, text: 'Donne le sac à Paco' },
+      { type: 'say', fn: () => { face(S.paco, player.x, player.z); face(player, S.paco.x, S.paco.z); }, lines: [SAY('paco', 'MON SAUVEUR ! …Tu l\'as pas ouvert, hein ?'), SAY('heros', '…Non.'), SAY('paco', 'Menteur. Bon. Merci, le zig. Guido saura rien.')] },
+      { type: 'reward', money: C2_PAY },
+    ]);
+  },
+
+  // ======================= 4. La course de Raphasson =======================
+  raphDef() {
+    const P = this.spot('raph'); if (!P) return null; const S = this.S;
+    C2_RACE.oppLook = KINGS_SKIN(); PLACES.race_ch2.race = C2_RACE;
+    return this.base('raph', 'La course de Raphasson', [
+      { type: 'fn', fn: () => { S.raph = npc(P.x, P.z, RAPH_LOOK); S.raph.state = 'scripted'; S.raph.hp = 99999; face(S.raph, player.x, player.z); face(player, S.raph.x, S.raph.z);
+        const v = spawnParkedCar('sports', { x: P.x, z: P.z }, [3, 30]) || new Vehicle('sports', P.x + 4, P.z, 0, { kind: 'parked' }); v.setColor('#ffd23f'); v.locked = false; v.owned = true; v.lent = true; v.keep = true; v.fuel = 1; S.car = v; Missions.active.vehicles.raph = v; v.mission = { id: 'raph', must: true }; } },
+      { type: 'say', lines: [SAY('raph', 'Le zig ! Un mec des Kings raconte que personne le bat dans le quartier.'), SAY('raph', 'Moi je lui ai dit : j\'ai un pilote.'), SAY('heros', '…Moi ?'), SAY('raph', 'Toi. Avec ma caisse, la jaune. Tu la rayes, je te raye.')] },
+      { type: 'enterVeh', id: 'raph', text: 'Monte dans la voiture jaune de Raphasson' },
+      { type: 'say', lines: [SAY('kingsR', 'C\'est ÇA, le pilote des DX ? Hahaha. Allez, on fait vite, j\'ai une vie.')] },
+      { type: 'fn', fn: () => { const v = player.vehicle || S.car; PLACES.race_ch2.pos = { x: v.x, z: v.z }; } },
+      { type: 'race', race: C2_RACE },
+      { type: 'fn', fn: () => { const A = Missions.active; S.win = A.place === 1; Subs.say(S.win ? [SAY('kingsR', 'Tu crois que ça change quoi ? T\'es rien. Les DX sont rien.'), SAY('heros', 'Sympa, le perdant.', { think: true })] : [SAY('kingsR', 'Hahaha ! Dis à Raphasson de trouver un vrai pilote.'), SAY('heros', 'Grr…', { think: true })]); }, until: () => Subs.idle },
+      { type: 'goto', dyn: () => S.raph, radius: 8, text: 'Ramène la voiture à Raphasson (parking Cristiano)', inVehicle: false },
+      { type: 'fn', fn: () => { if (player.vehicle === S.car) { S.car.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; } }, until: () => !player.vehicle || player.vehicle.speed < 1 },
+      { type: 'fn', fn: () => { if (player.vehicle === S.car) ejectPlayer(false); face(S.raph, player.x, player.z); } },
+      { type: 'fn', fn: () => Subs.say(S.win ? [SAY('raph', 'HAHA ! Mon pilote ! T\'as vu sa tête au mec ?'), SAY('raph', 'Les Kings vont pas t\'aimer. Mais ils aimaient déjà personne.')] : [SAY('raph', 'Hmm. Il t\'a mis une valise, hein.'), SAY('raph', 'Reviens demain, on remet ça. Va dormir, t\'as une tête de perdant.')]), until: (c) => c.t > 0.6 && Subs.idle },
+      { type: 'reward', money: () => S.win ? C2_PAY : 0 },
+    ], { check: () => S.win, after: () => { if (!S.winRes) { } }, def: { onComplete: (A) => { const win = this.S.win; this.clean(); if (win) { this.D.jobs.raph = 1; persist(); setTimeout(() => { const n = this.count(); if (n < 5) Phone.text('Guido', 'Raphasson m\'a raconté. Pas mal. (' + n + '/5)'); }, 3500); } else { this.D.raceDay = gameDays; persist(); HUD.big('COURSE PERDUE', 'Revanche demain', 4, '#ff8a8a'); notify('🏁 Revanche demain : dors chez toi pour passer la nuit.', '#ffd36b'); } } } });
+  },
+
+  // ======================= 5. Le guet avec Thorfun =======================
+  thorDef() {
+    const P = this.spot('thor'); if (!P) return null; const S = this.S;
+    return this.base('thor', 'Le guet avec Thorfun', [
+      { type: 'fn', fn: () => { S.thor = npc(P.x, P.z, THOR_LOOK); S.thor.state = 'scripted'; S.thor.hp = 99999; face(S.thor, player.x, player.z); face(player, S.thor.x, S.thor.z);
+        // trois voitures garées un peu plus loin, chacune avec un voleur qui fait le guet
+        S.cars = []; S.thieves = []; const ne = nearestEdge(P.x, P.z, e => e.drive, 120);
+        const c0 = ne ? { x: ne.px, z: ne.pz } : { x: P.x + 30, z: P.z };
+        for (let i = 0; i < 3; i++) { const v = spawnParkedCar(pick(['suv', 'compact', 'muscle']), c0, [14 + i * 9, 22 + i * 9]); if (!v) continue; v.keep = true; v.locked = true; v.plate = 'X' + String(100 + Math.floor(rnd(800))) + ['KQ', 'VR', 'TZ'][i]; S.cars.push(v);
+          const s = Math.sin(v.h), c = Math.cos(v.h), side = 2.6, fwd = 1.3; const tx = v.x + c * side + s * fwd, tz = v.z - s * side + c * fwd; const g = new Ped(tx, tz, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal()) }); g.keep = true; g.hp = g.hp0 = 60; g.h = v.h + Math.PI / 2 + rnd(-0.6, 0.6); g.home0 = { x: tx, z: tz }; g.look0 = g.h; S.thieves.push(g); }
+      } },
+      { type: 'say', lines: [SAY('thor', 'Chut ! …Tu vois les caisses là-bas ? Des mecs piquent la marchandise de Guido.'), SAY('thor', 'Guido veut leurs plaques. Prends-les en photo. Sans te faire griller.'), SAY('heros', 'Et toi tu fais quoi ?'), SAY('thor', 'Moi je… surveille. C\'est un travail très important.')] },
+      { type: 'c2photo' },
+      { type: 'say', fn: () => { const w = walkSpot(player.x, player.z, 1.5, 4); if (w && S.thor) { S.thor.x = w.x; S.thor.z = w.z; } face(S.thor, player.x, player.z); }, lines: [SAY('thor', 'Trois plaques ?! T\'es une machine.'), SAY('thor', 'Moi j\'ai surveillé. Très bien surveillé. On dira à Guido qu\'on a fait ça à deux.')] },
+      { type: 'reward', money: C2_PAY },
+    ]);
+  },
+
+  // ======================= fin des 5 boulots : Guido passe chez toi =======================
+  endDef() {
+    const S = this.S, H = homeDoor();
+    const P = (x, z) => ({ x: H.x + Math.sin(H.h) * z + Math.cos(H.h) * x, z: H.z + Math.cos(H.h) * z - Math.sin(H.h) * x });
+    return {
+      title: 'Guido passe à la maison', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'fn', fn: () => { const g = P(0.8, 1.6); S.guido = npc(g.x, g.z, ENZO_LOOK); S.guido.state = 'scripted'; S.guido.hp = 99999; face(S.guido, player.x, player.z); } },
+        { type: 'goto', dyn: () => S.guido, radius: 2.6, onFoot: true, text: 'Va voir Guido' },
+        { type: 'say', shot: () => camOnW(S.guido, 1.7), at: () => ({ x: 0, z: 0 }), fn: () => { face(S.guido, player.x, player.z); face(player, S.guido.x, S.guido.z); }, lines: [SAY('enzo', 'Cinq boulots. Cinq fois propre.'), SAY('enzo', 'Ces boulots, c\'était pas pour l\'argent. C\'était pour voir si tu fais ce qu\'on te dit.'), SAY('heros', 'Et ?'), SAY('enzo', 'Et tu le fais.')] },
+        { type: 'say', fn: () => { const a = P(-1.6, 4.5), b = P(-2.4, 4.8); S.m1 = npc(a.x, a.z, GUARD_LOOK); S.m2 = npc(b.x, b.z, GUARD_LOOK); for (const m of [S.m1, S.m2]) { m.state = 'scripted'; m.hp = 99999; face(m, H.x, H.z); } }, lines: [SAY('enzo', 'Un gars qui bosse pour moi garde pas son fric sous son matelas.'), SAY('enzo', 'Les gars. Montez-le.'), SAY('', '<i>Deux armoires à glace portent un coffre-fort noir marqué « DX » jusque chez toi.</i>', { dur: 2.8 })] },
+        { type: 'fn', fn: () => { save.furniture = save.furniture || {}; save.furniture.safe = true; save.story.c2safe = true; persist(); Audio.play('cash'); HUD.big('🔒 COFFRE-FORT DX', 'Installé chez toi : dépose ton argent dedans', 3.5, '#ffd36b'); for (const m of [S.m1, S.m2]) if (m) m.remove(); S.m1 = S.m2 = null; } },
+        { type: 'say', shot: () => camOnW(S.guido, 1.7), at: () => ({ x: 0, z: 0 }), lines: [SAY('heros', 'Merci, Guido. Ça veut dire que je suis dans la famille ?'), SAY('enzo', 'T\'es à l\'essai. Ma confiance, ça se gagne pas en cinq courses.'), SAY('enzo', 'Au-dessus de moi, y a des gens qui savent même pas que t\'existes. Et c\'est très bien comme ça.'), SAY('enzo', 'Continue comme ça. Je t\'appelle.'), SAY('heros', 'Un jour, c\'est moi qu\'on appellera.', { think: true })] },
+        { type: 'fn', fn: () => { const g = S.guido; if (g) { g.state = 'scripted'; g.walkAway = 1; } }, until: (c) => c.t > 0.3 },
+      ],
+      onComplete: () => { const g = this.S.guido; this.S = {}; if (g && !g.removed) { g.keep = false; g.state = 'idle'; g.t = 0; } this.D.ph = 3; persist(); setTimeout(() => notify('🔒 Le coffre-fort est chez toi (E à côté dans ta chambre).', '#8dffae'), 4000); },
+      onFail: () => { this.clean(true); },
+    };
+  },
+
+  startJob(k) {
+    if (Missions.active) return notify('Termine ce que tu fais d\'abord.');
+    const def = k === 'han' ? this.hanDef() : k === 'colis' ? this.colisDef() : k === 'paco' ? this.pacoDef() : k === 'raph' ? this.raphDef() : this.thorDef();
+    if (!def) return notify('Le quartier n\'est pas encore chargé, réessaie dans un instant.');
+    Missions.start(def);
+  },
+};
+window.__game.Ch2 = Ch2;
+
+// ---------- étapes spéciales ----------
+// vider la caisse : rester derrière le comptoir
+STEPS.c2till = {
+  start(s, c) { c.k = 0; Missions.objective('Vide la caisse : passe derrière le comptoir (par le côté) et reste à côté'); const S = Ch2.S; if (S.stand) Missions.target(S.stand, 1); },
+  update(s, c, dt) {
+    const S = Ch2.S, p = S.stand; if (!p) return true;
+    const d = Math.hypot(player.x - p.x, player.z - p.z);
+    if (d < 1.4) { c.k += dt / 3.2; if (Math.random() < dt * 4) Audio.play('cash', 0.25); }
+    Ch2.bar(d < 1.4 ? '💰 Tu vides la caisse…' : 'Approche-toi de la caisse', c.k);
+    if (c.k >= 1) { Ch2.bar(null); HUD.big('💰 CAISSE VIDÉE', '', 1.6, '#8dffae'); return true; }
+    return false;
+  }
+};
+// trouver le taxi : zone sur la carte, puis flèche au bout d'un moment
+STEPS.c2findTaxi = {
+  start(s, c) { c.t = 0; c.ht = 0; Missions.objective('Trouve le taxi jaune de Paco (zone jaune sur la carte)'); },
+  update(s, c, dt) {
+    const v = Ch2.S.taxi; if (!v || v.removed || v.dead) { Missions.fail('Le taxi a disparu.'); return false; }
+    if ((c.ht -= dt) <= 0) { c.ht = 8; Missions.active.hint = { x: v.x + rnd(-50, 50), z: v.z + rnd(-50, 50), r: 95 }; }
+    if (c.t > 35) { Missions.track(v); if (!c.said) { c.said = 1; Subs.say([SAY('paco', '📱 Il est pas loin ! Je te l\'ai mis sur ton GPS, regarde la flèche !')]); } }
+    const d = Math.hypot(player.x - v.x, player.z - v.z);
+    if (d > 520 && c.t > 10) { // trop loin : on le rapproche discrètement
+      const ne = nearestEdge(player.x + (v.x - player.x) * 0.5, player.z + (v.z - player.z) * 0.5, e => e.drive && e.cls >= 2, 80); if (ne && !inView(ne.px, 1, ne.pz, 4)) { v.x = ne.px; v.z = ne.pz; v.vx = v.vz = 0; setupTrafficAI(v); v.ai.spdK = 0.7; }
+    }
+    if (d < 24) { Missions.active.hint = null; Missions.track(null); return true; }
+    return false;
+  }
+};
+// arrêter le taxi : le percuter ou le bloquer
+STEPS.c2stopTaxi = {
+  start(s, c) { c.st = 0; Missions.objective('Arrête le taxi : percute-le ou bloque-le'); },
+  update(s, c, dt) {
+    const v = Ch2.S.taxi; if (!v || v.removed) { Missions.fail('Le taxi a disparu.'); return false; } Missions.track(v);
+    if (v.ai) v.ai.flee = 999;
+    const d = Math.hypot(player.x - v.x, player.z - v.z); if (d > 380) { Missions.fail('Le taxi s\'est échappé.'); return false; }
+    if (v.speed < 1.5 && d < 14) c.st += dt; else c.st = 0;
+    if (v.health / v.C.health < 0.72 || v.dead || c.st > 1.5) { Missions.track(null); return true; }
+    return false;
+  }
+};
+// photographier les plaques sans se faire voir
+STEPS.c2photo = {
+  start(s, c) { c.sus = 0; c.shot = new Set(); Missions.objective('Photographie les 3 plaques (approche-toi de l\'arrière des voitures, E)'); },
+  update(s, c, dt) {
+    const S = Ch2.S, cars = S.cars || [], th = S.thieves || [];
+    if (!cars.length) return true;
+    // les voleurs regardent autour d'eux
+    for (const g of th) { if (g.removed || g.state !== 'scripted') continue; g.vx = g.vz = 0; g.lt = (g.lt || 0) - dt; if (g.lt <= 0) { g.lt = rnd(2, 4.5); g.tgtH = g.look0 + rnd(-1.4, 1.4); } g.h = lerpAngle(g.h, g.tgtH ?? g.h, dt * 1.5); }
+    // soupçon : dans le champ de vision d'un voleur, de près
+    let see = 0;
+    if (!player.vehicle) for (const g of th) { if (g.removed) continue; const dx = player.x - g.x, dz = player.z - g.z, d = Math.hypot(dx, dz); if (d > 9) continue; const fw = (dx * Math.sin(g.h) + dz * Math.cos(g.h)) / (d || 1); if (d < 1.8 || fw > 0.55) see = Math.max(see, (1 - d / 9) * (d < 1.8 ? 2.5 : 1.0) * (player.walk ? 0.5 : 1)); }
+    else for (const g of th) if (!g.removed && Math.hypot(player.x - g.x, player.z - g.z) < 25) see = 2;
+    c.sus = clamp(c.sus + (see ? see * dt * 0.9 : -dt * 0.5), 0, 1);
+    if (c.sus >= 1) { Subs.say([SAY('', '<i>« HÉ ! Y a quelqu\'un qui nous mate ! On se tire ! »</i>', { dur: 2.2 })]); Missions.fail('Ils t\'ont repéré. Reviens voir Thorfun pour réessayer.'); return false; }
+    // la photo
+    let best = null; for (const v of cars) { if (c.shot.has(v)) continue; const bx = v.x - Math.sin(v.h) * (v.C.len / 2 + 1.2), bz = v.z - Math.cos(v.h) * (v.C.len / 2 + 1.2); const d = Math.hypot(player.x - bx, player.z - bz); if (d < 3.2 && (!best || d < best.d)) best = { v, d }; }
+    c.near = best && !player.vehicle ? best.v : null;
+    const n = c.shot.size; Missions.objective('📸 Plaques : ' + n + '/' + cars.length + (c.sus > 0.05 ? '  ·  👁 ' + Math.round(c.sus * 100) + ' %' : '') + (c.near ? '  ·  E : photo' : '  ·  Alt : marcher discrètement'));
+    if (c.sus > 0.05) Ch2.bar('👁 Ils commencent à se méfier…', c.sus); else Ch2.bar(null);
+    const left = cars.filter(v => !c.shot.has(v)); Missions.target(null); if (left[0] && !c.near) { const v = left.sort((a, b) => d2(a.x, a.z, player.x, player.z) - d2(b.x, b.z, player.x, player.z))[0]; Missions.target({ x: v.x - Math.sin(v.h) * (v.C.len / 2 + 1.2), z: v.z - Math.cos(v.h) * (v.C.len / 2 + 1.2) }, 1.2); }
+    if (c.snap) { const v = c.snap; c.snap = null; c.shot.add(v); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:44;opacity:.85;transition:opacity .5s;pointer-events:none'; document.body.appendChild(f); setTimeout(() => f.style.opacity = 0, 30); setTimeout(() => f.remove(), 600); Audio.play('blip'); notify('📸 Plaque : ' + (v.plate || '???'), '#ffd36b'); c.sus = Math.min(1, c.sus + 0.12); }
+    if (c.shot.size >= cars.length) { Ch2.bar(null); return true; }
+    return false;
+  }
+};
+
+// ---------- interactions (E) ----------
+const _nearbyC2 = nearbyInteraction;
+nearbyInteraction = function () {
+  const A = Missions.active;
+  if (A && A.def.steps[A.i] && A.def.steps[A.i].type === 'c2photo' && A.st.near) return { label: '📸 Photographier la plaque', fn: () => { A.st.snap = A.st.near; } };
+  if (!A && Ch2.on() && Ch2.D.ph === 1 && !G.inside) {
+    const pv = player.vehicle;
+    for (const J of C2_JOBS) {
+      if (J.k === 'paco' || Ch2.done(J.k) || !Ch2.near(J.k, pv ? 7 : 3.5)) continue;
+      if (J.k === 'raph' && Ch2.raceLocked()) return { label: '🏁 Raphasson : « Je t\'ai dit demain. Va dormir. »', fn: () => notify('Dors chez toi pour passer la nuit, puis reviens.') };
+      if (J.k === 'thor' && !Ch2.night()) return { label: '📸 Thorfun : « Le guet, c\'est la nuit, génie. Reviens après 21 h. »', fn: () => notify('Le guet se fait entre 21 h et 4 h.') };
+      if (pv && J.k !== 'colis') return { label: J.icon + ' ' + J.n + ' : descends du véhicule', fn: () => notify('Descends du véhicule.') };
+      return { label: J.icon + ' Boulot de Guido : ' + J.n, fn: () => Ch2.startJob(J.k) };
+    }
+  }
+  return _nearbyC2();
+};
+
+// ---------- téléphone : onglet DX ----------
+const _phoneC2 = Phone.open.bind(Phone);
+Phone.open = function (view = 'home') {
+  if (view !== 'dx') return _phoneC2(view);
+  const D = Ch2.D, rows = C2_JOBS.map(J => {
+    const ok = Ch2.done(J.k); let extra = '';
+    if (!ok && J.k === 'raph' && Ch2.raceLocked()) extra = ' <small style="color:#ffb3b3">(revanche demain)</small>';
+    if (!ok && J.k === 'thor') extra = ' <small style="opacity:.75">(21 h – 4 h)</small>';
+    const btn = ok ? '<b style="color:#8dffae">✓</b>' : J.k === 'paco' ? '<button class="mini buy" data-a="call">📞 Appeler</button>' : '<button class="mini" data-a="gps" data-k="' + J.k + '">📍 GPS</button>';
+    return `<div class="psms" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${ok ? 'opacity:.6' : ''}"><div><b>${J.icon} ${J.n}</b>${extra}<br><small>${J.d}</small></div>${btn}</div>`;
+  }).join('');
+  openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Les boulots de Guido — ${Ch2.count()}/5</div>${D.ph >= 2 ? '<div class="psms"><b>Guido :</b> ' + (D.ph === 2 ? 'Rentre chez toi, j\'arrive.' : 'Continue comme ça. Je t\'appelle.') + '</div>' : ''}${rows}<div class="psms" style="opacity:.75"><small>~${C2_PAY} $ par boulot · l'ordre que tu veux</small></div><button class="prow" data-a="home">← Accueil</button></div>`, (a, d) => {
+    if (a === 'home') return _phoneC2('home');
+    if (a === 'call') { closePanel(); return Ch2.startJob('paco'); }
+    if (a === 'gps') { const p = Ch2.spot(d.k); if (!p) return notify('Pas encore chargé.'); HUD.waypoint = { x: p.x, z: p.z }; HUD.gps = { x: p.x, z: p.z }; HUD.routeT = 0; HUD.routeKey = ''; closePanel(); notify('📍 GPS réglé : ' + C2_JOBS.find(j => j.k === d.k).n); }
+  });
+};
+
+// ---------- branchement sur l'histoire ----------
+const _storyUpdC2 = Story.update;
+Story.update = function (dt) {
+  if (G.story && G.mode === 'play' && booted && save.story && (save.story.ch1 || 0) >= 5) {
+    if ((this.c2T = (this.c2T || 0) - dt) <= 0) { const step = 0.4 - this.c2T; this.c2T = 0.4; try { Ch2.loop(step); Ch2.syncMarks(); this.hud && this.hud(); } catch (e) { if (!Ch2.err) { Ch2.err = true; console.error('chapitre 2', e); } } }
+    return;
+  }
+  return _storyUpdC2.call(this, dt);
+};
+Object.assign(window.__game, { Shops, Race, clearWanted, applyStars, Wanted });
+Object.defineProperty(window.__game, 'Indoor', { get() { return Indoor; }, configurable: true });
+window.__game.setTime = h => { timeOfDay = h; };
 </script>
 </body>
 </html>
