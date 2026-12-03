@@ -2221,18 +2221,25 @@ async function loadRemoteAssets(onMsg) {
 function prepConcept(g, paintRe) {
   const root = g.scene; root.updateMatrixWorld(true);
   const findW = re => { let f = null; root.traverse(o => { if (!f && re.test(o.name || '')) f = o; }); return f; };
-  const W = { fl: findW(/wheel\s*front\s*l/i), fr: findW(/wheel\s*front\s*r/i), rl: findW(/wheel\s*rear\s*l/i), rr: findW(/wheel\s*rear\s*r/i) };
-  if (!W.fl || !W.fr || !W.rl || !W.rr) return null;
+  let W = { fl: findW(/wheel\s*front\s*l/i), fr: findW(/wheel\s*front\s*r/i), rl: findW(/wheel\s*rear\s*l/i), rr: findW(/wheel\s*rear\s*r/i) };
   const wc = o => { const b = new THREE.Box3().setFromObject(o); return b.getCenter(new THREE.Vector3()); };
-  const C = { fl: wc(W.fl), fr: wc(W.fr), rl: wc(W.rl), rr: wc(W.rr) };
-  const F = C.fl.clone().add(C.fr).multiplyScalar(0.5), R = C.rl.clone().add(C.rr).multiplyScalar(0.5);
-  const fwd = F.clone().sub(R).normalize(), left = C.fl.clone().sub(C.fr).normalize(); left.sub(fwd.clone().multiplyScalar(left.dot(fwd))).normalize();
-  const up = new THREE.Vector3().crossVectors(fwd, left).normalize();
+  let C, F, R, fwd, left, up;
+  if (!W.fl || !W.fr || !W.rl || !W.rr) {
+    // deux-roues : « Wheel Front » + « Wheel Rear »
+    const f = findW(/wheel\s*front$/i), r = findW(/wheel\s*rear$/i); if (!f || !r) return null;
+    W = { f, r }; C = { f: wc(f), r: wc(r) }; F = C.f; R = C.r;
+    fwd = F.clone().sub(R); fwd.y = 0; fwd.normalize(); up = new THREE.Vector3(0, 1, 0); left = new THREE.Vector3().crossVectors(up, fwd).normalize();
+  } else {
+    C = { fl: wc(W.fl), fr: wc(W.fr), rl: wc(W.rl), rr: wc(W.rr) };
+    F = C.fl.clone().add(C.fr).multiplyScalar(0.5); R = C.rl.clone().add(C.rr).multiplyScalar(0.5);
+    fwd = F.clone().sub(R).normalize(); left = C.fl.clone().sub(C.fr).normalize(); left.sub(fwd.clone().multiplyScalar(left.dot(fwd))).normalize();
+    up = new THREE.Vector3().crossVectors(fwd, left).normalize();
+  }
   const basis = new THREE.Matrix4().makeBasis(left, up, fwd); const inv = basis.clone().invert();
-  const wheelR = new THREE.Box3().setFromObject(W.fl).getSize(new THREE.Vector3()).toArray().sort((a, b) => b - a)[0] / 2;
+  const wheelR = new THREE.Box3().setFromObject(W.fl || W.f).getSize(new THREE.Vector3()).toArray().sort((a, b) => b - a)[0] / 2;
   const center = F.clone().add(R).multiplyScalar(0.5).sub(up.clone().multiplyScalar(wheelR));
   const toLocal = new THREE.Matrix4().multiplyMatrices(inv, new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
-  const inWheel = o => { let p = o; while (p) { if (p === W.fl || p === W.fr || p === W.rl || p === W.rr) return true; p = p.parent; } return false; };
+  const WL = Object.values(W); const inWheel = o => { let p = o; while (p) { if (WL.includes(p)) return true; p = p.parent; } return false; };
   const norm = (geo, mtx) => {
     let g2 = geo.index ? geo.toNonIndexed() : geo.clone(); g2.applyMatrix4(mtx);
     const out = new THREE.BufferGeometry(); out.setAttribute('position', g2.attributes.position);
@@ -2641,6 +2648,10 @@ const CUSTOM_CARS = [
   { id: 'pk7', name: 'Family Van', file: 'assets/cars/pk7.js', cat: 'suv', rarity: 0, len: 5.0, color: '#5a0f12', paint: /^$/ },
   { id: 'pk8', name: 'Escort 88', file: 'assets/cars/pk8.js', cat: 'compact', rarity: 1, len: 4.2, color: '#1838a8', paint: /^$/ },
   { id: 'pk9', name: 'Mini Bulle', file: 'assets/cars/pk9.js', cat: 'compact', rarity: 0, len: 3.6, color: '#20b8e0', paint: /^$/ },
+  { id: 'moto_asa', name: 'ASA Hyperbike', file: 'assets/cars/moto_asa.js', cat: 'moto', rarity: 4, len: 2.25, color: '#e8e8e2', paint: /^$/ },
+  { id: 'bmx', name: 'BMX', file: 'assets/cars/bmx.js', cat: 'moto', rarity: 0, len: 1.75, color: '#d8d8d8', paint: /^$/, nofuel: true },
+  { id: 'quad', name: 'Quad Trail', file: 'assets/cars/quad.js', cat: 'compact', rarity: 2, len: 2.1, color: '#c8c8c8', paint: /^$/ },
+  { id: 'cvic', name: 'Crown Patrol', file: 'assets/cars/cvic.js', cat: 'police', rarity: 0, len: 5.3, color: '#111111', paint: /^$/, police: true },
   { id: 'hawk', name: 'Interceptor 85', file: 'assets/cars/hawk.js', cat: 'police', rarity: 0, len: 5.2, color: '#1d3b7a', paint: /^$/, police: true },
 ];
 const CustomCars = {};
@@ -2699,7 +2710,7 @@ const MODELS = [
   { id: 'fu', src: 'dx', name: 'Furai', cat: 'sports', rarity: 3, len: 4.5 },
   { id: 'k1', src: 'dx', name: 'One:1 (Kaimaxus)', cat: 'sports', rarity: 3, len: 4.5 },
   { id: 'concept', src: 'concept', name: 'Concept Carmine', cat: 'sports', rarity: 2, len: 4.6 },
-  ...CUSTOM_CARS.map(c => ({ id: c.id, src: 'custom', name: c.name, cat: c.cat, rarity: c.rarity, len: c.len, heavy: c.heavy, color: c.color, police: c.police })),
+  ...CUSTOM_CARS.map(c => ({ id: c.id, src: 'custom', name: c.name, cat: c.cat, rarity: c.rarity, len: c.len, heavy: c.heavy, color: c.color, police: c.police, nofuel: c.nofuel })),
 ];
 const MODEL_BY_ID = Object.fromEntries(MODELS.map(m => [m.id, m]));
 function modelAvailable(m) { return m.src === 'kit' ? !!KIT.cars[m.id] : m.src === 'dx' ? !!DX.cars[m.id] : m.src === 'custom' ? !!CustomCars[m.id] : m.src === 'concept' ? !!Remote.car : false; }
@@ -2712,7 +2723,7 @@ function rollModel(filterCat) {
 }
 // statistiques DX → réglages physiques
 // vitesses de pointe réalistes (km/h) : une citadine ne fait pas 220
-const TOPSPEED = { bmw: 250, tr: 175, c4: 185, sb: 225, ca: 170, dg: 235, mu: 245, c6: 300, nx: 280, gtr: 290, p9: 310, f40: 324, am: 305, ae: 320, la: 350, pg: 360, fu: 340, k1: 380, concept: 290, eclipse: 230, r34: 285,
+const TOPSPEED = { bmx: 34, quad: 95, moto_asa: 285, fiat500: 160, golf2: 175, t3: 125, pizza: 130, garb2: 90, fire2: 115, pk4: 320, bmw: 250, tr: 175, c4: 185, sb: 225, ca: 170, dg: 235, mu: 245, c6: 300, nx: 280, gtr: 290, p9: 310, f40: 324, am: 305, ae: 320, la: 350, pg: 360, fu: 340, k1: 380, concept: 290, eclipse: 230, r34: 285,
   k_taxi: 165, k_sedan: 175, k_sedsp: 225, k_suv: 170, k_suvl: 205, k_van: 150, k_dvan: 135, k_truck: 115, k_flat: 115, k_garb: 95, k_fire: 120, k_race: 300, k_racef: 330 };
 function dxStats(id) { const v = (DX.list || []).find(x => x.modele === id); return v && v.stats; }
 function modelStats(model, cat) {
@@ -2727,6 +2738,7 @@ function modelStats(model, cat) {
     if (model.heavy) { C.vmax = (TOPSPEED[model.id] || (model.heavy > 1 ? 110 : 145)) / 3.6; C.P = (model.heavy > 1 ? 260 : 180) * 1000; C.m = model.heavy > 1 ? 4200 : 2300; C.Fx = C.m * 6; C.br = C.m * 8; C.steer *= 0.85; C.health = (C.health || 900) * 1.6; C.mass = C.m; C.maxSpeed = C.vmax; C.drag = C.P / Math.pow(C.vmax, 3); C.power = C.Fx / C.m; C.brake = C.br / C.m; }
     const KC = model.src === 'kit' ? KIT.cars[model.id] : null;
     C.wid = D ? clamp(D.wid, 1.6, 2.2) : KC ? clamp(KC.wid, 1.7, 2.5) : clamp(C.len * 0.42, 1.75, 2.05); C.rad = C.wid / 2; const n = Math.max(3, Math.ceil(C.len / 1.8)), span = C.len / 2 - C.rad; C.circ = []; for (let i = 0; i < n; i++) C.circ.push(-span + 2 * span * i / (n - 1));
+    if (cat === 'moto') { C.wid = base.wid; C.rad = base.rad; C.circ = base.circ; C.len = base.len; }
   }
   return C;
 }
@@ -3021,7 +3033,7 @@ let VID = 0;
 class Vehicle {
   constructor(cat, x, z, h, o = {}) {
     this.cat = cat; this.id = ++VID;
-    this.md = o.model !== undefined ? (o.model ? MODEL_BY_ID[o.model] || null : null) : (cat === 'moto' ? null : cat === 'police' ? (MODEL_BY_ID.hawk && CustomCars.hawk && Math.random() < 0.4 ? MODEL_BY_ID.hawk : null) : rollModel(cat));
+    this.md = o.model !== undefined ? (o.model ? MODEL_BY_ID[o.model] || null : null) : (cat === 'moto' ? (Math.random() < 0.4 ? rollModel('moto') : null) : cat === 'police' ? (() => { const r = Math.random(); return r < 0.45 && CustomCars.cvic ? MODEL_BY_ID.cvic : r < 0.7 && CustomCars.hawk ? MODEL_BY_ID.hawk : null; })() : rollModel(cat));
     this.C = this.md ? modelStats(this.md, cat) : CATS[cat];
     this.x = x; this.z = z; this.h = h; this.y = GROUND_Y; this.vx = 0; this.vz = 0; this.w = 0; this.vf = 0; this.slip = 0; this.steer = 0; this.speed = 0;
     this.color = o.color || (this.md && this.md.color) || pick(this.C.colors); this.kind = o.kind || 'parked';
@@ -3312,7 +3324,7 @@ const Drive = {
   limit: 50, cruise: 0, t: 0, warned: false,
   update(v, inp, dt) {
     // essence : consommation selon la distance (réservoir plein ≈ 6 km), panne sèche à 0
-    v.km = (v.km || 0) + Math.abs(v.vf) * dt / 1000; { const range = v.md && v.md.heavy ? 4000 : v.cat === 'sports' || v.cat === 'muscle' ? 4800 : v.cat === 'moto' ? 8000 : 6500; v.fuel = Math.max(0, (v.fuel ?? 0.6) - Math.abs(v.vf) * dt / range * (0.6 + 0.4 * inp.thr)); }
+    v.km = (v.km || 0) + Math.abs(v.vf) * dt / 1000; { const range = v.md && v.md.heavy ? 4000 : v.cat === 'sports' || v.cat === 'muscle' ? 4800 : v.cat === 'moto' ? 8000 : 6500; if (!(v.md && v.md.nofuel)) v.fuel = Math.max(0, (v.fuel ?? 0.6) - Math.abs(v.vf) * dt / range * (0.6 + 0.4 * inp.thr)); else v.fuel = 1; }
     if (v.fuel <= 0) { inp.thr = 0; this.cruise = 0; notifyOnce('fuel0', '⛽ Panne sèche ! Pousse… ou vole une autre voiture. Stations ⛽ sur la carte.', 12); }
     else if (v.fuel < 0.12) notifyOnce('fuel1', '⛽ Réserve ! Trouve une station-service (⛽ sur la carte).', 40);
     if ((this.t -= dt) <= 0) { this.t = 0.4; const ne = nearestEdge(v.x, v.z, e => e.drive, 20); if (ne) this.limit = speedLimit(ne.e); this.checkSpeeding(v); }
@@ -4370,18 +4382,23 @@ function repairVehicle(v) {
 }
 const GARAGE_LVLS = [{ cap: 1, price: 0, name: 'Garage rouillé' }, { cap: 2, price: 3500, name: 'Garage rénové (2 places)' }, { cap: 4, price: 15000, name: 'Grand garage (4 places)', tier: 1 }, { cap: 6, price: 40000, name: 'Garage de collection (6 places)', tier: 1 }];
 function garageCap() { return GARAGE_LVLS[save.garageLvl || 0].cap; }
+// les deux-roues ont leur coin à part dans le garage (2 places), ils ne prennent pas la place d'une voiture
+const MOTO_CAP = 2;
+const isTwoWheel = cat => cat === 'moto';
+function garageCount(two) { return (save.garage || []).filter(c => isTwoWheel(c.cat) === !!two).length; }
+function garageFull(cat) { return isTwoWheel(cat) ? garageCount(true) >= MOTO_CAP : garageCount(false) >= garageCap(); }
 function openGarage() {
   const v = player.vehicle;
   if (v) {
     if (Wanted.stars) return notify('Impossible de rentrer au garage avec la police aux trousses.', '#ff5a3c');
-    if (save.garage.length >= garageCap()) return notify('Garage plein (' + garageCap() + (garageCap() > 1 ? ' places' : ' place') + '). Agrandis-le au magasin de meubles.');
+    if (garageFull(v.cat)) return notify(isTwoWheel(v.cat) ? 'Le coin des deux-roues est plein (' + MOTO_CAP + ' places).' : 'Garage plein (' + garageCap() + (garageCap() > 1 ? ' places' : ' place') + '). Agrandis-le au magasin de meubles.');
     if (v.mission) return notify('Ce véhicule est lié à une mission.');
     save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0), hot: !!(v.flagged || v.reported || (v.stolen && !v.owned && Wanted.stars)) }); persist();
     ejectPlayer(false); v.remove(); notify(v.C.name + ' rangée au garage.', '#8dffae'); return;
   }
   const list = save.garage.map((c, i) => `<button class="btn" data-a="out" data-i="${i}"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.color};margin-right:8px;vertical-align:-2px"></span>${c.model && MODEL_BY_ID[c.model] ? MODEL_BY_ID[c.model].name + ' <span style="color:' + RARITY[MODEL_BY_ID[c.model].rarity].color + '">(' + RARITY[MODEL_BY_ID[c.model].rarity].name + ')</span>' : CATS[c.cat].name}<small>état ${Math.round((c.hp ?? 1) * 100)} %</small></button>`).join('');
   const fuelRows = save.garage.map((c, i) => (c.fuel ?? 0.6) < 0.98 ? `<div class="shoprow"><span class="nm">⛽ ${c.model && MODEL_BY_ID[c.model] ? MODEL_BY_ID[c.model].name : CATS[c.cat].name} — réservoir ${Math.round((c.fuel ?? 0.6) * 100)} %</span><button class="mini buy" data-a="fuel" data-i="${i}" ${save.money < 10 ? 'disabled' : ''}>Plein : 10 $</button></div>` : '').join('');
-  openPanel(`<h2>Ton garage</h2><p>${save.garage.length}/${garageCap()} places. Entre avec une voiture et appuie sur <span class="k">E</span> pour la ranger.</p>${list || '<p style="margin-top:12px;opacity:.6">Vide pour l\'instant.</p>'}${fuelRows ? '<h3>Faire le plein au garage</h3>' + fuelRows : ''}`, (a, d) => {
+  openPanel(`<h2>Ton garage</h2><p>🚗 ${garageCount(false)}/${garageCap()} places · 🏍 ${garageCount(true)}/${MOTO_CAP} deux-roues. Entre avec une voiture et appuie sur <span class="k">E</span> pour la ranger.</p>${list || '<p style="margin-top:12px;opacity:.6">Vide pour l\'instant.</p>'}${fuelRows ? '<h3>Faire le plein au garage</h3>' + fuelRows : ''}`, (a, d) => {
     if (a === 'fuel') { const c = save.garage[+d.i]; if (!c || save.money < 10) return; money(-10, 'essence'); c.fuel = 1; persist(); Audio.play('cash'); notify('⛽ Plein fait au garage (10 $).', '#8dffae'); return openGarage(); }
     if (a !== 'out') return; const c = save.garage.splice(+d.i, 1)[0]; persist();
     const P = PLACES.garage.pos; const v2 = new Vehicle(c.cat, P.x, P.z, PLACES.garage.h || 0, { kind: 'abandoned', color: c.color, owned: true, locked: false, keep: true, model: c.model || null, km: c.km });
@@ -5625,7 +5642,7 @@ Shops.panel = function (r) {
     const list = MODELS.filter(m => modelAvailable(m) && m.cat !== 'police').sort((a, b) => carValue(a) - carValue(b));
     return openPanel(`<h2>${S.name}</h2><p>${fmtMoney(save.money)} · livrée dans ton garage (${(save.garage || []).length}/${garageCap()})</p>` + list.map(m => `<div class="shoprow"><span class="sw" style="background:${RARITY[m.rarity].color}"></span><span class="nm">${m.name} <small>${RARITY[m.rarity].name} · ${TOPSPEED[m.id] || ''} km/h</small></span><button class="mini buy" data-a="car" data-id="${m.id}">${fmtMoney(carValue(m))}</button></div>`).join('') + (list.length ? '' : '<p>Les voitures arrivent… (reviens quand le jeu a fini de charger)</p>'), (a, d) => {
       const m = MODEL_BY_ID[d.id]; if (!m) return; const price = carValue(m);
-      if (save.garage.length >= garageCap()) return notify('Ton garage est plein (' + garageCap() + '). Agrandis-le au magasin de meubles.');
+      if (garageFull(m.cat)) return notify('Ton garage est plein (' + garageCap() + '). Agrandis-le au magasin de meubles.');
       if (save.money < price) return notify('Pas assez d\'argent.', '#ff6b6b');
       money(-price, 'voiture'); save.garage.push({ cat: m.cat, model: m.id, color: pick(PAINTS), hp: 1, fuel: 1 }); persist(); notify('🚘 ' + m.name + ' livrée dans ton garage !', '#7fd4ff'); back();
     });
@@ -5993,6 +6010,14 @@ function handleKeys() {
   if (hit('c')) Cam.mode = (Cam.mode + 1) % 3;
   if (hit('t')) Phone.open();
 }
+const CREDITS = [
+  ['Gang skin character', 'awpkiller', 'CC BY 4.0'], ['Biker', 'artrobot', 'CC BY-NC 4.0'], ['Free Fire midnight gangster', 'PACE GAMING FF', 'CC BY 4.0'], ['Village head', 'Hipuff', 'CC BY 4.0'],
+  ['Male_01 Citizen', 'Lev0S99k', 'CC BY 4.0'], ['Citizen NPC Pack 1', '00amza', 'CC BY 4.0'], ['Indian man in pattern shirt', 'Pixel_Monster', 'CC BY 4.0'], ['Summer beach muscular man', 'Aayush.Bhattarai', 'CC BY 4.0'], ['Beach Bodybuilders', 'Brendan', 'CC BY 4.0'],
+  ['2007 Fiat 500', 'zairiq', 'CC BY 4.0'], ['Volkswagen Golf II', 'ARDmation', 'CC BY 4.0'], ['Volkswagen T3', 'Artyom', 'CC BY-NC 4.0'], ['Pizza Planet Truck', 'CLfanmodel', 'CC BY 4.0'], ['Hawkins Police Car', 'Sea Land Air', 'CC BY 4.0'], ['Police car', 'Mateusz Woliński', 'CC BY 4.0'],
+  ['Generic passenger car pack', 'Comrade1280', 'CC BY 4.0'], ['Garbage truck', 'Beamng Mod', 'CC BY 4.0'], ['Fire truck', 'amongus', 'CC BY 4.0'], ['Moto ASA', 'Cedric ASA', 'CC BY 4.0'], ['Quad bike', 'Tech developers', 'CC BY 4.0'], ['BMX bike', 'slimecent', 'CC BY 4.0'],
+  ['Mitsubishi Eclipse Robocar', 'Ddiaz Design', 'CC BY 4.0'], ['Pokémon Center', 'chrisevilla13', 'CC BY 4.0'], ['Pikachu mask', 'David Wigforss', 'CC BY-NC 4.0'], ['Pikachu · Piplup · Oshawott', 'jacobjksn42 · DChoi777 · Sonic The Team 2', 'CC BY 4.0'], ['Sudowoodo', 'kuayarts', 'CC BY 4.0'], ['Zekrom', '#3D $Resource$', 'CC BY 4.0'],
+  ['Joseph Joestar · Guido Mista · personnages', 'anonymausbr900 · Kairi DC2 · Cyrone', 'CC BY 4.0'], ['Character Male (Sci-fi)', 'LokitoBlu', 'CC BY 4.0'], ['Arctic character', 'chloerobyn', 'CC BY 4.0'], ['Véhicules urbains', 'Kenney (Car Kit)', 'CC0'],
+];
 const KEYS_HTML = `<div class="keys">
 <span>Flèches ou ZQSD</span><span>Se déplacer · conduire (↑ accélère, ↓ freine / recule)</span><span>Trackpad / souris</span><span>Caméra : glisse deux doigts sur le trackpad (ou clic-glisser) · pincer pour zoomer</span>
 <span>Maj / Alt</span><span>Sprinter / marcher lentement (on court par défaut)</span><span>Espace</span><span>Sauter · frein à main (drift)</span>
@@ -6021,6 +6046,7 @@ function openPause(view = 'main') {
     <button class="mbtn" data-a="map"><i>🗺</i><b>Carte</b><small>M</small></button>
     <button class="mbtn" data-a="settings"><i>⚙</i><b>Paramètres</b><small>qualité, appareil, perso, heure</small></button>
     <button class="mbtn" data-a="keys"><i>⌨</i><b>Commandes</b><small>toutes les touches</small></button>
+    <button class="mbtn" data-a="credits"><i>🎬</i><b>Crédits</b><small>les modèles 3D et leurs auteurs</small></button>
     <button class="mbtn" data-a="menu"><i>⏏</i><b>Sauvegarder et quitter</b><small>retour au menu principal</small></button>`;
   if (view === 'settings') left = `<div class="ptitle">PARAMÈTRES</div>
     <button class="mbtn" data-a="quality"><i>✨</i><b>Qualité : ${save.settings.quality === 'high' ? 'Haute' : 'Basse'}</b><small>basse = plus fluide</small></button>
@@ -6028,12 +6054,14 @@ function openPause(view = 'main') {
     <div class="mrow"><button class="mbtn s ${save.settings.hero === 'rpm' || !save.settings.hero ? 'hot' : ''}" data-a="hero" data-h="rpm">Gentleman</button><button class="mbtn s ${save.settings.hero === 'michelle' ? 'hot' : ''}" data-a="hero" data-h="michelle">Michelle</button><button class="mbtn s ${save.settings.hero === 'perso' ? 'hot' : ''}" data-a="hero" data-h="perso">Casquette</button></div>
     <button class="mbtn" data-a="time"><i>🌅</i><b>Avancer l'heure</b><small>+3 h</small></button>
     <button class="mbtn s" data-a="back">← Retour</button>`;
+  if (view === 'credits') left = `<div class="ptitle">CRÉDITS</div><div style="max-height:52vh;overflow:auto;font-size:12px;line-height:1.5;text-align:left">${CREDITS.map(c => `<div><b>${c[0]}</b> — ${c[1]} <span style="opacity:.6">(${c[2]})</span></div>`).join('')}<p style="opacity:.7;margin-top:10px">Modèles Sketchfab adaptés pour le jeu (rig, roues, textures). Carte © OpenStreetMap. Jeu non commercial.</p></div><button class="mbtn s" data-a="back" style="margin-top:12px">← Retour</button>`;
   if (view === 'keys') left = `<div class="ptitle">COMMANDES</div>${KEYS_HTML}<button class="mbtn s" data-a="back" style="margin-top:12px">← Retour</button>`;
   openPanel(`<div class="pwrap"><div class="pleft">${left}</div><div class="pright"><div class="dxlogo sm"><span class="dx">DX</span><span class="ang">Angeles</span></div>${side}</div></div>`, (a, d) => {
     if (a === 'save') { saveNow(); openPause(); }
     if (a === 'map') { closePanel(); BigMap.toggle(); }
     if (a === 'settings') openPause('settings');
     if (a === 'keys') openPause('keys');
+    if (a === 'credits') openPause('credits');
     if (a === 'back') openPause();
     if (a === 'menu') { saveNow(true); Presence.tick && Presence.tick(); setTimeout(() => location.reload(), Account.name ? 900 : 150); $('panelcard').innerHTML = '<div class="ptitle">Sauvegarde…</div>'; }
     if (a === 'time') { timeOfDay = (timeOfDay + 3) % 24; openPause('settings'); }
@@ -7123,13 +7151,13 @@ const UsedCars = {
     }
     openPanel(`<h2>${S.name} — garage & occasions</h2><p>${fmtMoney(save.money)}</p>${tabs}${body}`, (a, d) => {
       if (a === 'tab') return back(d.t);
-      const full = () => (save.garage || []).length >= garageCap();
+      const full = (cat) => garageFull(cat || 'compact');
       if (a === 'buy' || a === 'hag') { const c = L && L.cars[+d.i]; if (!c || c.sold) return;
         if (a === 'hag') { const r0 = Math.random(); L.hag[+d.i] = 1; if (r0 < 0.5) { c.price = Math.round(c.price * 0.85 / 50) * 50; notify('🤝 « Bon… allez, ' + fmtMoney(c.price) + ', mais c\'est bien parce que c\'est toi. »', '#8dffae'); } else if (r0 < 0.75) notify('« Non. C\'est mon dernier prix. »'); else if (r0 < 0.92) { c.price = Math.round(c.price * 1.1 / 50) * 50; notify('😤 « Tu me prends pour un pigeon ? C\'est ' + fmtMoney(c.price) + ' maintenant. »', '#ff9f1a'); } else { L.mad = true; notify('😡 « DEHORS ! Je ne te vends plus rien aujourd\'hui. »', '#ff5a3c'); } persist(); return back(); }
-        if (full()) return notify('Ton garage est plein (' + garageCap() + '). Agrandis-le ou vends une voiture.'); if (save.money < c.price) return notify('Pas assez d\'argent.', '#ff6b6b');
+        if (full(c.cat)) return notify('Ton garage est plein (' + garageCap() + '). Agrandis-le ou vends une voiture.'); if (save.money < c.price) return notify('Pas assez d\'argent.', '#ff6b6b');
         money(-c.price, 'voiture'); c.sold = true; save.garage.push({ cat: c.cat, model: c.model, color: c.color, hp: c.hp, fuel: c.fuel, km: c.km }); stInc('bought'); Rep.add(40, 'achat'); persist(); notify('🔑 Livrée dans ton garage !', '#7fd4ff'); return back();
       }
-      if (a === 'new') { const m = MODEL_BY_ID[d.id]; if (!m) return; const price = carValue(m); if (full()) return notify('Ton garage est plein (' + garageCap() + ').'); if (save.money < price) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-price, 'voiture'); save.garage.push({ cat: m.cat, model: m.id, color: pick(PAINTS), hp: 1, fuel: 1, km: 12 }); stInc('bought'); persist(); notify('🚘 ' + m.name + ' livrée dans ton garage !', '#7fd4ff'); return back(); }
+      if (a === 'new') { const m = MODEL_BY_ID[d.id]; if (!m) return; const price = carValue(m); if (full(m.cat)) return notify('Ton garage est plein (' + garageCap() + ').'); if (save.money < price) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-price, 'voiture'); save.garage.push({ cat: m.cat, model: m.id, color: pick(PAINTS), hp: 1, fuel: 1, km: 12 }); stInc('bought'); persist(); notify('🚘 ' + m.name + ' livrée dans ton garage !', '#7fd4ff'); return back(); }
       if (a === 'sell' || a === 'scrap' || a === 'shag') {
         if (Wanted.stars) return notify('« Avec les flics dehors ? Non merci. » Sème-les d\'abord.', '#ff5a3c');
         let c, take;
@@ -9532,7 +9560,7 @@ const Tow = {
       const v = left[i], idle = gameClock - v.leftAt, vis = inView(v.x, 1, v.z, 3), tooMany = left.length - i > 12;
       if ((idle > TOW_TIME || tooMany) && !vis && Math.hypot(v.x - player.x, v.z - player.z) > 60) {
         const name = v.md ? v.md.name : v.C.name;
-        if (v.owned) { if ((save.garage || []).length < garageCap()) { save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0) }); persist(); notify('🚛 La dépanneuse a ramené ta ' + name + ' dans ton garage.', '#f4a261'); v.remove(); } else v.leftAt = gameClock; }
+        if (v.owned) { if (!garageFull(v.cat)) { save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0) }); persist(); notify('🚛 La dépanneuse a ramené ta ' + name + ' dans ton garage.', '#f4a261'); v.remove(); } else v.leftAt = gameClock; }
         else { notify('🚛 La dépanneuse a enlevé la ' + name + ' que tu avais laissée.', '#f4a261'); v.remove(); }
       }
     }
@@ -9789,7 +9817,7 @@ const AutoHome = {
     const v = this.car();
     if (!v) return notify('📡 Aucune voiture à rappeler (quitte d\'abord une de tes voitures).');
     if (!v.owned) return notify('📡 Ça ne marche qu\'avec TES voitures (avec papiers).', '#ff9f1a');
-    if ((save.garage || []).length >= garageCap()) return notify('📡 Ton garage est plein (' + garageCap() + ').', '#ff6b6b');
+    if (garageFull(v.cat)) return notify('📡 Ton garage est plein.', '#ff6b6b');
     if (v.driver) return notify('Quelqu\'un est au volant !');
     v.autoHome = { t: 0 }; v.leftAt = null; v.keep = true; v.sleep = false;
     try { setupTrafficAI(v); if (v.ai) v.ai.spdK = 0.75; } catch (e) { v.ai = null; }
@@ -9798,7 +9826,7 @@ const AutoHome = {
     notify('📡 ' + (v.md ? v.md.name : v.C.name) + ' : retour automatique au garage…', '#8dffae');
   },
   store(v) {
-    if ((save.garage || []).length >= garageCap()) { notify('📡 Garage plein : la voiture s\'est garée sur le côté.', '#ff9f1a'); v.autoHome = null; v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; v.leftAt = gameClock; v.kind = 'abandoned'; return; }
+    if (garageFull(v.cat)) { notify('📡 Garage plein : la voiture s\'est garée sur le côté.', '#ff9f1a'); v.autoHome = null; v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; v.leftAt = gameClock; v.kind = 'abandoned'; return; }
     save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0) }); persist();
     notify('🏠 Ta ' + (v.md ? v.md.name : v.C.name) + ' est rentrée au garage.', '#8dffae'); v.remove();
   },
