@@ -4323,7 +4323,9 @@ function openGarage() {
     ejectPlayer(false); v.remove(); notify(v.C.name + ' rangée au garage.', '#8dffae'); return;
   }
   const list = save.garage.map((c, i) => `<button class="btn" data-a="out" data-i="${i}"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.color};margin-right:8px;vertical-align:-2px"></span>${c.model && MODEL_BY_ID[c.model] ? MODEL_BY_ID[c.model].name + ' <span style="color:' + RARITY[MODEL_BY_ID[c.model].rarity].color + '">(' + RARITY[MODEL_BY_ID[c.model].rarity].name + ')</span>' : CATS[c.cat].name}<small>état ${Math.round((c.hp ?? 1) * 100)} %</small></button>`).join('');
-  openPanel(`<h2>Ton garage</h2><p>${save.garage.length}/${garageCap()} places. Entre avec une voiture et appuie sur <span class="k">E</span> pour la ranger.</p>${list || '<p style="margin-top:12px;opacity:.6">Vide pour l\'instant.</p>'}`, (a, d) => {
+  const fuelRows = save.garage.map((c, i) => (c.fuel ?? 0.6) < 0.98 ? `<div class="shoprow"><span class="nm">⛽ ${c.model && MODEL_BY_ID[c.model] ? MODEL_BY_ID[c.model].name : CATS[c.cat].name} — réservoir ${Math.round((c.fuel ?? 0.6) * 100)} %</span><button class="mini buy" data-a="fuel" data-i="${i}" ${save.money < 10 ? 'disabled' : ''}>Plein : 10 $</button></div>` : '').join('');
+  openPanel(`<h2>Ton garage</h2><p>${save.garage.length}/${garageCap()} places. Entre avec une voiture et appuie sur <span class="k">E</span> pour la ranger.</p>${list || '<p style="margin-top:12px;opacity:.6">Vide pour l\'instant.</p>'}${fuelRows ? '<h3>Faire le plein au garage</h3>' + fuelRows : ''}`, (a, d) => {
+    if (a === 'fuel') { const c = save.garage[+d.i]; if (!c || save.money < 10) return; money(-10, 'essence'); c.fuel = 1; persist(); Audio.play('cash'); notify('⛽ Plein fait au garage (10 $).', '#8dffae'); return openGarage(); }
     if (a !== 'out') return; const c = save.garage.splice(+d.i, 1)[0]; persist();
     const P = PLACES.garage.pos; const v2 = new Vehicle(c.cat, P.x, P.z, PLACES.garage.h || 0, { kind: 'abandoned', color: c.color, owned: true, locked: false, keep: true, model: c.model || null, km: c.km });
     v2.health = v2.C.health * (c.hp ?? 1); v2.fuel = c.fuel ?? 0.6; if (c.tune) { v2.tune = c.tune; v2.nitro = c.nitro; applyTune(v2); } v2.updateDamageLook(); v2.stolen = true; v2.reported = false; v2.flagged = !!c.hot;
@@ -8569,6 +8571,12 @@ STEPS.sneak = {
   update(s, c, dt) {
     const S = s.S;
     for (const g of S.guards) { if (g.beaten || g.removed) continue; if (!c.spotted) { g.vx = g.vz = 0; face(g, DrainSet.O.x - 2.4, DrainSet.O.z - 2); if (Math.hypot(player.x - g.x, player.z - g.z) < 2.0) { c.spotted = true; Subs.say([SAY('', '<i>« HÉ ! QUI T\'ES, TOI ?! »</i>', { dur: 2 })]); for (const q of S.guards) { q.state = 'fight'; q.t = 0; } } } }
+    // Josephsson fonce dans le tas avec toi
+    const j = S.jo2; if (c.spotted && j && !j.removed) {
+      const tgt = (S.guards || []).filter(g => !g.beaten && !g.removed && !g.dead).sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
+      if (tgt) { const d = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (d < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((c.joCd = (c.joCd || 0) - dt) <= 0) { c.joCd = 0.55; j.punch = 0.001; tgt.damage(rnd(16, 24), j.x, j.z, 'punch', false); Audio.play('punch', 0.7); if (Math.random() < 0.35 || tgt.hp < 20) tgt.knock(rnd(1.5, 2.5), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2); } } }
+      else { j.vx = j.vz = 0; }
+    }
     if (c.spotted) {
       let left = 0; for (const g of S.guards) { if (g.removed) continue; if (g.dead || g.state === 'knocked' || g.hp < g.hp0 * 0.3) { if (!g.beaten) { g.beaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; g.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } } else { left++; g.state = 'fight'; g.t = 0; } }
       Missions.objective(left ? 'Repéré ! Mets les gardes K.O. (' + left + ' debout)' : 'Va jusqu\'à la porte du fond'); if (left) return false;
