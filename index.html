@@ -9903,6 +9903,106 @@ addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && G.mode 
 const _stadUpg = Stadium.update;
 Stadium.update = function (dt) { _stadUpg.call(this, dt); try { if (G.mode !== 'play') return; AutoHome.update(dt); Dojo.update(dt); } catch (e) { if (!Dojo.err) { Dojo.err = true; console.error('upgrades', e); } } };
 window.__game.AutoHome = AutoHome; window.__game.Dojo = Dojo; window.__game.kujotaPanel = kujotaPanel; Object.assign(window.__game, { Ped, peds, nearestEdge, Vehicle, ejectPlayer: f => ejectPlayer(f), closePanel, hurtPlayer: (n, c) => hurtPlayer(n, c) });
+// ==== 22_chapter.js ====
+// ==================== écran de fin de chapitre ====================
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+#chapcard{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 1.1s;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;cursor:default}
+#chapcard.on{opacity:1}
+#chapcard .bg{position:absolute;inset:-20%;background:radial-gradient(ellipse at 50% 40%,rgba(255,60,90,.22),transparent 55%),radial-gradient(ellipse at 20% 90%,rgba(255,170,60,.12),transparent 50%);animation:ccbg 14s ease-in-out infinite alternate}
+@keyframes ccbg{from{transform:scale(1) rotate(0)}to{transform:scale(1.12) rotate(3deg)}}
+#chapcard .grain{position:absolute;inset:0;opacity:.07;background-image:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px);pointer-events:none}
+#chapcard .wrap{position:relative;width:min(760px,92vw);text-align:center;max-height:96vh;overflow-y:auto;padding:10px 0}
+#chapcard .ck{background:none;padding:0;border:0;font-size:clamp(12px,1.6vw,15px);letter-spacing:.55em;color:#ff8fa3;opacity:0;transform:translateY(8px);transition:all .8s}
+#chapcard .ttl{font-size:clamp(44px,9vw,104px);font-weight:900;letter-spacing:.04em;line-height:1;margin:10px 0 4px;opacity:0;transform:scale(1.6);filter:blur(12px);transition:all .9s cubic-bezier(.2,.9,.25,1);text-shadow:0 0 40px rgba(255,60,90,.55)}
+#chapcard .line{height:3px;width:0;margin:12px auto;background:linear-gradient(90deg,transparent,#ff3b5c,#ffb347,transparent);transition:width 1.2s ease}
+#chapcard .done{font-size:clamp(14px,2.2vw,20px);letter-spacing:.42em;font-weight:800;color:#ffd36b;opacity:0;transition:opacity .8s}
+#chapcard .sec{margin-top:26px;opacity:0;transform:translateY(14px);transition:all .8s}
+#chapcard .sec h4{margin:0 0 10px;font-size:12px;letter-spacing:.35em;color:#aaa;font-weight:700}
+#chapcard .crew{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#chapcard .who{min-width:92px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);opacity:0;transform:translateY(10px) scale(.9);transition:all .5s}
+#chapcard .who.on{opacity:1;transform:none}
+#chapcard .who i{display:flex;width:40px;height:40px;margin:0 auto 6px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:18px;color:#111}
+#chapcard .who b{font-size:13px}
+#chapcard .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:560px){#chapcard .stats{grid-template-columns:repeat(2,1fr)}#chapcard .sec{margin-top:14px}#chapcard .next{margin-top:16px}#chapcard .go{margin-top:14px}#chapcard .skip{display:none}#chapcard .who{min-width:78px;padding:8px}}
+#chapcard .st{padding:12px 6px;border-radius:12px;background:rgba(255,255,255,.05)}
+#chapcard .st b{display:block;font-size:clamp(18px,3vw,26px);font-weight:900}
+#chapcard .st span{font-size:11px;color:#aaa;letter-spacing:.08em}
+#chapcard .rew{font-size:clamp(20px,3.6vw,30px);font-weight:900;color:#8dffae;text-shadow:0 0 18px rgba(141,255,174,.4)}
+#chapcard .next{margin-top:30px;opacity:0;transition:opacity 1.2s}
+#chapcard .next small{display:block;letter-spacing:.4em;color:#888;font-size:11px}
+#chapcard .next b{display:block;font-size:clamp(22px,4vw,34px);margin-top:6px;font-weight:900}
+#chapcard .next p{margin:8px 0 0;color:#ccc;font-style:italic;font-size:14px}
+#chapcard .go{margin-top:24px;padding:12px 30px;border-radius:30px;border:2px solid #ff3b5c;background:transparent;color:#fff;font-weight:800;font-size:15px;letter-spacing:.1em;cursor:pointer;opacity:0;transition:opacity .6s,background .2s}
+#chapcard .go:hover{background:#ff3b5c}
+#chapcard .skip{position:absolute;right:16px;bottom:12px;font-size:11px;color:#666}`;
+  document.head.appendChild(css);
+})();
+
+const ChapterCard = {
+  open: false,
+  sting() {
+    try { Audio.init(); const T = (f, d, w, g, t) => Audio.tone(f, d, w, g, 0, t);
+      // petit thème : arpège mineur puis accord tenu
+      [[220, 0], [261.6, 0.22], [329.6, 0.44], [440, 0.66]].forEach(([f, t]) => T(f, 0.9, 'triangle', 0.16, t));
+      [[220, 1.2], [277.2, 1.2], [329.6, 1.2], [440, 1.2], [110, 1.2]].forEach(([f, t]) => T(f, 2.8, 'sine', 0.12, t));
+      [[659.3, 1.25], [880, 1.6]].forEach(([f, t]) => T(f, 1.4, 'triangle', 0.06, t));
+    } catch (e) { }
+  },
+  show(o) {
+    if (this.open) return; this.open = true;
+    const crew = (o.crew || []).map(k => { const C = STORY.characters[k]; if (!C) return ''; const n = C.name; return `<div class="who"><i style="background:${C.color}">${n[0]}</i><b>${n}</b></div>`; }).join('');
+    const stats = (o.stats || []).map(([v, l]) => `<div class="st"><b>${v}</b><span>${l}</span></div>`).join('');
+    const el = document.createElement('div'); el.id = 'chapcard';
+    el.innerHTML = `<div class="bg"></div><div class="grain"></div><div class="wrap">
+      <div class="ck">CHAPITRE ${o.n}</div><div class="ttl">${o.title}</div><div class="line"></div><div class="done">TERMINÉ</div>
+      ${crew ? `<div class="sec s1"><h4>TON CREW</h4><div class="crew">${crew}</div></div>` : ''}
+      <div class="sec s2"><h4>BILAN</h4><div class="stats">${stats}</div></div>
+      <div class="sec s3"><div class="rew">+ <span class="cnt">0</span> $ · + ${o.rep || 0} réputation</div></div>
+      <div class="next"><small>À SUIVRE</small><b>${o.next || ''}</b><p>${o.teaser || ''}</p></div>
+      <button class="go">CONTINUER</button></div><div class="skip">Entrée / clic : passer</div>`;
+    document.body.appendChild(el); this.el = el; G.ui = true;
+    const q = s => el.querySelector(s), T = [];
+    const at = (ms, fn) => T.push(setTimeout(fn, ms));
+    requestAnimationFrame(() => el.classList.add('on'));
+    at(700, () => { q('.ck').style.opacity = 1; q('.ck').style.transform = 'none'; this.sting(); });
+    at(1300, () => { const t = q('.ttl'); t.style.opacity = 1; t.style.transform = 'none'; t.style.filter = 'none'; Audio.play('punch', 0.5); });
+    at(2000, () => { q('.line').style.width = '80%'; });
+    at(2600, () => { q('.done').style.opacity = 1; });
+    let t0 = 3500;
+    if (crew) { at(t0, () => { q('.s1').style.opacity = 1; q('.s1').style.transform = 'none'; }); el.querySelectorAll('.who').forEach((w, i) => at(t0 + 250 + i * 260, () => { w.classList.add('on'); Audio.play('blip', 0.5); })); t0 += 600 + el.querySelectorAll('.who').length * 260; }
+    at(t0, () => { q('.s2').style.opacity = 1; q('.s2').style.transform = 'none'; });
+    at(t0 + 900, () => { q('.s3').style.opacity = 1; q('.s3').style.transform = 'none'; const N = o.cash || 0, c = q('.cnt'), s = performance.now(); const tick = () => { const k = Math.min(1, (performance.now() - s) / 1300); c.textContent = Math.round(N * (1 - Math.pow(1 - k, 3))).toLocaleString('fr-FR'); if (k < 1 && this.open) requestAnimationFrame(tick); else Audio.play('cash'); }; tick(); });
+    at(t0 + 2600, () => { q('.next').style.opacity = 1; });
+    at(t0 + 3600, () => { q('.go').style.opacity = 1; this.ready = true; });
+    const close = () => {
+      if (!this.ready) { // premier appui : on affiche tout d'un coup
+        T.forEach(clearTimeout); el.querySelectorAll('.ck,.ttl,.done,.sec,.next,.go').forEach(n => { n.style.transition = 'none'; n.style.opacity = 1; n.style.transform = 'none'; n.style.filter = 'none'; }); q('.line').style.width = '80%'; el.querySelectorAll('.who').forEach(w => w.classList.add('on')); q('.cnt').textContent = (o.cash || 0).toLocaleString('fr-FR'); this.ready = true; return;
+      }
+      el.classList.remove('on'); removeEventListener('keydown', key, true); setTimeout(() => { el.remove(); this.open = false; this.ready = false; G.ui = false; if (o.after) o.after(); }, 1100);
+    };
+    const key = e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+    addEventListener('keydown', key, true); el.addEventListener('click', close);
+  },
+};
+window.__game.ChapterCard = ChapterCard;
+
+// fin du chapitre 1 : le vrai écran au lieu du petit message
+Test.chapterDone = function () {
+  Story.st = 5; save.story.done.ch1 = true; persist(); try { Rep.add(600, 'chapitre 1'); } catch (e) { }
+  Missions.active || money(2500); if (Comp.jo && !Comp.jo.removed) { Comp.jo.keep = false; Comp.jo.remove(); } Comp.jo = null; Comp.on = false;
+  const S = save.stats || {};
+  setTimeout(() => ChapterCard.show({
+    n: 1, title: 'L\'ÉPREUVE', cash: 2500, rep: 600,
+    crew: ['enzo', 'josephy', 'raph', 'paco', 'thor'],
+    stats: [[Math.max(1, Math.round((S.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], [S.stolen || 0, 'VOITURES VOLÉES'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
+    next: 'Chapitre 2 — Faire ses preuves',
+    teaser: 'Garde ton téléphone allumé. Guido a du boulot pour toi.',
+    after: () => setTimeout(() => Phone.text('Numéro inconnu', 'Bienvenue, petite recrue. On se reverra. — K.'), 12000),
+  }), 900);
+};
 </script>
 </body>
 </html>
