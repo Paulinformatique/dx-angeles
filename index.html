@@ -8490,9 +8490,12 @@ STEPS.dxCar = {
   start(s, c) { Missions.objective(s.text); },
   update(s, c) {
     const v = s.S.car; if (!v || v.removed || v.dead) { Missions.fail('La voiture est détruite.'); return false; }
-    if (c.t > (s.after || 30) && !c.hint) { c.hint = true; Subs.say([SAY('josephy', 'Bon… regarde les plaques. La Famille, c\'est DX. Elle doit être par là, dans la zone.')]); }
+    if (c.t > (s.after || 30) && !c.hint) { c.hint = true; Subs.say([SAY('josephy', 'Bon… regarde les plaques. La Famille, c\'est DX. Elle doit être par là, dans la zone jaune. Suis la flèche.')]); }
     if (c.hint || c.t > 4) Missions.active.hint = { x: s.S.hx, z: s.S.hz, r: 75 };
-    if (Math.hypot(v.x - player.x, v.z - player.z) < 28) Missions.track(v);
+    const dz = Math.hypot(player.x - s.S.hx, player.z - s.S.hz);
+    if (c.hint && dz > 60) Missions.target({ x: s.S.hx, z: s.S.hz }, 60); else Missions.target(null); // l'aide : une flèche vers la zone
+    if (c.t > 75 && !c.hint2) { c.hint2 = true; Subs.say([SAY('josephy', 'Pff… Elle est là, regarde, la noire avec le ▼ au-dessus.')]); }
+    if (Math.hypot(v.x - player.x, v.z - player.z) < 28 || c.hint2) Missions.track(v);
     if (player.vehicle === v) { Audio.play('cash'); HUD.big('🧩 MORCEAU 3/4', 'Dans la boîte à gants', 2.5, '#ffd23f'); Missions.active.hint = null; return true; }
     return false;
   }
