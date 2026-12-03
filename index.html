@@ -4081,11 +4081,11 @@ function policeDrive(v, dt) {
   }
   const d = Math.hypot(tx - v.x, tz - v.z);
   const direct = d < 75 && los(v.x, v.z, tx, tz);
-  let ax = tx, az = tz, desired = v.C.maxSpeed * 0.92;
+  let ax = tx, az = tz, desired = v.C.maxSpeed * (0.6 + Wanted.stars * 0.065); // moins rapides à 1-2 étoiles
   const pv = player.vehicle;
   if (direct) {
-    if (Wanted.seen) { const lead = clamp(d / 35, 0, 1.1); const vx = pv ? pv.vx : player.vx, vz = pv ? pv.vz : player.vz; ax += vx * lead; az += vz * lead; }
-    if (Wanted.seen && Wanted.stars < 3 && d < 18) desired = Math.max(4, (pv ? pv.speed : 0) + (d - 8) * 0.8);
+    if (Wanted.seen) { const lead = clamp(d / 35, 0, Wanted.stars >= 4 ? 1.1 : 0.35); const vx = pv ? pv.vx : player.vx, vz = pv ? pv.vz : player.vz; ax += vx * lead; az += vz * lead; }
+    if (Wanted.seen && Wanted.stars < 4 && d < 24) desired = Math.max(3, (pv ? pv.speed : 0) + (d - 11) * 0.6); // ils te suivent, ils ne te foncent pas dedans
     ai.path = null;
   } else {
     ai.repath -= dt;
@@ -7974,6 +7974,14 @@ setInterval(() => { try { if (G.mode === 'play' && booted && Account.name && /^p
 //  Le parking est un décor à part (une ruelle taguée, loin de la ville) : on s'y téléporte en fondu.
 // =====================================================================
 const RDV_H = 22 + 55 / 60;
+// un mur épais (rectangle de 4 segments) : impossible de passer au travers, de quelque côté qu'on arrive
+function thickWall(x0, z0, x1, z1, t = 0.5) {
+  const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, nx = -dz / L * t / 2, nz = dx / L * t / 2;
+  const A = [x0 + nx, z0 + nz], B = [x1 + nx, z1 + nz], C = [x1 - nx, z1 - nz], D = [x0 - nx, z0 - nz];
+  // sens du contour : les normales doivent pointer vers l'extérieur du mur
+  const P = [A, B, C, D], area = P.reduce((acc, p, i) => { const q = P[(i + 1) % 4]; return acc + p[0] * q[1] - q[0] * p[1]; }, 0); const Q = area > 0 ? P : P.slice().reverse();
+  for (let i = 0; i < 4; i++) { const p = Q[i], q = Q[(i + 1) % 4]; addWallSeg(p[0], p[1], q[0], q[1], 3); }
+}
 const ParkingSet = {
   O: { x: 34000, z: 0 }, built: false, root: null, lights: [], fire: null,
   graffiti(seed) {
@@ -7996,7 +8004,7 @@ const ParkingSet = {
     const M = (c, r = 0.85, m = 0, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, extra));
     const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
     const box = (w, h, d, mat, x, y, z, ry = 0) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, ry);
-    const seg = (x0, z0, x1, z1) => addWallSeg(this.O.x + x0, this.O.z + z0, this.O.x + x1, this.O.z + z1, 3);
+    const seg = (x0, z0, x1, z1) => thickWall(this.O.x + x0, this.O.z + z0, this.O.x + x1, this.O.z + z1, 0.5);
     // sol : bitume sale + places de parking
     const asphalt = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2b2d31'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = 30 + Math.random() * 30; g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(10,10,10,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(Math.random() * w, Math.random() * h); for (let k = 0; k < 4; k++) g.lineTo(Math.random() * w, Math.random() * h); g.stroke(); } g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 25, 6 + Math.random() * 14, 0, 0, Math.PI * 2); g.fill(); } });
     asphalt.repeat && asphalt.repeat.set(10, 12);
@@ -8396,7 +8404,7 @@ const DrainSet = {
     const R = new THREE.Group(); R.position.set(this.O.x, GROUND_Y, this.O.z); R.visible = false; scene.add(R); this.root = R;
     const M = (c, r = 0.85, m = 0, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, extra));
     const box = (w, h, d, mat, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
-    const seg = (x0, z0, x1, z1) => addWallSeg(this.O.x + x0, this.O.z + z0, this.O.x + x1, this.O.z + z1, 3);
+    const seg = (x0, z0, x1, z1) => thickWall(this.O.x + x0, this.O.z + z0, this.O.x + x1, this.O.z + z1, 0.5);
     const conc = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#4a4d4a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { const v = 55 + Math.random() * 40; g.fillStyle = `rgba(${v},${v + 4},${v},.6)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(40,60,30,.35)'; g.fillRect(Math.random() * w, 0, 3 + Math.random() * 5, h * Math.random()); } });
     conc.repeat && conc.repeat.set(3, 2);
     const wall = M('#ffffff', 0.95, 0, { map: conc }), dark = M('#2a2c2a', 0.9), water = M('#1f3a3a', 0.2, 0.3, { transparent: true, opacity: 0.85 }), metal = M('#5b6066', 0.4, 0.7), rust = M('#6a3d24', 0.8, 0.4);
@@ -8424,7 +8432,7 @@ const DrainSet = {
   openDoor() { this.opening = true; const step = () => { if (!this.door) return; this.door.position.y += 0.06; if (this.door.position.y < 5.4) requestAnimationFrame(step); }; step(); removeWallSegsNear(this.O.x, this.O.z - 12, 2.4); },
 };
 // enlève les murs de collision autour d'un point (la porte qui s'ouvre)
-function removeWallSegsNear(x, z, r) { const G0 = World.segGrid, cells = G0 && G0.values ? [...G0.values()] : Object.values(G0 || {}); for (const c of cells) { const arr = c && c.s; if (!arr) continue; for (let i = arr.length - 1; i >= 0; i--) { const q = arr[i]; if (Math.hypot((q.x1 + q.x2) / 2 - x, (q.z1 + q.z2) / 2 - z) < r && Math.abs(q.z1 - q.z2) < 0.01) arr.splice(i, 1); } } }
+function removeWallSegsNear(x, z, r) { const G0 = World.segGrid, cells = G0 && G0.values ? [...G0.values()] : Object.values(G0 || {}); for (const c of cells) { const arr = c && c.s; if (!arr) continue; for (let i = arr.length - 1; i >= 0; i--) { const q = arr[i]; if (Math.hypot((q.x1 + q.x2) / 2 - x, (q.z1 + q.z2) / 2 - z) < r && Math.abs((q.z1 + q.z2) / 2 - z) < 0.6 && Math.abs((q.x1 + q.x2) / 2 - x) < 2.4) arr.splice(i, 1); } } }
 
 // ---------- petites étapes sur mesure ----------
 // une énigme : l'objectif affiche l'énigme ; Josephsson finit par donner un indice (et le GPS apparaît)
