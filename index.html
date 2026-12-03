@@ -2226,7 +2226,7 @@ function prepConcept(g, paintRe) {
   let C, F, R, fwd, left, up;
   if (!W.fl || !W.fr || !W.rl || !W.rr) {
     // deux-roues : « Wheel Front » + « Wheel Rear »
-    const f = findW(/wheel\s*front$/i), r = findW(/wheel\s*rear$/i); if (!f || !r) return null;
+    const f = findW(/wheel[\s_]*front$/i), r = findW(/wheel[\s_]*rear$/i); if (!f || !r) return null;
     W = { f, r }; C = { f: wc(f), r: wc(r) }; F = C.f; R = C.r;
     fwd = F.clone().sub(R); fwd.y = 0; fwd.normalize(); up = new THREE.Vector3(0, 1, 0); left = new THREE.Vector3().crossVectors(up, fwd).normalize();
   } else {
@@ -10727,6 +10727,7 @@ Tiles.onBuilt.push(() => { try { Billboards.scan(); if (PokeCenter.built && save
 const _stadW3 = Stadium.update;
 Stadium.update = function (dt) { _stadW3.call(this, dt); try { if (G.mode !== 'play') return; PokeCenter.update(dt); Billboards.update(); BeachBalls.update(dt); } catch (e) { if (!PokeCenter.err) { PokeCenter.err = true; console.error('monde3', e); } } };
 Object.assign(window.__game, { PokeCenter, Plush, Billboards, BeachBalls, Props });
+Object.assign(window.__game, { CustomCars, Assets, prepConcept });
 </script>
 </body>
 </html>
