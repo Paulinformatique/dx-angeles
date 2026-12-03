@@ -3390,14 +3390,18 @@ class Ped {
       this.vx *= 0.8; this.vz *= 0.8; this.speed = 0; this.h = lerpAngle(this.h, Math.atan2(player.x - this.x, player.z - this.z), dt * 2);
       if (this.t > 6) { if (this.witness) { witnessReport(this); } this.witness = null; this.state = 'flee'; this.from = { x: player.x, z: player.z }; this.fleeT = this.t + 6; }
     } else if (st === 'fight') {
-      const tgt = player; const d = Math.hypot(tgt.x - this.x, tgt.z - this.z);
-      if (player.vehicle) {
+      const ft = this.fightTgt, onAlly = ft && !ft.removed && !ft.dead;
+      const tgt = onAlly ? ft : player; const d = Math.hypot(tgt.x - this.x, tgt.z - this.z);
+      if (onAlly) {
+        if (d > 1.0) this.moveTo(tgt.x, tgt.z, 4.4, dt); else { this.speed = 0; this.vx = this.vz = 0; this.h = lerpAngle(this.h, Math.atan2(tgt.x - this.x, tgt.z - this.z), dt * 10); }
+        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchCd = rnd(0.8, 1.3); setTimeout(() => { if (!this.dead && this.state === 'fight' && !tgt.removed && Math.hypot(tgt.x - this.x, tgt.z - this.z) < 1.5) { Audio.play('punch', 0.5); tgt.hitT = 0.25; } }, 140); }
+      } else if (player.vehicle) {
         const v = player.vehicle; const dp = v.doorPos(1); const dd = this.moveTo(dp.x, dp.z, 4.8, dt);
         if (dd < 1.4 && v.speed < 1.5 && this.myCar === v) { this.pullT = (this.pullT || 0) + dt; if (this.pullT > 0.9) { pullPlayerOut(this, v); } } else this.pullT = 0;
         if (dd > 35 || this.t > 25) { this.state = 'flee'; this.from = { x: tgt.x, z: tgt.z }; this.t = 0; this.fleeT = 6; }
       } else if (!player.dead) {
         if (d > 1.0) this.moveTo(tgt.x, tgt.z, 4.4, dt); else { this.speed = 0; this.vx = this.vz = 0; this.h = lerpAngle(this.h, Math.atan2(tgt.x - this.x, tgt.z - this.z), dt * 10); }
-        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchCd = rnd(0.7, 1.2); setTimeout(() => { if (!this.dead && this.state === 'fight' && Math.hypot(player.x - this.x, player.z - this.z) < 1.5 && !player.vehicle) { hurtPlayer(rnd(6, 10), 'coup'); Audio.play('punch', 0.7); if (Math.random() < 0.15) { player.knockT = 0.9; } } }, 140); }
+        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchCd = rnd(0.7, 1.2); setTimeout(() => { if (!this.dead && this.state === 'fight' && Math.hypot(player.x - this.x, player.z - this.z) < 1.5 && !player.vehicle) { hurtPlayer(rnd(6, 10) * (this.dmgK || 1), 'coup'); Audio.play('punch', 0.7); if (Math.random() < 0.15 * (this.dmgK || 1)) { player.knockT = 0.9; } } }, 140); }
         if (d > 40 || this.t > 30) { this.state = 'idle'; this.t = 0; }
       }
       tgtSpeed = this.speed;
@@ -3642,7 +3646,7 @@ function playerPunch() {
   setTimeout(() => {
     const fx = Math.sin(player.h), fz = Math.cos(player.h); let hit = false;
     for (const p of peds) {
-      if (p.dead || p.inCar) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d > 1.5 || (dx * fx + dz * fz) / (d || 1) < 0.4) continue;
+      if (p.dead || p.inCar || p.ally) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d > 1.5 || (dx * fx + dz * fz) / (d || 1) < 0.4) continue;
       const bat = Arms.cur() === 'bat'; hit = true; p.damage(rnd(18, 28) * (bat ? 2.6 : 1), player.x, player.z, 'punch', true); Audio.play('punch');
       if (!p.dead) {
         if (bat || Math.random() < 0.35 || p.hp < 40) p.knock(rnd(1.5, 3), fx * 2.5, fz * 2.5);
@@ -6517,14 +6521,15 @@ const Phone = {
     let body = '';
     if (view === 'home') body = `<div class="pgrid">
       <button data-a="sms">💬<small>Messages</small></button><button data-a="gps">📍<small>GPS</small></button><button data-a="mech">🔧<small>Mécano</small></button>
-      <button data-a="taxi">🚕<small>Taxi</small></button><button data-a="bank">🏦<small>Banque</small></button><button data-a="meteo">${Weather.state === 'rain' ? '🌧' : Weather.state === 'cloudy' ? '⛅' : '☀️'}<small>Météo</small></button><button data-a="career">⭐<small>Carrière</small></button><button data-a="jobs">💼<small>Boulots</small></button></div>`;
+      <button data-a="taxi">🚕<small>Taxi</small></button><button data-a="bank">🏦<small>Banque</small></button><button data-a="meteo">${Weather.state === 'rain' ? '🌧' : Weather.state === 'cloudy' ? '⛅' : '☀️'}<small>Météo</small></button><button data-a="career">⭐<small>Carrière</small></button><button data-a="jobs">💼<small>Boulots</small></button>${save.upg && save.upg.autoHome ? '<button data-a="recall">📡<small>Rappel auto</small></button>' : ''}</div>`;
     if (view === 'sms') body = '<div class="pttl">Messages</div>' + this.sms.slice().reverse().map(m => `<div class="psms"><b>${m.from}</b><br>${m.t}</div>`).join('');
-    if (view === 'gps') body = '<div class="pttl">GPS</div>' + [['home', '🏠 Chez moi'], ['garage', '🚗 Mon garage'], ['shop', '🔧 Palmline Customs'], ['near:fuel', '⛽ Station la plus proche'], ['near:clothes', '👕 Vêtements'], ['near:furniture', '🛋 Meubles'], ['near:market', '🛒 Supérette'], ['near:food', '🍔 Fast-food'], ['near:gun', '🔫 Armurerie'], ['near:dealer', '🚘 Concessionnaire'], ['near:tuning', '⚙ Tuning'], ['near:club', '🍸 Club']].map(([k, n]) => `<button class="prow" data-a="go" data-k="${k}">${n}</button>`).join('');
+    if (view === 'gps') body = '<div class="pttl">GPS</div>' + [['home', '🏠 Chez moi'], ['garage', '🚗 Mon garage'], ['shop', '🔧 Palmline Customs'], ['dojo', '🥋 Dojo de Maître Wu'], ['near:fuel', '⛽ Station la plus proche'], ['near:clothes', '👕 Vêtements'], ['near:furniture', '🛋 Meubles'], ['near:market', '🛒 Supérette'], ['near:food', '🍔 Fast-food'], ['near:gun', '🔫 Armurerie'], ['near:dealer', '🚘 Concessionnaire'], ['near:tuning', '⚙ Tuning'], ['near:club', '🍸 Club']].map(([k, n]) => `<button class="prow" data-a="go" data-k="${k}">${n}</button>`).join('');
     if (view === 'bank') body = `<div class="pttl">Banque</div><div class="psms"><b style="font-size:26px">${fmtMoney(save.money)}</b><br>solde</div><div class="psms">Voitures volées : ${save.stats.stolen || 0}<br>Temps de jeu : ${Math.round((save.stats.play || 0) / 60)} min</div>`;
     if (view === 'meteo') body = `<div class="pttl">Météo LA</div><div class="psms" style="font-size:40px;text-align:center">${Weather.state === 'rain' ? '🌧' : Weather.state === 'cloudy' ? '⛅' : '☀️'}</div><div class="psms">${Weather.state === 'rain' ? 'Pluie : routes glissantes, conduis prudemment.' : Weather.state === 'cloudy' ? 'Nuageux, 21°C.' : 'Grand soleil, 27°C.'}</div>`;
     openPanel(`<div class="phone"><div class="pbar">${hh} <span>📶 🔋</span></div>${body}${view !== 'home' ? '<button class="prow" data-a="home">← Accueil</button>' : ''}</div>`, (a, d) => {
       if (a === 'home' || a === 'sms' || a === 'gps' || a === 'bank' || a === 'meteo' || a === 'career' || a === 'jobs') return this.open(a);
       if (a === 'go') { let p = null; if (d.k.startsWith('near:')) { const t = d.k.slice(5); const L = t === 'fuel' ? Stations.list : Shops.list.filter(s => s.type === t); p = L.slice().sort((A, B) => d2(A.x, A.z, player.x, player.z) - d2(B.x, B.z, player.x, player.z))[0]; } else p = placePos(d.k); if (!p) return notify('Rien de ce genre dans le coin pour l\'instant.'); HUD.waypoint = { x: p.x, z: p.z }; HUD.gps = { x: p.x, z: p.z }; HUD.routeT = 0; HUD.routeKey = ''; closePanel(); notify('📍 Itinéraire GPS lancé', '#c56cf0'); }
+      if (a === 'recall') { closePanel(); return AutoHome.send(); }
       if (a === 'mech') { closePanel(); this.mechanic(); }
       if (a === 'taxi') { closePanel(); this.callTaxi(); }
     });
@@ -8579,6 +8584,9 @@ STEPS.sneak = {
     }
     if (c.spotted) {
       let left = 0; for (const g of S.guards) { if (g.removed) continue; if (g.dead || g.state === 'knocked' || g.hp < g.hp0 * 0.3) { if (!g.beaten) { g.beaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; g.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } } else { left++; g.state = 'fight'; g.t = 0; } }
+      { const up = S.guards.filter(g => !g.removed && !g.beaten), jo = S.jo2 && !S.jo2.removed ? S.jo2 : null;
+        if (jo && up.length) { if (!up.some(g => g.fightTgt === jo)) { const g = up.length > 1 ? up.slice().sort((a, b) => Math.hypot(a.x - jo.x, a.z - jo.z) - Math.hypot(b.x - jo.x, b.z - jo.z))[0] : (Math.hypot(up[0].x - jo.x, up[0].z - jo.z) < Math.hypot(up[0].x - player.x, up[0].z - player.z) ? up[0] : null); if (g) g.fightTgt = jo; } }
+        for (const g of S.guards) if (g.beaten) g.fightTgt = null; }
       Missions.objective(left ? 'Repéré ! Mets les gardes K.O. (' + left + ' debout)' : 'Va jusqu\'à la porte du fond'); if (left) return false;
     }
     return player.z - DrainSet.O.z < -9.6;
@@ -8759,8 +8767,8 @@ const Test = {
     Room.fade(() => {
       D.show(true); const a = D.w(0, 9);
       player.x = a.x; player.z = a.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
-      S.jo2 = npc(D.O.x + 0.9, D.O.z + 9.4, JO_LOOK); S.jo2.state = 'scripted'; S.jo2.h = Math.PI; S.jo2.hp = 99999; S.jo2.getUp = function () { this.state = 'scripted'; };
-      S.guards = []; for (const [x, z] of [[-0.9, -8], [1.0, -8.6]]) { const g = new Ped(D.O.x + x, D.O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); g.gang = 'kings'; g.keep = true; g.hp = g.hp0 = 45; g.h = 0; S.guards.push(g); }
+      S.jo2 = npc(D.O.x + 0.9, D.O.z + 9.4, JO_LOOK); S.jo2.state = 'scripted'; S.jo2.h = Math.PI; S.jo2.hp = 99999; S.jo2.ally = true; S.jo2.getUp = function () { this.state = 'scripted'; };
+      S.guards = []; for (const [x, z] of [[-0.9, -8], [1.0, -8.6]]) { const g = new Ped(D.O.x + x, D.O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); g.gang = 'kings'; g.keep = true; g.hp = g.hp0 = 40; g.dmgK = 0.55; g.h = 0; S.guards.push(g); }
     });
   },
   exitDrain() {
@@ -9691,6 +9699,187 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
     } catch (e) { if (!V.err) { V.err = 1; console.error('vitrine', e); } }
   };
 })();
+// ==== 21_upgrades.js ====
+// ==================== améliorations : Retour auto (Kujota Motors, niv. 10) + Dojo de Maître Wu ====================
+const upg = () => (save.upg = save.upg || {});
+
+// ---------- 📡 Retour auto : la voiture rentre seule au garage ----------
+const AUTOHOME_PRICE = 12000;
+const AutoHome = {
+  cars: [],
+  car() {
+    const v = player.lastCar;
+    if (v && !v.removed && !v.dead && v !== player.vehicle && !v.autoHome) return v;
+    return null;
+  },
+  send() {
+    if (!upg().autoHome) return notify('📡 Le Retour auto s\'achète chez Kujota Motors (niveau 10).', '#ffd36b');
+    if (player.vehicle) return notify('Descends d\'abord de la voiture.');
+    if (Missions.active && Missions.active.def && Missions.active.def.kind === 'story') return notify('Pas pendant une mission d\'histoire.');
+    const v = this.car();
+    if (!v) return notify('📡 Aucune voiture à rappeler (quitte d\'abord une de tes voitures).');
+    if (!v.owned) return notify('📡 Ça ne marche qu\'avec TES voitures (avec papiers).', '#ff9f1a');
+    if ((save.garage || []).length >= garageCap()) return notify('📡 Ton garage est plein (' + garageCap() + ').', '#ff6b6b');
+    if (v.driver) return notify('Quelqu\'un est au volant !');
+    v.autoHome = { t: 0 }; v.leftAt = null; v.keep = true; v.sleep = false;
+    try { setupTrafficAI(v); if (v.ai) v.ai.spdK = 0.75; } catch (e) { v.ai = null; }
+    this.cars.push(v); player.lastCar = null;
+    Audio.play('blip'); try { Audio.play('horn', 0.4); } catch (e) { }
+    notify('📡 ' + (v.md ? v.md.name : v.C.name) + ' : retour automatique au garage…', '#8dffae');
+  },
+  store(v) {
+    if ((save.garage || []).length >= garageCap()) { notify('📡 Garage plein : la voiture s\'est garée sur le côté.', '#ff9f1a'); v.autoHome = null; v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; v.leftAt = gameClock; v.kind = 'abandoned'; return; }
+    save.garage.push({ cat: v.cat, model: v.md ? v.md.id : null, color: v.color, hp: v.health / v.C.health, fuel: v.fuel, tune: v.tune || null, nitro: v.nitro, km: Math.round(v.km || 0) }); persist();
+    notify('🏠 Ta ' + (v.md ? v.md.name : v.C.name) + ' est rentrée au garage.', '#8dffae'); v.remove();
+  },
+  update(dt) {
+    for (let i = this.cars.length - 1; i >= 0; i--) {
+      const v = this.cars[i], A = v.autoHome;
+      if (!A || v.removed || v.dead) { this.cars.splice(i, 1); continue; }
+      if (player.vehicle === v) { v.autoHome = null; v.ai = null; this.cars.splice(i, 1); notify('📡 Retour auto annulé.'); continue; }
+      A.t += dt;
+      if (v.ai && v.ai.mode === 'traffic') { try { aiTraffic(v, dt); } catch (e) { v.input = { thr: 0.5, brk: 0, steer: 0, hb: 0 }; } }
+      else v.input = { thr: 0.45, brk: 0, steer: 0, hb: 0 };
+      const far = Math.hypot(v.x - player.x, v.z - player.z);
+      if ((A.t > 2.5 && !inView(v.x, 1, v.z, 3)) || (A.t > 4 && far > 45) || A.t > 16) { this.cars.splice(i, 1); this.store(v); }
+    }
+  },
+};
+// on retient la dernière voiture quittée
+const _ejectAH = ejectPlayer;
+ejectPlayer = function (fly) { const v = player.vehicle; _ejectAH(fly); if (v) player.lastCar = v; };
+
+// ---------- 🥋 Dojo de Maître Wu (Palisades Park, au-dessus de la plage) ----------
+PLACES.dojo = { name: 'Dojo de Maître Wu', lat: 34.0186, lon: -118.5008, icon: '🥋', color: '#ff5d5d', noRing: true };
+const WU_SKILLS = [
+  { k: 'pow', n: '👊 Puissance', d: 'Tes coups font plus mal', fx: l => '+' + Math.round(l * 30) + ' % de dégâts' },
+  { k: 'spd', n: '⚡ Vitesse', d: 'Tu enchaînes plus vite', fx: l => '−' + Math.round(l * 17) + ' % entre deux coups' },
+  { k: 'tgh', n: '🛡 Endurance', d: 'Tu encaisses mieux', fx: l => '−' + Math.round(l * 15) + ' % de dégâts reçus au corps à corps' },
+];
+const WU_PRICES = [600, 1800, 4500];
+const WU_LINES = ['« Le poing ne frappe pas. C\'est le corps entier qui frappe. »', '« Plus lent… pour aller plus vite. Encore. »', '« Respire. L\'eau ne se bat pas contre le rocher. »', '« Bien. Mais ne te prends pas pour un maître. Pas encore. »'];
+const Dojo = {
+  built: false,
+  lvl(k) { return (upg().wu || {})[k] || 0; },
+  build() {
+    const P = PLACES.dojo, c0 = ll2w(P.lat, P.lon);
+    if (!nearestEdge(c0.x, c0.z, e => e.drive, 120)) return false; // quartier pas encore chargé
+    let spot = null;
+    for (let t = 0; t < 140 && !spot; t++) {
+      const a = rnd(TAU), r = t < 4 ? 0 : rnd(0, 45), x = c0.x + Math.sin(a) * r, z = c0.z + Math.cos(a) * r;
+      if (!isLand(x, z) || House.insideBuilding(x, z) || collideCircle({ x, z }, 3.6, true)) continue;
+      const rn = nearestEdge(x, z, e => e.drive, 12); if (rn && rn.d < (rn.e.w || 8) / 2 + 4.5) continue;
+      let bad = false; for (let k = 0; k < 8; k++) { const b = k / 8 * TAU; if (House.insideBuilding(x + Math.sin(b) * 4.5, z + Math.cos(b) * 4.5)) { bad = true; break; } } if (bad) continue;
+      spot = { x, z };
+    }
+    if (!spot) return false;
+    const rn = nearestEdge(spot.x, spot.z, e => e.drive, 80); let h = 0;
+    if (rn && isFinite(rn.px)) h = Math.atan2(rn.px - spot.x, rn.pz - spot.z);
+    P.pos = spot; P.h = h; this.built = true;
+    const g = new THREE.Group(); g.position.set(spot.x, GROUND_Y, spot.z); g.rotation.y = h;
+    const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.8 }, o));
+    const wood = M(0x8a5a2b), red = M(0xb3141b), dark = M(0x2a1a12), gold = M(0xd4a017, { metalness: 0.5, roughness: 0.4 });
+    const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+    add(new THREE.BoxGeometry(7.4, 0.3, 7.4), wood, 0, 0.15, 0);
+    add(new THREE.BoxGeometry(6.2, 0.04, 6.2), M(0xe8dcc0), 0, 0.32, 0); // tatami
+    for (const [x, z] of [[-3.3, -3.3], [3.3, -3.3], [-3.3, 3.3], [3.3, 3.3]]) add(new THREE.CylinderGeometry(0.16, 0.18, 3.4, 10), red, x, 2.0, z);
+    add(new THREE.BoxGeometry(7.6, 0.35, 0.35), red, 0, 3.6, 3.3); add(new THREE.BoxGeometry(7.6, 0.35, 0.35), red, 0, 3.6, -3.3);
+    add(new THREE.BoxGeometry(0.35, 0.35, 7.6), red, 3.3, 3.6, 0); add(new THREE.BoxGeometry(0.35, 0.35, 7.6), red, -3.3, 3.6, 0);
+    const roof = add(new THREE.ConeGeometry(6.6, 1.6, 4, 1, true), dark, 0, 4.55, 0, Math.PI / 4); roof.material.side = THREE.DoubleSide;
+    add(new THREE.ConeGeometry(3.2, 1.3, 4), dark, 0, 5.6, 0, Math.PI / 4);
+    add(new THREE.SphereGeometry(0.22, 10, 8), gold, 0, 6.35, 0);
+    // enseigne
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x2 = cv.getContext('2d');
+    x2.fillStyle = '#1a0d08'; x2.fillRect(0, 0, 512, 128); x2.strokeStyle = '#d4a017'; x2.lineWidth = 8; x2.strokeRect(6, 6, 500, 116);
+    x2.fillStyle = '#ffd36b'; x2.font = 'bold 62px serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText('DOJO WU', 256, 68);
+    const tx = new THREE.CanvasTexture(cv); try { tx.colorSpace = THREE.SRGBColorSpace; } catch (e) { }
+    add(new THREE.BoxGeometry(2.6, 0.65, 0.08), new THREE.MeshStandardMaterial({ map: tx, emissive: 0x3a2400, emissiveMap: tx, emissiveIntensity: 0.6 }), 0, 3.25, 3.45);
+    // mannequins d'entraînement
+    for (const x of [-2.2, 2.2]) { add(new THREE.CylinderGeometry(0.22, 0.26, 1.5, 10), wood, x, 1.1, -2.2); add(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), wood, x, 1.35, -2.0).rotation.x = Math.PI / 2; add(new THREE.CylinderGeometry(0.09, 0.09, 0.35, 6), wood, x, 1.9, -2.2); }
+    // lanternes
+    const lm = M(0xff3b2f, { emissive: 0xff2a14, emissiveIntensity: 1.2 });
+    for (const x of [-2.6, 2.6]) add(new THREE.SphereGeometry(0.28, 12, 10), lm, x, 3.05, 3.3);
+    const L = new THREE.PointLight(0xff7a3c, 6, 14, 2); L.position.set(0, 3, 0); g.add(L);
+    scene.add(g); this.g = g;
+    // les piliers bloquent (le reste est ouvert)
+    for (const [x, z] of [[-3.3, -3.3], [3.3, -3.3], [-3.3, 3.3], [3.3, 3.3]]) { const s = Math.sin(h), c = Math.cos(h), wx = spot.x + x * c + z * s, wz = spot.z - x * s + z * c; try { thickWall(wx - 0.2, wz, wx + 0.2, wz, 0.4); } catch (e) { } }
+    this.spawnWu();
+    return true;
+  },
+  w(x, z) { const P = PLACES.dojo, h = P.h || 0, s = Math.sin(h), c = Math.cos(h); return { x: P.pos.x + x * c + z * s, z: P.pos.z - x * s + z * c }; },
+  spawnWu() {
+    if (this.wu && !this.wu.removed) return;
+    const p = this.w(0, -1.2);
+    this.wu = npc(p.x, p.z, { female: false, shirt: '#111111', pants: '#111111', hairStyle: 'bald', beard: true, jacket: false, skin: '#e0b48a' }, PLACES.dojo.h || 0);
+    this.wu.state = 'scripted'; this.wu.ally = true; this.wu.hp = 99999; this.wu.getUp = function () { this.state = 'scripted'; };
+  },
+  update(dt) {
+    if (G.set || G.inside) return;
+    const P = PLACES.dojo;
+    if (!this.built) {
+      if ((this.tryT = (this.tryT || 0) - dt) > 0) return; this.tryT = 2;
+      const c0 = ll2w(P.lat, P.lon); if (Math.hypot(player.x - c0.x, player.z - c0.z) > 380) return;
+      if (!(World.buildings && World.buildings.length) && !(this.tries = (this.tries || 0) + 1, this.tries > 10)) return;
+      this.build(); return;
+    }
+    const d = Math.hypot(player.x - P.pos.x, player.z - P.pos.z);
+    if (d < 160 && (!this.wu || this.wu.removed)) this.spawnWu();
+    const W = this.wu; if (W && !W.removed) {
+      const p = this.w(0, -1.2); W.x = p.x; W.z = p.z; W.vx = W.vz = 0;
+      if (d < 7) W.h = lerpAngle(W.h, Math.atan2(player.x - W.x, player.z - W.z), dt * 3);
+      else if ((this.kt = (this.kt || 0) - dt) <= 0) { this.kt = rnd(0.7, 1.4); W.punch = 0.001; W.h = (P.h || 0) + Math.PI + rnd(-0.4, 0.4); }
+      if (W.state !== 'scripted') W.state = 'scripted';
+    }
+  },
+  panel() {
+    const rows = WU_SKILLS.map(S => {
+      const l = this.lvl(S.k), price = WU_PRICES[l];
+      const pips = [0, 1, 2].map(i => `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:3px;background:${i < l ? '#ff5d5d' : '#333'}"></span>`).join('');
+      return `<div class="shoprow" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${S.n}</b> ${pips}<br><small>${S.d}${l ? ' · actuel : ' + S.fx(l) : ''}</small></div>${price ? `<button class="mini buy" data-a="learn" data-k="${S.k}">Cours ${l + 1} : ${fmtMoney(price)}</button>` : '<small style="color:#ffd36b">Maîtrisé ✓</small>'}</div>`;
+    }).join('');
+    openPanel(`<h2>🥋 Dojo de Maître Wu</h2><p><i>« Tu veux apprendre à te battre ? Tout le monde veut. Peu reviennent une deuxième fois. »</i></p>${rows}<p style="font-size:12px;opacity:.7">Chaque cours dure une heure. Les effets marchent à mains nues et à la batte.</p>`, (a, d) => {
+      if (a !== 'learn') return; const l = this.lvl(d.k), price = WU_PRICES[l]; if (price == null) return;
+      if (save.money < price) return notify('« Reviens quand tu pourras payer. »', '#ff6b6b');
+      money(-price, 'dojo'); const U = upg(); U.wu = U.wu || {}; U.wu[d.k] = l + 1; persist(); closePanel();
+      Room.fade(() => { timeOfDay = (timeOfDay + 1) % 24; });
+      const S = WU_SKILLS.find(s => s.k === d.k);
+      setTimeout(() => { Audio.play('punch'); notify('🥋 ' + S.n + ' niveau ' + (l + 1) + ' : ' + S.fx(l + 1), '#ff9f7a'); Subs.say([{ who: '', text: '<b>Maître Wu :</b> ' + WU_LINES[Math.min(WU_LINES.length - 1, l + (d.k === 'tgh' ? 1 : 0))], dur: 3.2 }]); try { Rep.add(25, 'entraînement'); } catch (e) { } }, 700);
+    });
+  },
+};
+// effets des cours
+const _dmgWu = Ped.prototype.damage;
+Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) { if (cause === 'punch' && byPlayer) n *= 1 + 0.3 * Dojo.lvl('pow'); return _dmgWu.call(this, n, fx, fz, cause, byPlayer); };
+const _punchWu = playerPunch;
+playerPunch = function () { const was = player.punchCd; _punchWu(); if (player.punch === 0.001 && player.punchCd === 0.45 && was <= 0) player.punchCd = 0.45 * (1 - 0.17 * Dojo.lvl('spd')); };
+const _hurtWu = hurtPlayer;
+hurtPlayer = function (n, cause) { if (cause === 'coup') n *= 1 - 0.15 * Dojo.lvl('tgh'); return _hurtWu(n, cause); };
+
+// ---------- interactions ----------
+const _nearbyUpg = nearbyInteraction;
+nearbyInteraction = function () {
+  if (!G.inside && !G.set && !player.vehicle) {
+    const P = PLACES.dojo;
+    if (Dojo.built && P.pos && Math.hypot(player.x - P.pos.x, player.z - P.pos.z) < 5.5) return { label: '🥋 Dojo de Maître Wu : prendre un cours de combat', fn: () => Dojo.panel() };
+    const K = placePos('auto1');
+    if (K && !Missions.active && Math.hypot(player.x - K.x, player.z - K.z) < 5) return { label: '🔧 Kujota Motors : 📡 Retour auto · (en voiture : réparer, repeindre)', fn: () => kujotaPanel() };
+  }
+  return _nearbyUpg();
+};
+function kujotaPanel() {
+  const own = upg().autoHome, lvl = Rep.level();
+  openPanel(`<h2>🔧 Kujota Motors</h2><p><i>« Pour réparer ou repeindre, ramène la voiture dans le cercle jaune. Mais j'ai un petit bijou pour toi… »</i></p>
+    <div class="shoprow"><b>📡 Retour auto</b><br><small>Tu quittes ta voiture, tu appuies sur un bouton (téléphone 📡, ou <b>H</b> à pied) et elle rentre toute seule à ton garage. Marche avec tes voitures (avec papiers).</small><br>
+    ${own ? '<b style="color:#8dffae">Installé ✓</b>' : lvl < 10 ? `<b style="color:#ff8a8a">Réservé niveau 10 (tu es niveau ${lvl})</b>` : `<button class="mini buy" data-a="buy">Installer : ${fmtMoney(AUTOHOME_PRICE)}</button>`}</div>`, a => {
+    if (a !== 'buy' || upg().autoHome) return; if (Rep.level() < 10) return; if (save.money < AUTOHOME_PRICE) return notify('Pas assez d\'argent.', '#ff6b6b');
+    money(-AUTOHOME_PRICE, 'retour auto'); upg().autoHome = true; persist(); Audio.play('cash'); notify('📡 Retour auto installé ! Téléphone → 📡, ou H à pied.', '#8dffae'); kujotaPanel();
+  });
+}
+addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && G.mode === 'play' && !G.ui && !player.vehicle && !(typeof BigMap !== 'undefined' && BigMap.open) && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && upg().autoHome) AutoHome.send(); });
+
+const _stadUpg = Stadium.update;
+Stadium.update = function (dt) { _stadUpg.call(this, dt); try { if (G.mode !== 'play') return; AutoHome.update(dt); Dojo.update(dt); } catch (e) { if (!Dojo.err) { Dojo.err = true; console.error('upgrades', e); } } };
+window.__game.AutoHome = AutoHome; window.__game.Dojo = Dojo; window.__game.kujotaPanel = kujotaPanel; Object.assign(window.__game, { nearestEdge, Vehicle, ejectPlayer: f => ejectPlayer(f), closePanel, hurtPlayer: (n, c) => hurtPlayer(n, c) });
 </script>
 </body>
 </html>
