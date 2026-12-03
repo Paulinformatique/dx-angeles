@@ -1913,8 +1913,10 @@ class Human {
     this.hips.position.y = 0.95; this.hips.position.x = 0; this.hips.rotation.set(0, 0, 0); this.spine.rotation.set(0, 0, 0); this.spine.scale.set(1, 1, 1);
     R.rotation.x = 0; R.rotation.z = 0;
     this.phone.visible = !!st.phone; this.gun.visible = !!st.aim;
+    this.lieS = (this.lieS || 0) + ((st.lie ? 1 : 0) - (this.lieS || 0)) * Math.min(1, (dt || 0.016) * 9);
+    if (st.lie || this.lieS > 0.02) R.rotation.x = -Math.PI / 2 * this.lieS;
     if (st.lie) {
-      R.rotation.x = -Math.PI / 2; this.hips.position.y = 0.2;
+      this.hips.position.y = 0.95 - 0.75 * this.lieS;
       L(this.sh[0], 0, 0, 0.5); L(this.sh[1], 0, 0, -0.5); L(this.el[0], 0); L(this.el[1], 0); L(this.hp[0], 0, 0, 0.15); L(this.hp[1], 0, 0, -0.15); L(this.kn[0], 0.2); L(this.kn[1], 0.1);
       return;
     }
@@ -1978,7 +1980,7 @@ class GLBHuman {
     if (name === 'jump' || name === 'punch') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
   }
   animate(dt, st) {
-    this.root.rotation.x = st.lie ? -Math.PI / 2 : 0; this.model.position.y = st.lie ? 0.2 : st.sit ? -0.4 : 0;
+    this.lieS = (this.lieS || 0) + ((st.lie ? 1 : 0) - (this.lieS || 0)) * Math.min(1, dt * 9); this.root.rotation.x = -Math.PI / 2 * this.lieS; this.model.position.y = st.lie ? 0.2 * this.lieS : st.sit ? -0.4 : 0;
     const sp = st.speed || 0;
     if (st.lie || st.sit || st.cower) this.play('idle');
     else if (st.punch > 0 && this.actions.punch) this.play('punch', 0.08);
@@ -2430,9 +2432,9 @@ class RealHuman {
   }
   // coups de poing / garde pour les skins : on oriente les bras par-dessus l'animation
   armPose(st, dt = 0.016) {
-    const pk0 = st.punch > 0 ? Math.sin(Math.min(1, st.punch) * Math.PI) : 0, g0 = st.fight ? 1 : 0;
+    const pk0 = punchCurve(st.punch), g0 = st.fight ? 1 : 0, ps = st.punchSide ? 'Left' : 'Right';
     // transitions douces (pas de bras qui se téléportent)
-    this.pkS = (this.pkS || 0) + (pk0 - (this.pkS || 0)) * Math.min(1, dt * 22); this.gS = (this.gS || 0) + (g0 - (this.gS || 0)) * Math.min(1, dt * 7);
+    this.pkS = (this.pkS || 0) + (pk0 - (this.pkS || 0)) * Math.min(1, dt * 30); this.gS = (this.gS || 0) + (g0 - (this.gS || 0)) * Math.min(1, dt * 7);
     const pk = this.pkS, guard = this.gS;
     if (pk < 0.01 && guard < 0.01) return;
     if (!this.bones) { this.bones = {}; this.model.traverse(b => { if (b.isBone) { const m = b.name.match(/(Left|Right)(Arm|ForeArm|Hand)$/); if (m) this.bones[m[1] + m[2]] = b; } }); }
@@ -2443,8 +2445,8 @@ class RealHuman {
     for (const s of ['Left', 'Right']) {
       const side = new THREE.Vector3().crossVectors(up, fw).multiplyScalar(s === 'Left' ? 1 : -1);
       const A = B[s + 'Arm'], F = B[s + 'ForeArm'], H = B[s + 'Hand']; if (!A || !F || !H) continue;
-      if (s === 'Right' && pk > 0.01) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1)), Math.min(1, pk * 1.4)); }
-      if (guard > 0.01 && !(s === 'Right' && pk > 0.2)) { aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), 0.9 * guard); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), 0.9 * guard); }
+      if (s === ps && pk > 0.01) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1)), Math.min(1, pk * 1.4)); }
+      if ((guard > 0.01 || (pk > 0.01 && s !== ps)) && !(s === ps && pk > 0.2)) { const gw = 0.9 * Math.max(guard, s !== ps ? Math.min(1, pk * 1.3) : 0); aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), gw); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), gw); }
     }
   }
   // assis par terre, jambes tendues devant (Guido après le vol de la mallette)
@@ -2462,14 +2464,16 @@ class RealHuman {
   animate(dt, st) {
     const R = this.root, M = this.model; const sp = st.speed || 0;
     R.rotation.x = 0; M.rotation.set(0, this.rotY, 0); M.position.z = 0; let yOff = 0;
-    if (st.lie) { R.rotation.x = -Math.PI / 2; yOff = 0.15; this.play('idle'); }
+    this.lieS = (this.lieS || 0) + ((st.lie ? 1 : 0) - (this.lieS || 0)) * Math.min(1, dt * 9); if (this.lieS < 0.003) this.lieS = 0;
+    if (this.lieS > 0) { R.rotation.x = -Math.PI / 2 * this.lieS; yOff = 0.15 * this.lieS; }
+    if (st.lie) { this.play('idle'); }
     else if (st.sitGround) this.play('idle');
     else if (st.sit) { yOff = -0.45; this.play('idle'); }
     else if (st.swim) { yOff = -0.2; M.rotation.x = 0.9 * (this.rotY ? -1 : 1); this.play('walk'); }
     else if (st.cower) { yOff = -0.5; M.rotation.x = 0.45 * (this.rotY ? -1 : 1); this.play('idle'); }
     else if (sp > 3.4) this.play('run'); else if (sp > 0.3) this.play('walk'); else this.play('idle');
     if (this.cur === this.act.walk) this.cur.timeScale = clamp(sp / 1.5, 0.6, 1.6); else if (this.cur === this.act.run) this.cur.timeScale = clamp(sp / 5.5, 0.75, 1.35); else if (this.cur) this.cur.timeScale = 1;
-    { const k0 = st.punch > 0 ? Math.sin(Math.min(1, st.punch) * Math.PI) : 0; this.lgS = (this.lgS || 0) + (k0 - (this.lgS || 0)) * Math.min(1, dt * 18); const k = this.lgS; if (k > 0.002) { M.position.z = k * 0.22; M.rotation.y = this.rotY - k * 0.45; } }
+    { const k0 = punchCurve(st.punch); this.lgS = (this.lgS || 0) + (k0 - (this.lgS || 0)) * Math.min(1, dt * 24); const k = this.lgS; if (k > 0.002) { M.position.z = k * 0.16; M.rotation.y = this.rotY - k * 0.32 * (st.punchSide ? -1 : 1); } }
     if (st.air) yOff += 0.05;
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
@@ -2479,6 +2483,8 @@ class RealHuman {
     if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); if (this.spineBone) { const p = this.spineBone.localToWorld(this.handOff.clone()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.48, p.z); } else { const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); } }
   }
 }
+// courbe du coup : sortie rapide, petit maintien, retour souple
+function punchCurve(p) { if (!(p > 0)) return 0; p = Math.min(1, p); if (p < 0.28) { const t = p / 0.28; return 1 - (1 - t) * (1 - t) * (1 - t); } if (p < 0.45) return 1; const t = (p - 0.45) / 0.55; return 1 - t * t * (3 - 2 * t); }
 function makeHumanModel(kind, look = {}) {
   const H = Remote.humans;
   if (look && look.skin3d && H[look.skin3d]) return new RealHuman(look.skin3d, { noTint: true, tint: look.tint, tintK: look.tintK });
@@ -3324,7 +3330,7 @@ class Ped {
   }
   knock(t, vx = 0, vz = 0) { if (this.inCar) this.exitVehicle(); this.state = this.dead ? 'dead' : 'knocked'; this.knockT = t; this.vx = vx; this.vz = vz; this.witness = null; }
   damage(n, fx, fz, cause, byPlayer) {
-    if (this.dead) return; if (byPlayer) this.hitByPlayer = true; this.hp -= n; Particles.blood(this.x, this.y + 1.2, this.z);
+    if (this.dead) return; if (byPlayer) this.hitByPlayer = true; if (this.noKill && this.hp - n < 1) n = Math.max(0, this.hp - 1); this.hp -= n; Particles.blood(this.x, this.y + 1.2, this.z);
     if (this.hp <= 0) {
       this.dead = true; this.state = 'dead'; this.t = 0; this.witness = null;
       if (byPlayer) reportCrime(this.cop ? 'killCop' : 'killPed', this.x, this.z, {});
@@ -3401,7 +3407,7 @@ class Ped {
         if (dd > 35 || this.t > 25) { this.state = 'flee'; this.from = { x: tgt.x, z: tgt.z }; this.t = 0; this.fleeT = 6; }
       } else if (!player.dead) {
         if (d > 1.0) this.moveTo(tgt.x, tgt.z, 4.4, dt); else { this.speed = 0; this.vx = this.vz = 0; this.h = lerpAngle(this.h, Math.atan2(tgt.x - this.x, tgt.z - this.z), dt * 10); }
-        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchCd = rnd(0.7, 1.2); setTimeout(() => { if (!this.dead && this.state === 'fight' && Math.hypot(player.x - this.x, player.z - this.z) < 1.5 && !player.vehicle) { hurtPlayer(rnd(6, 10) * (this.dmgK || 1), 'coup'); Audio.play('punch', 0.7); if (Math.random() < 0.15 * (this.dmgK || 1)) { player.knockT = 0.9; } } }, 140); }
+        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchSide = this.punchSide ? 0 : 1; this.punchCd = rnd(0.7, 1.2); setTimeout(() => { if (!this.dead && this.state === 'fight' && Math.hypot(player.x - this.x, player.z - this.z) < 1.5 && !player.vehicle) { hurtPlayer(rnd(6, 10) * (this.dmgK || 1), 'coup'); Audio.play('punch', 0.7); if (Math.random() < 0.07 * (this.dmgK || 1)) { player.knockT = 0.9; } } }, 140); }
         if (d > 40 || this.t > 30) { this.state = 'idle'; this.t = 0; }
       }
       tgtSpeed = this.speed;
@@ -3426,7 +3432,7 @@ class Ped {
       if (px < pz) { const sg = Math.sign(L.lx) || 1; this.x += c * px * sg; this.z -= s * px * sg; } else { const sg = Math.sign(L.lz) || 1; this.x += s * pz * sg; this.z += c * pz * sg; }
     }
     const wet = !G.set && landAt(this.x, this.z) === 0; this.y = wet ? WATER_Y - 1.1 : GROUND_Y;
-    this.syncModel(dt, { sitGround: !!this.sitG, speed: this.sitG ? 0 : this.speed, phone: this.state === 'call', cower: this.state === 'cower', punch: this.punch, fight: this.state === 'fight', aim: this.cop && this.aiming, swim: wet });
+    this.syncModel(dt, { sitGround: !!this.sitG, speed: this.sitG ? 0 : this.speed, phone: this.state === 'call', cower: this.state === 'cower', punch: this.punch, punchSide: this.punchSide || 0, fight: this.state === 'fight', aim: this.cop && this.aiming, swim: wet });
   }
   getUp() {
     this.state = 'idle'; this.t = -0.5;
@@ -3455,7 +3461,7 @@ function pedHitByCar(p, v) {
   if (byPlayer && !p.dead) reportCrime(p.cop ? 'assaultCop' : 'hitPed', p.x, p.z, {});
 }
 function witnessReport(p) {
-  const w = p.witness; if (!w) return;
+  const w = p.witness; if (!w || G.set) { p.witness = null; return; }
   const def = CRIMES[w.type] || CRIMES.assault;
   applyStars(def, 'Un témoin a appelé la police');
   if (w.veh) w.veh.reported = true;
@@ -3579,7 +3585,7 @@ function updateLockpick(dt) {
   }
   const ui = $('pickui'); ui.classList.remove('hidden');
   ui.querySelector('.pz').style.left = ((L.zc - L.zone / 2) * 100) + '%'; ui.querySelector('.pz').style.width = (L.zone * 100) + '%'; ui.querySelector('.pn').style.left = (L.cur * 100) + '%';
-  ui.querySelector('.pl').textContent = (v.cat === 'moto' ? 'Fils de contact' : 'Serrure') + ' — goupilles ' + L.done + '/' + L.pins + (L.miss ? ' · ' + L.miss + ' raté' + (L.miss > 1 ? 's' : '') : '') + '   (F au bon moment)';
+  ui.querySelector('.pl').textContent = (v.cat === 'moto' ? 'Fils de contact' : 'Serrure') + ' — goupilles ' + L.done + '/' + L.pins + (L.miss ? ' · ' + L.miss + ' raté' + (L.miss > 1 ? 's' : '') : '') + '   (F au bon moment · Échap : arrêter)';
   if (L.done >= L.pins) {
     player.lock = null; ui.classList.add('hidden'); v.locked = false; Audio.play('unlock');
     if (L.owner && !L.owner.removed && L.owner.state === 'gotoCar') { L.owner.myCar = null; L.owner.state = 'idle'; }
@@ -3640,13 +3646,26 @@ function pullPlayerOut(ped, v) {
   if (player.vehicle !== v) return; ejectPlayer(false); player.knockT = 1.3; player.vx = Math.cos(v.h) * 3; player.vz = -Math.sin(v.h) * 3;
   notify('Le propriétaire t\'a sorti de sa voiture !', '#ff9f1a'); ped.trait = null; ped.enterVehicle(v); v.kind = 'traffic'; setupTrafficAI(v); v.ai.flee = 20;
 }
+function punchTarget() {
+  const fx = Math.sin(player.h), fz = Math.cos(player.h); let best = null, bs = 1e9;
+  for (const p of peds) {
+    if (p.dead || p.inCar || p.ally || p.removed) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d > 2.6 || d < 0.05) continue;
+    const dot = (dx * fx + dz * fz) / d; if (dot < 0.2) continue;
+    const sc = d * (1.6 - dot) * (p.state === 'fight' ? 0.6 : 1) * (p.state === 'knocked' ? 1.8 : 1); if (sc < bs) { bs = sc; best = p; }
+  }
+  return best;
+}
 function playerPunch() {
   if (player.vehicle || player.punchCd > 0 || player.anim || player.knockT > 0 || player.swim) return;
-  player.punch = 0.001; player.punchCd = 0.45;
+  player.punch = 0.001; player.punchCd = 0.45; player.punchSide = player.punchSide ? 0 : 1; player.punchBuf = 0;
+  // aide à la visée : on se tourne vers l'adversaire et on fait un petit pas vers lui
+  const T = punchTarget(); player.pTgt = T;
+  if (T) { player.faceTo = Math.atan2(T.x - player.x, T.z - player.z); const d = Math.hypot(T.x - player.x, T.z - player.z); player.lunge = d > 1.05 ? { t: 0.14, k: (d - 0.95) / 0.14 } : null; } else { player.faceTo = null; player.lunge = null; }
   setTimeout(() => {
     const fx = Math.sin(player.h), fz = Math.cos(player.h); let hit = false;
-    for (const p of peds) {
-      if (p.dead || p.inCar || p.ally) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d > 1.5 || (dx * fx + dz * fz) / (d || 1) < 0.4) continue;
+    const T = player.pTgt; const list = T && !T.dead && !T.removed && Math.hypot(T.x - player.x, T.z - player.z) < 1.9 ? [T] : peds;
+    for (const p of list) {
+      if (p.dead || p.inCar || p.ally) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (p !== T && (d > 1.5 || (dx * fx + dz * fz) / (d || 1) < 0.4)) continue;
       const bat = Arms.cur() === 'bat'; hit = true; p.damage(rnd(18, 28) * (bat ? 2.6 : 1), player.x, player.z, 'punch', true); Audio.play('punch');
       if (!p.dead) {
         if (bat || Math.random() < 0.35 || p.hp < 40) p.knock(rnd(1.5, 3), fx * 2.5, fz * 2.5);
@@ -3674,13 +3693,16 @@ function updatePlayerFoot(dt) {
     mx = Math.sin(cy) * f - Math.cos(cy) * s; mz = Math.cos(cy) * f + Math.sin(cy) * s; const l = Math.hypot(mx, mz); if (l > 0) { mx /= l; mz /= l; }
     run = Input.down('ShiftLeft') || Input.down('ShiftRight'); player.walk = Input.down('AltLeft') || Input.down('AltRight');
     if ((Input.hit(' ') || Input.hit('Space')) && player.onGround && !player.swim) { player.vy = 5.4; player.onGround = false; }
-    if ((Input.click || Input.hit('g')) && Arms.cur() === 'fist') playerPunch();
+    if ((Input.click || Input.hit('g')) && Arms.cur() === 'fist') { if (player.punchCd > 0) player.punchBuf = 0.35; else playerPunch(); }
+    if (player.punchBuf > 0) { player.punchBuf -= dt; if (player.punchCd <= 0 && Arms.cur() === 'fist') playerPunch(); }
   }
   if (player.auto) { const dx = player.auto.x - player.x, dz = player.auto.z - player.z, d = Math.hypot(dx, dz); if (d > 0.3) { mx = dx / d; mz = dz / d; } }
   const sp = player.auto ? player.auto.sp : player.swim ? 1.8 : run ? 7.4 * (1 + (save.fit || 0) * 0.035) : player.walk ? 1.9 : 4.7;
   if (player.knockT > 0) { player.knockT -= dt; const k = Math.exp(-dt * 3); player.vx *= k; player.vz *= k; }
   else { const acc = player.onGround ? 12 : 3; player.vx = lerp(player.vx, mx * sp, Math.min(1, dt * acc)); player.vz = lerp(player.vz, mz * sp, Math.min(1, dt * acc)); }
-  if (mx || mz) player.h = lerpAngle(player.h, Math.atan2(mx, mz), Math.min(1, dt * 12));
+  if (player.punch > 0 && player.faceTo != null) { player.h = lerpAngle(player.h, player.faceTo, Math.min(1, dt * 22)); }
+  else if (mx || mz) player.h = lerpAngle(player.h, Math.atan2(mx, mz), Math.min(1, dt * 12));
+  if (player.lunge && player.knockT <= 0) { const L = player.lunge, st = Math.min(dt, L.t); L.t -= dt; player.x += Math.sin(player.h) * L.k * st; player.z += Math.cos(player.h) * L.k * st; if (L.t <= 0) player.lunge = null; }
   const ox = player.x, oz = player.z;
   player.x += player.vx * dt; player.z += player.vz * dt;
   // gravité
@@ -3699,7 +3721,7 @@ function updatePlayerFoot(dt) {
   if (!G.inside && !G.set && !inOpenArea(player.x, player.z)) { player.x = ox; player.z = oz; notifyOnce('zone', 'Ce quartier n\'est pas encore ouvert.', 6); }
   player.speed = Math.hypot(player.vx, player.vz);
   if (player.swim && Math.random() < dt * 3) Particles.emit(0, player.x, WATER_Y + 0.05, player.z, 0, 0.2, 0, 0.8, 0.4, 0.8, 1, 1, 1, 0.4);
-  syncPlayerModel(dt, { sitGround: !!player.sitG, speed: player.knockT > 0 || player.sitG ? 0 : player.speed, air: !player.onGround, punch: player.punch, lie: player.knockT > 0.25, swim: player.swim, work: !!player.lock && fHeld() });
+  syncPlayerModel(dt, { sitGround: !!player.sitG, speed: player.knockT > 0 || player.sitG ? 0 : player.speed, air: !player.onGround, punch: player.punch, punchSide: player.punchSide || 0, lie: player.knockT > 0.25, swim: player.swim, work: !!player.lock && fHeld() });
 }
 function updatePlayerVehicle(dt) {
   const v = player.vehicle; const inp = v.input;
@@ -3957,7 +3979,7 @@ function copsCanSee(x, z, range = 1) {
   return false;
 }
 function reportCrime(type, x, z, o = {}) {
-  const def = CRIMES[type]; if (!def || player.dead) return;
+  const def = CRIMES[type]; if (!def || player.dead || G.set) return; // décors hors carte (égouts, parking) : personne pour appeler les flics
   if (Missions.active && Missions.active.def.noCrime) return;
   const saw = def.cop >= 999 || copsCanSee(x, z, (def.cop || 50) / 60);
   if (saw) { applyStars(def); Wanted.lastSeen = { x: player.x, z: player.z }; Wanted.seen = true; Wanted.searchT = 0; if (o.veh) o.veh.reported = true; }
@@ -5912,6 +5934,7 @@ const Ferris = {
 function handleKeys() {
   const hit = k => Input.hit(k);
   if (hit('escape') || hit('p')) {
+    if (player.lock && hit('escape')) { player.lock = null; $('pickui').classList.add('hidden'); notify('Crochetage abandonné.'); return; }
     if (BigMap.open) BigMap.toggle(); else if (!$('panel').classList.contains('hidden')) closePanel(); else if (Cutscene.active) { Subs.clear(); Cutscene.i = Cutscene.shots.length; } else openPause();
     return;
   }
@@ -8579,7 +8602,7 @@ STEPS.sneak = {
     // Josephsson fonce dans le tas avec toi
     const j = S.jo2; if (c.spotted && j && !j.removed) {
       const tgt = (S.guards || []).filter(g => !g.beaten && !g.removed && !g.dead).sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
-      if (tgt) { const d = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (d < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((c.joCd = (c.joCd || 0) - dt) <= 0) { c.joCd = 0.55; j.punch = 0.001; tgt.damage(rnd(16, 24), j.x, j.z, 'punch', false); Audio.play('punch', 0.7); if (Math.random() < 0.35 || tgt.hp < 20) tgt.knock(rnd(1.5, 2.5), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2); } } }
+      if (tgt) { const d = j.moveTo(tgt.x, tgt.z, 6.0, dt); if (d >= 1.15 && (c.joStuck = (c.joStuck || 0) + dt) > 2.5) { c.joStuck = 0; const a = Math.atan2(j.x - tgt.x, j.z - tgt.z); j.x = tgt.x + Math.sin(a) * 1.0; j.z = tgt.z + Math.cos(a) * 1.0; } if (d < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); c.joStuck = 0; if ((c.joCd = (c.joCd || 0) - dt) <= 0) { c.joCd = 0.45; j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(20, 28), j.x, j.z, 'punch', false); if (!c.joSaid) { c.joSaid = 1; Subs.say([SAY('josephy', 'Je m\'occupe de celui-là !', { dur: 1.6 })]); } if (tgt.hp < tgt.hp0 * 0.3 && !tgt.joKO) { tgt.joKO = 1; notify('👊 Josephsson a mis un garde K.O. !', '#8dffae'); } Audio.play('punch', 0.7); if (Math.random() < 0.35 || tgt.hp < 20) tgt.knock(rnd(1.5, 2.5), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2); } } }
       else { j.vx = j.vz = 0; }
     }
     if (c.spotted) {
@@ -8595,7 +8618,7 @@ STEPS.sneak = {
 STEPS.levers = {
   start(s, c) { c.k = 0; Missions.objective('Va au levier de gauche — Josephsson prend celui de droite'); Missions.target(DrainSet.w(-1.9, -11.2), 1.2); },
   update(s, c, dt) {
-    const j = s.S.jo2, B = DrainSet.w(1.9, -11.1); const dj = j.moveTo(B.x, B.z, 2.4, dt); if (dj < 0.2) { j.vx = j.vz = 0; face(j, B.x, B.z - 1); }
+    const j = s.S.jo2, B = DrainSet.w(1.9, -11.1); const dj = j.moveTo(B.x, B.z, 5.0, dt); if (dj < 0.2) { j.vx = j.vz = 0; face(j, B.x, B.z - 1); }
     const A = DrainSet.w(-1.9, -11.2), d = Math.hypot(player.x - A.x, player.z - A.z);
     if (d < 1.3 && dj < 0.4) { Missions.objective('« À trois… » Maintiens E pour tirer le levier !'); if (Input.down('KeyE')) c.k += dt; else c.k = Math.max(0, c.k - dt); HUD.progress('Tirez ensemble !', c.k / 1.2); }
     else if (d < 1.3) Missions.objective('Attends que Josephsson soit à son levier…');
@@ -8768,7 +8791,7 @@ const Test = {
       D.show(true); const a = D.w(0, 9);
       player.x = a.x; player.z = a.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
       S.jo2 = npc(D.O.x + 0.9, D.O.z + 9.4, JO_LOOK); S.jo2.state = 'scripted'; S.jo2.h = Math.PI; S.jo2.hp = 99999; S.jo2.ally = true; S.jo2.getUp = function () { this.state = 'scripted'; };
-      S.guards = []; for (const [x, z] of [[-0.9, -8], [1.0, -8.6]]) { const g = new Ped(D.O.x + x, D.O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); g.gang = 'kings'; g.keep = true; g.hp = g.hp0 = 40; g.dmgK = 0.55; g.h = 0; S.guards.push(g); }
+      S.guards = []; for (const [x, z] of [[-0.9, -8], [1.0, -8.6]]) { const g = new Ped(D.O.x + x, D.O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.kings()) }); g.gang = 'kings'; g.keep = true; g.hp = g.hp0 = 40; g.dmgK = 0.55; g.noKill = true; g.h = 0; S.guards.push(g); }
     });
   },
   exitDrain() {
@@ -9879,7 +9902,7 @@ addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && G.mode 
 
 const _stadUpg = Stadium.update;
 Stadium.update = function (dt) { _stadUpg.call(this, dt); try { if (G.mode !== 'play') return; AutoHome.update(dt); Dojo.update(dt); } catch (e) { if (!Dojo.err) { Dojo.err = true; console.error('upgrades', e); } } };
-window.__game.AutoHome = AutoHome; window.__game.Dojo = Dojo; window.__game.kujotaPanel = kujotaPanel; Object.assign(window.__game, { nearestEdge, Vehicle, ejectPlayer: f => ejectPlayer(f), closePanel, hurtPlayer: (n, c) => hurtPlayer(n, c) });
+window.__game.AutoHome = AutoHome; window.__game.Dojo = Dojo; window.__game.kujotaPanel = kujotaPanel; Object.assign(window.__game, { Ped, peds, nearestEdge, Vehicle, ejectPlayer: f => ejectPlayer(f), closePanel, hurtPlayer: (n, c) => hurtPlayer(n, c) });
 </script>
 </body>
 </html>
