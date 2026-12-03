@@ -3328,6 +3328,7 @@ class Ped {
     if (this.hp <= 0) {
       this.dead = true; this.state = 'dead'; this.t = 0; this.witness = null;
       if (byPlayer) reportCrime(this.cop ? 'killCop' : 'killPed', this.x, this.z, {});
+      if (byPlayer && typeof Loot !== 'undefined') Loot.drop(this.x, this.z);
       addEvent(this.x, this.z, 30, 'death');
     }
   }
@@ -3387,7 +3388,7 @@ class Ped {
       else if (this.t > this.fleeT) { this.state = 'idle'; this.t = -1; this.route = null; }
     } else if (st === 'call') {
       this.vx *= 0.8; this.vz *= 0.8; this.speed = 0; this.h = lerpAngle(this.h, Math.atan2(player.x - this.x, player.z - this.z), dt * 2);
-      if (this.t > 3.5) { if (this.witness) { witnessReport(this); } this.witness = null; this.state = 'flee'; this.from = { x: player.x, z: player.z }; this.fleeT = this.t + 6; }
+      if (this.t > 6) { if (this.witness) { witnessReport(this); } this.witness = null; this.state = 'flee'; this.from = { x: player.x, z: player.z }; this.fleeT = this.t + 6; }
     } else if (st === 'fight') {
       const tgt = player; const d = Math.hypot(tgt.x - this.x, tgt.z - this.z);
       if (player.vehicle) {
@@ -3947,7 +3948,7 @@ function copUnits() {
 }
 function copsCanSee(x, z, range = 1) {
   const nf = Env.night > 0.5 ? 0.8 : 1;
-  for (const c of copUnits()) { const d = Math.hypot(c.x - x, c.z - z); if (d < (c.car ? 110 : 65) * nf * range && los(c.x, c.z, x, z)) return true; }
+  for (const c of copUnits()) { const d = Math.hypot(c.x - x, c.z - z); if (d < (c.car ? 60 : 40) * nf * range && los(c.x, c.z, x, z)) return true; }
   if (heli && !heli.leaving && Math.hypot(heli.x - x, heli.z - z) < 160) return true;
   return false;
 }
@@ -3961,7 +3962,7 @@ function reportCrime(type, x, z, o = {}) {
     for (const p of peds) {
       if (p.cop || p.dead || p.inCar || p.witness || p.state === 'knocked' || p.trait === 'call') continue;
       const d = Math.hypot(p.x - x, p.z - z); if (d > r || !los(p.x, p.z, x, z)) continue;
-      if (Math.random() < (o.quiet ? 0.22 : 0.6)) { p.witness = { type, veh: o.veh, x, z, delay: rnd(1.2, 3.5) }; p.flee(x, z); p.state = 'flee'; if (++n >= 2) break; }
+      if (Math.random() < (o.quiet ? 0.18 : 0.45)) { p.witness = { type, veh: o.veh, x, z, delay: rnd(3, 6) }; p.flee(x, z); p.state = 'flee'; if (++n >= 2) break; }
     }
   }
   if (!o.quiet) addEvent(x, z, o.loud ? 40 : 22, type);
@@ -4967,7 +4968,7 @@ Object.defineProperty(Room, '_x', { value: 0 });
 function canGoIn() {
   if (player.vehicle) return 'Sors du véhicule d\'abord.';
   if (Wanted.stars > 0) return 'Impossible : la police te cherche (sème-la d\'abord).';
-  if (Missions.active) return 'Termine ta mission d\'abord.';
+  if (Missions.active && !Missions.active.def.allowIn) return 'Termine ta mission d\'abord.';
   return null;
 }
 
@@ -6656,6 +6657,32 @@ const _objTaxi = Missions.objective;
 Missions.objective = function (t) { const A = this.active; return _objTaxi.call(this, A && JOB_KINDS.includes(A.def.kind) && t ? t + '  ·  X : annuler' : t); };
 // sur mobile : toucher l'objectif annule la course
 setTimeout(() => { const o = $('objective'); if (o) { o.style.pointerEvents = 'auto'; o.addEventListener('click', () => cancelJob()); } }, 0);
+
+// ---------- porte-monnaie : quand tu tues quelqu'un, il lâche son portefeuille (0 à 100 $… et 0,001 % de chance d'un gros paquet) ----------
+const Loot = {
+  list: [],
+  drop(x, z) {
+    if (this.list.length > 14) { const o = this.list.shift(); scene.remove(o.g); }
+    const big = Math.random() < 0.00001, amt = big ? Math.round(rnd(8000, 25000) / 100) * 100 : Math.floor(rnd(0, 101));
+    const g = new THREE.Group(); g.position.set(x + rnd(-0.4, 0.4), GROUND_Y + 0.05, z + rnd(-0.4, 0.4)); scene.add(g);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.14), new THREE.MeshStandardMaterial({ color: big ? 0x1a7f37 : 0x5a3a22, roughness: 0.6 })); w.position.y = 0.03; g.add(w);
+    const sp = tagSprite(big ? '💰' : '👛', '#ffd23f'); sp.scale.set(0.9, 0.45, 1); sp.position.y = 0.8; g.add(sp);
+    this.list.push({ g, x: g.position.x, z: g.position.z, amt, big, t: 0 });
+  },
+  update(dt) {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const o = this.list[i]; o.t += dt; o.g.children[1] && (o.g.children[1].position.y = 0.8 + Math.sin(o.t * 3) * 0.08);
+      if (o.t > 120) { scene.remove(o.g); this.list.splice(i, 1); continue; }
+      if (!player.vehicle && Math.hypot(player.x - o.x, player.z - o.z) < 1.4) {
+        scene.remove(o.g); this.list.splice(i, 1); if (o.amt > 0) money(o.amt, 'portefeuille');
+        notify(o.big ? '💰 Le portefeuille est BOURRÉ de billets : +' + fmtMoney(o.amt) + ' !' : o.amt ? '👛 Portefeuille : +' + fmtMoney(o.amt) : '👛 Portefeuille vide…', o.big ? '#ffd23f' : '#8dffae');
+      }
+    }
+  },
+};
+const _armsUpdLoot = Arms.update;
+Arms.update = function (dt) { try { Loot.update(dt); } catch (e) { } return _armsUpdLoot.call(this, dt); };
+window.__game.Loot = Loot;
 // ==== 15_stadium.js ====
 // =====================================================================
 //  DX ARENA : stade avec un vrai circuit — paie l'entrée, cours avec TA voiture
@@ -8567,7 +8594,7 @@ const Test = {
   base(title, steps, extra = {}) {
     const S = this.S;
     return Object.assign({
-      title, lock: true, kind: 'story', noCrime: false, steps, // la police intervient pendant l'épreuve
+      title, lock: false, allowIn: true, kind: 'story', noCrime: false, steps, // la police intervient ; on peut rentrer chez soi, au garage, au resto
       onComplete: () => { this.cleanStage(); this.n = this.n + 1; if (extra.after) extra.after(); },
       onFail: () => { this.cleanStage(true); this.dream(); },
     }, extra.def || {});
@@ -8626,7 +8653,7 @@ const Test = {
       const M = placePos('musclebeach') || ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon);
       return this.base('L\'épreuve — Muscle Beach', [
         { type: 'riddle', text: '« Le roi de la plage ne soulève que du fer. »', at: () => M, r: 40, after: 35, hint: 'Le roi de la plage… qui soulève du fer… Muscle Beach, au sud. Franchement.' },
-        { type: 'fn', fn: () => { const w = walkSpot(M.x, M.z, 3, 12) || { x: M.x + 3, z: M.z + 3 }; S.bb = npc(w.x, w.z, { female: false, shirt: '#ffffff', pants: '#1c1c1c', hairStyle: 'bald', beard: true, tank: true, jacket: false, chain: '#ffd700', scale: 1.15 }); S.bb.state = 'scripted'; S.bb.hp = S.bb.hp0 = 120; S.bb.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; S.lifted = false; } },
+        { type: 'fn', fn: () => { const w = freeSpot(M.x, M.z, 3, 18, []) || walkSpot(M.x, M.z, 3, 12) || { x: M.x + 3, z: M.z + 3 }; S.bb = npc(w.x, w.z, { female: false, shirt: '#ffffff', pants: '#1c1c1c', hairStyle: 'bald', beard: true, tank: true, jacket: false, chain: '#ffd700', scale: 1.2 }); { const m = S.bb.model, o = m.model || m.root; o.scale.x *= 1.45; o.scale.z *= 1.35; } this.gym(w); S.bb.state = 'scripted'; S.bb.hp = S.bb.hp0 = 120; S.bb.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; S.lifted = false; } },
         { type: 'goto', dyn: () => S.bb, radius: 2.6, onFoot: true, text: 'Trouve le « roi de la plage » à Muscle Beach' },
         { type: 'fn', fn: () => { face(S.bb, player.x, player.z); face(player, S.bb.x, S.bb.z); } },
         { type: 'say', lines: [SAY('', '<i>Un colosse huilé te barre la route.</i>', { dur: 2 }), SAY('', '<i>« Le bout de papier ? Bats mon record : 8 répétitions au développé couché. Sinon, dégage. »</i>', { dur: 3.4 }), SAY('josephy', 'Hahaha. Lui ? 8 répétitions ? Il va mourir.')] },
@@ -8680,6 +8707,19 @@ const Test = {
       ], { after: () => this.chapterDone() });
     }
     return null;
+  },
+  // une petite aire de muscu de plage : barre de traction, barres parallèles, banc + barre chargée
+  gym(w) {
+    const S = this.S, g = new THREE.Group(); g.position.set(w.x, GROUND_Y, w.z); scene.add(g); (S.benches = S.benches || []).push(g);
+    const iron = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4, metalness: 0.7 }), blk = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }), pad = new THREE.MeshStandardMaterial({ color: 0x8b1a1a, roughness: 0.7 }), sandM = new THREE.MeshStandardMaterial({ color: 0xd8c08a, roughness: 1 });
+    const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, 0, rz); me.castShadow = true; g.add(me); return me; };
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(5, 24), sandM); sand.rotation.x = -Math.PI / 2; sand.position.y = 0.03; g.add(sand);
+    for (const x of [-3.4, -1.8]) add(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 8), iron, x, 1.25, -2.2); add(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 8), iron, -2.6, 2.45, -2.2, 0, Math.PI / 2); // traction
+    for (const z of [1.6, 2.2]) { for (const x of [-3.2, -2.0]) add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), iron, x, 0.55, z); add(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8), iron, -2.6, 1.1, z, 0, Math.PI / 2); } // barres parallèles
+    add(new THREE.BoxGeometry(0.4, 0.12, 1.4), pad, 1.6, 0.5, 0); for (const z of [-0.55, 0.55]) add(new THREE.BoxGeometry(0.35, 0.45, 0.08), iron, 1.6, 0.25, z); // banc
+    for (const x of [1.25, 1.95]) add(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 6), iron, x, 0.6, -0.55); add(new THREE.CylinderGeometry(0.025, 0.025, 2.1, 8), iron, 1.6, 1.15, -0.55, 0, Math.PI / 2); for (const x of [0.75, 2.45]) add(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16), blk, x, 1.15, -0.55, 0, Math.PI / 2); // barre chargée
+    add(new THREE.BoxGeometry(0.9, 0.4, 0.9), new THREE.MeshStandardMaterial({ color: 0x2b2b2b }), 3.2, 0.2, 2); for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.12, 0.12, 0.28, 10), blk, 2.95 + (i % 2) * 0.5, 0.54, 1.8 + Math.floor(i / 2) * 0.4); // haltères
+    for (const [x, z] of [[-2.6, -2.2], [-2.6, 1.9], [1.6, 0]]) addPost(w.x + x, w.z + z, 0.6, 'pillar');
   },
   benches(W) {
     const S = this.S; S.spots = []; S.benches = []; S.good = Math.floor(rnd(0, 3)) % 3;
