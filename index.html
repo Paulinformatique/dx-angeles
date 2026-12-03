@@ -2513,7 +2513,7 @@ function makeHumanModel(kind, look = {}) {
   if (kind === 'military' && H.soldier) return new RealHuman('soldier', { noTint: true });
   if (kind === 'military') return new Human({ cop: true, shirt: '#4b5320', pants: '#3b4a2a', female: false, hairStyle: 'cap', capColor: '#3b4a2a' });
   // passants Sketchfab (une bonne moitié des passants quand ils sont chargés)
-  if (kind === 'civ' && (!look || !Object.keys(look).length)) { const L = STREET_CIV.filter(k => H[k]); if (L.length && Math.random() < 0.55) return new RealHuman(pick(L), { noTint: true, h: rnd(0.97, 1.03) }); }
+  if (kind === 'civ' && (!look || !Object.keys(look).length)) { const L = STREET_CIV.filter(k => H[k]); if (L.length >= 3 || (L.length && Math.random() < 0.7)) { const k = pick(L), m = new RealHuman(k, { noTint: true, h: rnd(0.97, 1.03) }); m.streetKey = k; return m; } }
   // passants : mélange de modèles réalistes (teints/cheveux variés) et de persos procéduraux (visages, coiffures, tenues variés)
   if (kind === 'civ' && (H.rpm || H.michelle) && Math.random() < 0.6) { const k = H.michelle && (!H.rpm || Math.random() < 0.4) ? 'michelle' : 'rpm'; return new RealHuman(k, { h: rnd(0.93, 1.06) }); }
   const of = (typeof save !== 'undefined' && save.outfit) || {};
@@ -2718,7 +2718,11 @@ const MODEL_BY_ID = Object.fromEntries(MODELS.map(m => [m.id, m]));
 function modelAvailable(m) { return m.src === 'kit' ? !!KIT.cars[m.id] : m.src === 'dx' ? !!DX.cars[m.id] : m.src === 'custom' ? !!CustomCars[m.id] : m.src === 'concept' ? !!Remote.car : false; }
 // tirage : d'abord la rareté, puis un modèle de cette rareté
 function rollModel(filterCat) {
-  const pool = MODELS.filter(m => modelAvailable(m) && !m.police && (!filterCat || m.cat === filterCat)); if (!pool.length) return null;
+  // dès que les nouveaux modèles sont là, on n'utilise plus les anciens (kit low-poly, concept, DX courantes)
+  const fresh = MODELS.filter(m => m.src === 'custom' && !m.police && m.rarity < 4 && modelAvailable(m)).length >= 6;
+  let pool = MODELS.filter(m => modelAvailable(m) && !m.police && (!filterCat || m.cat === filterCat) && !(fresh && (m.src === 'kit' || m.src === 'concept' || (m.src === 'dx' && m.rarity <= 1))));
+  if (!pool.length) pool = MODELS.filter(m => modelAvailable(m) && !m.police && m.src === 'custom' && m.rarity < 4 && (!filterCat || m.cat === filterCat || (filterCat !== 'moto' && m.cat !== 'moto')));
+  if (!pool.length) return null;
   const tiers = RARITY.map((r, i) => pool.some(m => m.rarity === i) ? r.w : 0); let t = rnd(tiers.reduce((a, b) => a + b, 0)), tier = 0;
   for (let i = 0; i < tiers.length; i++) { if ((t -= tiers[i]) <= 0) { tier = i; break; } }
   return pick(pool.filter(m => m.rarity === tier));
@@ -3035,7 +3039,7 @@ let VID = 0;
 class Vehicle {
   constructor(cat, x, z, h, o = {}) {
     this.cat = cat; this.id = ++VID;
-    this.md = o.model !== undefined ? (o.model ? MODEL_BY_ID[o.model] || null : null) : (cat === 'moto' ? (Math.random() < 0.4 ? rollModel('moto') : null) : cat === 'police' ? (() => { const r = Math.random(); return r < 0.45 && CustomCars.cvic ? MODEL_BY_ID.cvic : r < 0.7 && CustomCars.hawk ? MODEL_BY_ID.hawk : null; })() : rollModel(cat));
+    this.md = o.model !== undefined ? (o.model ? MODEL_BY_ID[o.model] || null : null) : (cat === 'moto' ? (Math.random() < 0.4 ? rollModel('moto') : null) : cat === 'police' ? (() => { const r = Math.random(); return CustomCars.cvic && (r < 0.62 || !CustomCars.hawk) ? MODEL_BY_ID.cvic : CustomCars.hawk ? MODEL_BY_ID.hawk : null; })() : rollModel(cat));
     this.C = this.md ? modelStats(this.md, cat) : CATS[cat];
     this.x = x; this.z = z; this.h = h; this.y = GROUND_Y; this.vx = 0; this.vz = 0; this.w = 0; this.vf = 0; this.slip = 0; this.steer = 0; this.speed = 0;
     this.color = o.color || (this.md && this.md.color) || pick(this.C.colors); this.kind = o.kind || 'parked';
@@ -3521,7 +3525,9 @@ function updatePedSpawning(dt) {
   for (const p of [...peds]) {
     const d = Math.hypot(p.x - player.x, p.z - player.z);
     if (p.inCar || p.keep) continue;
-    if ((d > 170 && !inView(p.x, 1, p.z, 2)) || (p.dead && p.t > 30 && d > 40) || d > 260) p.remove();
+    if ((d > 170 && !inView(p.x, 1, p.z, 2)) || (p.dead && p.t > 30 && d > 40) || d > 260) { p.remove(); continue; }
+    // les anciens passants (modèles d'avant) laissent la place aux nouveaux dès qu'on ne les regarde pas
+    if (p.kind === 'civ' && !p.skin3d && !p.model.streetKey && !p.trait && (p.state === 'walk' || p.state === 'idle' || p.state === 'loiter') && STREET_CIV.filter(k => Remote.humans[k]).length >= 3 && d > 25 && !inView(p.x, 1, p.z, 2)) p.remove();
   }
   const civ = peds.filter(p => !p.inCar && !p.cop).length;
   if (civ < target && Math.random() < 0.4 && spawnLoiterer()) return;
@@ -10217,11 +10223,11 @@ const Ch2 = {
     let B = null; for (let t = 0; t < 30 && !B; t++) { const a = rnd(TAU), w = walkSpot(A.x + Math.sin(a) * rnd(650, 950), A.z + Math.cos(a) * rnd(650, 950), 0, 100); if (w && inOpenArea(w.x, w.z)) B = w; }
     B = B || walkSpot(A.x + 600, A.z, 0, 200) || { x: A.x + 600, z: A.z };
     return this.base('colis', 'Le colis', [
-      { type: 'fn', fn: () => { S.momo = npc(A.x + 0.8, A.z + 0.8, { female: false, shirt: '#3d2a5c', pants: '#1c1c1c', hairStyle: 'cap', capColor: '#111111', beard: true }); S.momo.state = 'scripted'; S.momo.hp = 99999; face(S.momo, player.x, player.z); } },
+      { type: 'fn', fn: () => { S.momo = npc(A.x + 0.8, A.z + 0.8, { skin3d: 'cit6', female: false, shirt: '#3d2a5c', pants: '#1c1c1c', hairStyle: 'cap', capColor: '#111111', beard: true }); S.momo.state = 'scripted'; S.momo.hp = 99999; face(S.momo, player.x, player.z); } },
       { type: 'say', lines: [SAY('momo', 'C\'est toi, le nouveau de Guido ? Tiens.'), SAY('momo', 'Tu l\'ouvres pas. Tu le secoues pas. Tu poses pas de questions.'), SAY('heros', 'C\'est quoi, dedans ?'), SAY('momo', '…Qu\'est-ce que je viens de dire ?')] },
       { type: 'fn', fn: () => { Audio.play('blip'); HUD.big('📦 COLIS RÉCUPÉRÉ', '', 1.8, '#ffd36b'); } },
       { type: 'goto', at: B, radius: 4, text: '📦 Livre le colis à l\'adresse (' + zoneName(B.x, B.z) + ')' },
-      { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; } const w = walkSpot(B.x, B.z, 1, 4) || { x: B.x + 1, z: B.z + 1 }; S.recv = npc(w.x, w.z, { female: true, shirt: '#ff8fab', pants: '#222222', hairStyle: 'long', hair: '#2a1a10' }); S.recv.state = 'scripted'; S.recv.hp = 99999; face(S.recv, player.x, player.z); } },
+      { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; } const w = walkSpot(B.x, B.z, 1, 4) || { x: B.x + 1, z: B.z + 1 }; S.recv = npc(w.x, w.z, { skin3d: 'cit4', female: true, shirt: '#ff8fab', pants: '#222222', hairStyle: 'long', hair: '#2a1a10' }); S.recv.state = 'scripted'; S.recv.hp = 99999; face(S.recv, player.x, player.z); } },
       { type: 'fn', fn: () => { Missions.objective('Donne le colis à la cliente (à pied)'); Missions.target({ x: S.recv.x, z: S.recv.z }, 1.5); }, until: () => !player.vehicle && S.recv && Math.hypot(player.x - S.recv.x, player.z - S.recv.z) < 4 },
       { type: 'say', fn: () => face(S.recv, player.x, player.z), lines: [SAY('recv', 'Pile à l\'heure. Dis à Guido que c\'est bon.'), SAY('heros', 'Facile.', { think: true })] },
       { type: 'reward', money: C2_PAY },
