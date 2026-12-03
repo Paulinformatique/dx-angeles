@@ -2624,11 +2624,31 @@ function buildDXCar(key, color, out) {
 const CUSTOM_CARS = [
   { id: 'eclipse', name: 'Eclipse « Robocar »', file: 'assets/cars/eclipse.js', cat: 'sports', rarity: 4, len: 4.4, paint: /paint/i },
   { id: 'r34', name: 'Skyline R34 « Brian »', file: 'assets/cars/r34.js', cat: 'sports', rarity: 4, len: 4.6, paint: /paint/i },
+  // modèles Sketchfab envoyés par Marc (roues séparées chez nous) — couleurs d'origine
+  { id: 'fiat500', name: 'Bambino 500', file: 'assets/cars/fiat500.js', cat: 'compact', rarity: 1, len: 3.6, color: '#f2f2f2', paint: /^$/ },
+  { id: 'golf2', name: 'Wolf II', file: 'assets/cars/golf2.js', cat: 'compact', rarity: 1, len: 4.0, color: '#e8791a', paint: /^$/ },
+  { id: 't3', name: 'Combi T3', file: 'assets/cars/t3.js', cat: 'suv', rarity: 1, len: 4.6, heavy: 1, color: '#c9a227', paint: /^$/ },
+  { id: 'pizza', name: 'Camion Pizza Planet', file: 'assets/cars/pizza.js', cat: 'suv', rarity: 3, len: 4.9, heavy: 1, color: '#d8c27a', paint: /^$/ },
+  { id: 'garb2', name: 'Benne verte', file: 'assets/cars/garb2.js', cat: 'suv', rarity: 1, len: 7.6, heavy: 2, color: '#6a9a2a', paint: /^$/ },
+  { id: 'fire2', name: 'Pompiers de Sunset City', file: 'assets/cars/fire2.js', cat: 'suv', rarity: 2, len: 8.6, heavy: 2, color: '#c81e1e', paint: /^$/, big: true },
+  { id: 'pk0', name: 'Corsa Sedan', file: 'assets/cars/pk0.js', cat: 'compact', rarity: 0, len: 4.6, color: '#6b6a2a', paint: /^$/ },
+  { id: 'pk1', name: 'Coastline Break', file: 'assets/cars/pk1.js', cat: 'compact', rarity: 0, len: 4.7, color: '#4f7480', paint: /^$/ },
+  { id: 'pk2', name: 'Ranger Rocky', file: 'assets/cars/pk2.js', cat: 'suv', rarity: 0, len: 4.2, color: '#3a4a18', paint: /^$/ },
+  { id: 'pk3', name: 'Escalier XL', file: 'assets/cars/pk3.js', cat: 'suv', rarity: 1, len: 5.1, color: '#121212', paint: /^$/ },
+  { id: 'pk4', name: 'Rosso GT', file: 'assets/cars/pk4.js', cat: 'sports', rarity: 3, len: 4.5, color: '#d01818', paint: /^$/ },
+  { id: 'pk5', name: 'Sierra Pick-up', file: 'assets/cars/pk5.js', cat: 'suv', rarity: 0, len: 5.5, color: '#1f5a2a', paint: /^$/ },
+  { id: 'pk6', name: 'Polo Sun', file: 'assets/cars/pk6.js', cat: 'compact', rarity: 0, len: 4.1, color: '#f2d21a', paint: /^$/ },
+  { id: 'pk7', name: 'Family Van', file: 'assets/cars/pk7.js', cat: 'suv', rarity: 0, len: 5.0, color: '#5a0f12', paint: /^$/ },
+  { id: 'pk8', name: 'Escort 88', file: 'assets/cars/pk8.js', cat: 'compact', rarity: 1, len: 4.2, color: '#1838a8', paint: /^$/ },
+  { id: 'pk9', name: 'Mini Bulle', file: 'assets/cars/pk9.js', cat: 'compact', rarity: 0, len: 3.6, color: '#20b8e0', paint: /^$/ },
+  { id: 'hawk', name: 'Interceptor 85', file: 'assets/cars/hawk.js', cat: 'police', rarity: 0, len: 5.2, color: '#1d3b7a', paint: /^$/, police: true },
 ];
 const CustomCars = {};
 function loadScript(src) { return new Promise((res) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s); }); }
 async function loadCustomCars() {
-  for (const c of CUSTOM_CARS) {
+  const mob = typeof Device !== 'undefined' && (Device.mode === 'mobile' || Device.mode0 === 'mobile');
+  for (const c of CUSTOM_CARS.slice().sort((a, b) => (a.rarity >= 4) - (b.rarity >= 4))) {
+    if (mob && c.big) continue;
     try {
       // cherche dans assets/cars/ puis à la racine du site (selon comment les fichiers ont été mis en ligne)
       if (!(await loadScript(c.file)) && !(await loadScript(c.file.split('/').pop()))) { Assets.log.push('Modèle introuvable : ' + c.file); continue; }
@@ -2679,13 +2699,13 @@ const MODELS = [
   { id: 'fu', src: 'dx', name: 'Furai', cat: 'sports', rarity: 3, len: 4.5 },
   { id: 'k1', src: 'dx', name: 'One:1 (Kaimaxus)', cat: 'sports', rarity: 3, len: 4.5 },
   { id: 'concept', src: 'concept', name: 'Concept Carmine', cat: 'sports', rarity: 2, len: 4.6 },
-  ...CUSTOM_CARS.map(c => ({ id: c.id, src: 'custom', name: c.name, cat: c.cat, rarity: c.rarity, len: c.len })),
+  ...CUSTOM_CARS.map(c => ({ id: c.id, src: 'custom', name: c.name, cat: c.cat, rarity: c.rarity, len: c.len, heavy: c.heavy, color: c.color, police: c.police })),
 ];
 const MODEL_BY_ID = Object.fromEntries(MODELS.map(m => [m.id, m]));
 function modelAvailable(m) { return m.src === 'kit' ? !!KIT.cars[m.id] : m.src === 'dx' ? !!DX.cars[m.id] : m.src === 'custom' ? !!CustomCars[m.id] : m.src === 'concept' ? !!Remote.car : false; }
 // tirage : d'abord la rareté, puis un modèle de cette rareté
 function rollModel(filterCat) {
-  const pool = MODELS.filter(m => modelAvailable(m) && (!filterCat || m.cat === filterCat)); if (!pool.length) return null;
+  const pool = MODELS.filter(m => modelAvailable(m) && !m.police && (!filterCat || m.cat === filterCat)); if (!pool.length) return null;
   const tiers = RARITY.map((r, i) => pool.some(m => m.rarity === i) ? r.w : 0); let t = rnd(tiers.reduce((a, b) => a + b, 0)), tier = 0;
   for (let i = 0; i < tiers.length; i++) { if ((t -= tiers[i]) <= 0) { tier = i; break; } }
   return pick(pool.filter(m => m.rarity === tier));
@@ -3001,10 +3021,10 @@ let VID = 0;
 class Vehicle {
   constructor(cat, x, z, h, o = {}) {
     this.cat = cat; this.id = ++VID;
-    this.md = o.model !== undefined ? (o.model ? MODEL_BY_ID[o.model] || null : null) : (cat === 'police' || cat === 'moto' ? null : rollModel(cat));
+    this.md = o.model !== undefined ? (o.model ? MODEL_BY_ID[o.model] || null : null) : (cat === 'moto' ? null : cat === 'police' ? (MODEL_BY_ID.hawk && CustomCars.hawk && Math.random() < 0.4 ? MODEL_BY_ID.hawk : null) : rollModel(cat));
     this.C = this.md ? modelStats(this.md, cat) : CATS[cat];
     this.x = x; this.z = z; this.h = h; this.y = GROUND_Y; this.vx = 0; this.vz = 0; this.w = 0; this.vf = 0; this.slip = 0; this.steer = 0; this.speed = 0;
-    this.color = o.color || pick(this.C.colors); this.kind = o.kind || 'parked';
+    this.color = o.color || (this.md && this.md.color) || pick(this.C.colors); this.kind = o.kind || 'parked';
     this.locked = o.locked ?? (Math.random() < 0.8); this.health = this.C.health; this.dead = false; this.fire = 0; this.burnt = false;
     this.input = { thr: 0, brk: 0, steer: 0, hb: 0 }; this.driver = null; this.ai = null; this.siren = false; this.alarm = 0;
     this.fuel = o.fuel ?? (cat === 'police' ? 1 : rnd(0.22, 0.95)); this.km = o.km ?? Math.round(rnd(9000, 180000));
@@ -3914,12 +3934,12 @@ function updateTrafficSpawning(dt) {
   let nT = 0, nP = 0;
   for (const v of [...vehicles]) {
     const d = Math.hypot(v.x - player.x, v.z - player.z), vis = inView(v.x, 1, v.z, 3);
-    if (v.kind === 'traffic' && !v.keep) { if (d > 320 || (d > 190 && !vis) || (v.ai && v.ai.blocked > 25 && !vis)) { v.remove(); continue; } nT++; }
+    if (v.kind === 'traffic' && !v.keep) { if ((Race.st && d < 600) || d > 320 || (d > 190 && !vis) || (v.ai && v.ai.blocked > 25 && !vis)) { v.remove(); continue; } nT++; }
     else if (v.kind === 'parked' && !v.keep) { if (d > 280 && !vis) { v.remove(); continue; } if (d < 230) nP++; }
     else if (v.kind === 'abandoned' && !v.owned && !v.mission && v.leftAt == null && d > 380 && !vis) v.remove();
     else if (v.kind === 'wreck' && !v.mission && ((d > 150 && !vis) || v.age > 600)) v.remove();
   }
-  if (nT < tgtTraffic) spawnTrafficCar(120, 250);
+  if (nT < tgtTraffic && !Race.st) spawnTrafficCar(120, 250); // course : rues vides
   if (nP < tgtParked) spawnParkedCar();
 }
 function spawnTrafficCar(r0, r1, cat) {
@@ -3953,7 +3973,7 @@ function spawnParkedCar(cat, near, rr, model) {
     let ok = true; for (const off2 of C.circ) if (collideCircle({ x: px + Math.sin(h) * off2, z: pz + Math.cos(h) * off2 }, C.rad, true)) ok = false;
     if (!ok) continue;
     if (!near && r < 110 && inView(px, 1, pz, 3)) continue;
-    return new Vehicle(c, px, pz, h, model ? { kind: 'parked', model } : { kind: 'parked' });
+    return new Vehicle(c, px, pz, h, model !== undefined ? { kind: 'parked', model } : { kind: 'parked' });
   }
   return null;
 }
@@ -4710,6 +4730,7 @@ const Race = {
       racers.push({ v, cp: 0, done: false });
     }
     this.st = { R, cps, racers, cp: 0, count: 3.5, started: false, finished: [], t: 0 };
+    for (const v of [...vehicles]) if (v.kind === 'traffic' && !v.keep && !v.mission && v !== pv && Math.hypot(v.x - pv.x, v.z - pv.z) < 700) v.remove(); // personne sur le parcours
     G.freeze = true; c.race = this.st;
   },
   update(c, dt) {
@@ -6085,7 +6106,7 @@ async function startGame(story) {
   $('menu').classList.add('hidden'); $('loading').classList.remove('hidden'); LoadTips.start();
   if (!booted) { try { await boot(); } catch (e) { console.error(e); setLoad(1, 'Erreur au chargement : ' + e.message); return; } }
   $('loading').classList.add('hidden'); $('mbg').classList.add('hidden'); LoadTips.stop(); $('hud').classList.remove('hidden'); G.mode = 'play'; Cam.init = false;
-  if (!startGame.custom) { startGame.custom = true; sleep(12000).then(loadCustomCars).then(() => { const n = Object.keys(CustomCars).length; if (n) { notify(n + ' voitures hyper rares sont maintenant cachées dans la ville… bonne chasse !', '#ffb020'); for (const id in CustomCars) { const c = MODEL_BY_ID[id]; const v = spawnParkedCar(c.cat, player, [350, 900], id); if (v) { v.keep = true; v.locked = true; } } } }); }
+  if (!startGame.custom) { startGame.custom = true; sleep(12000).then(loadCustomCars).then(() => { const ids = Object.keys(CustomCars).filter(id => MODEL_BY_ID[id] && MODEL_BY_ID[id].rarity >= 4), n = ids.length; if (n) { notify(n + ' voitures hyper rares sont maintenant cachées dans la ville… bonne chasse !', '#ffb020'); for (const id of ids) { const c = MODEL_BY_ID[id]; const v = spawnParkedCar(c.cat, player, [350, 900], id); if (v) { v.keep = true; v.locked = true; } } } }); }
   const fake = [...Tiles.map.values()].some(T => T.fake);
   notify('Flèches : bouger · deux doigts sur le trackpad : caméra · F : voler/monter · E : interagir · M : carte', '#ffd36b');
   if (G.limited) showLimited();
@@ -10211,7 +10232,7 @@ const Ch2 = {
     C2_RACE.oppLook = KINGS_SKIN(); PLACES.race_ch2.race = C2_RACE;
     return this.base('raph', 'La course de Raphasson', [
       { type: 'fn', fn: () => { S.raph = npc(P.x, P.z, RAPH_LOOK); S.raph.state = 'scripted'; S.raph.hp = 99999; face(S.raph, player.x, player.z); face(player, S.raph.x, S.raph.z);
-        const v = spawnParkedCar('sports', { x: P.x, z: P.z }, [3, 30]) || new Vehicle('sports', P.x + 4, P.z, 0, { kind: 'parked' }); v.setColor('#ffd23f'); v.locked = false; v.owned = true; v.lent = true; v.keep = true; v.fuel = 1; S.car = v; Missions.active.vehicles.raph = v; v.mission = { id: 'raph', must: true }; } },
+        const v = spawnParkedCar('sports', { x: P.x, z: P.z }, [3, 30], null) || new Vehicle('sports', P.x + 4, P.z, 0, { kind: 'parked', model: null }); v.setColor('#ffd23f'); v.locked = false; v.owned = true; v.lent = true; v.keep = true; v.fuel = 1; S.car = v; Missions.active.vehicles.raph = v; v.mission = { id: 'raph', must: true }; } },
       { type: 'say', lines: [SAY('raph', 'Le zig ! Un mec des Kings raconte que personne le bat dans le quartier.'), SAY('raph', 'Moi je lui ai dit : j\'ai un pilote.'), SAY('heros', '…Moi ?'), SAY('raph', 'Toi. Avec ma caisse, la jaune. Tu la rayes, je te raye.')] },
       { type: 'enterVeh', id: 'raph', text: 'Monte dans la voiture jaune de Raphasson' },
       { type: 'say', lines: [SAY('kingsR', 'C\'est ÇA, le pilote des DX ? Hahaha. Allez, on fait vite, j\'ai une vie.')] },
@@ -10467,6 +10488,217 @@ const _stadPark = Stadium.update;
 Stadium.update = function (dt) { _stadPark.call(this, dt); try { if (G.mode === 'play') StreetPark.update(dt); } catch (e) { if (!StreetPark.err) { StreetPark.err = true; console.error('street park', e); } } };
 window.__game.StreetPark = StreetPark;
 window.__game.House = House; window.__game.World = World;
+// ==== 25_world3.js ====
+// =====================================================================
+//  Pokémon Center de Kujota (un seul dans tout Angeles) + peluches à côté du lit
+//  Panneaux publicitaires (marques inventées) le long des grandes avenues · ballons de plage
+// =====================================================================
+const Props = {
+  cache: {}, loading: {},
+  async get(k) {
+    if (this.cache[k]) return this.cache[k];
+    if (!this.loading[k]) this.loading[k] = (async () => {
+      try {
+        const r = await fetch('props/' + k + '.txt'); if (!r.ok) return null;
+        const raw = atob((await r.text()).replace(/\s+/g, '')); const bin = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+        const g = await new Promise((res, rej) => gltfL().parse(bin.buffer, '', res, rej));
+        g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) { o.material.side = THREE.DoubleSide; } } });
+        return (this.cache[k] = g.scene);
+      } catch (e) { console.warn('prop', k, e); return null; }
+    })();
+    return this.loading[k];
+  },
+  async clone(k) { const s = await this.get(k); return s ? s.clone(true) : null; },
+};
+
+// ---------- peluches ----------
+const PLUSH = [
+  { k: 'p_pika', n: 'Pikachu', price: 250 },
+  { k: 'p_piplup', n: 'Tiplouf', price: 200 },
+  { k: 'p_osha', n: 'Moustillon', price: 200 },
+  { k: 'p_sudo', n: 'Simularbre', price: 300 },
+  { k: 'p_zek', n: 'Zekrom (édition rare)', price: 1500 },
+];
+const Plush = {
+  owned(k) { return !!(save.plush && save.plush[k]); },
+  // à côté du lit, alignées au sol
+  async place() {
+    if (!House.built || !House.root) return;
+    if (House._plushG) { House.root.remove(House._plushG); House._plushG = null; }
+    const L = House.LAYOUT[House.tier] || House.LAYOUT[0], bed = L.bed || L.mattress; if (!bed) return;
+    const g = new THREE.Group(); House.root.add(g); House._plushG = g;
+    const side = House.tier ? -1 : 1, list = PLUSH.filter(p => this.owned(p.k));
+    for (let i = 0; i < list.length; i++) {
+      const m = await Props.clone(list[i].k); if (!m || House._plushG !== g) continue;
+      m.position.set(bed[0] + side * 1.35, 0, bed[1] - 0.7 + i * 0.42); m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(m);
+    }
+  },
+};
+const _hBuildPl = House.build.bind(House);
+House.build = function () { const was = this.built && this.builtTier === this.tier; const r = _hBuildPl(); if (!was) Plush.place(); return r; };
+
+// ---------- le Pokémon Center ----------
+PLACES.pokecenter = { name: 'Pokémon Center Kujota', lat: 33.9915, lon: -118.4738, icon: '⚡', color: '#ffcc00', noRing: true };
+const PokeCenter = {
+  built: false, segs: [],
+  findSpot() {
+    const P = PLACES.pokecenter, c0 = ll2w(P.lat, P.lon); let best = null, bs = 1e9; const W = 13, D = 12;
+    for (const e of World.edges) {
+      if (!e.drive || e.cls < 1 || e.cls > 3) continue; const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2; if (Math.hypot(mx - c0.x, mz - c0.z) > 420) continue;
+      const ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len;
+      for (let t = 0.2; t <= 0.8; t += 0.15) for (const s of [1, -1]) {
+        const px = e.a.x + (e.b.x - e.a.x) * t, pz = e.a.z + (e.b.z - e.a.z) * t, nx = uz * s, nz = -ux * s, off = (e.w || 8) / 2 + 3 + D / 2, cx = px + nx * off, cz = pz + nz * off;
+        const sc = Math.hypot(cx - c0.x, cz - c0.z); if (sc > bs) continue; let ok = true;
+        for (let i = -2; i <= 2 && ok; i++) for (let j = -2; j <= 2 && ok; j++) { const qx = cx + ux * i * W / 4 + nx * j * D / 4, qz = cz + uz * i * W / 4 + nz * j * D / 4; if (!isLand(qx, qz) || !inOpenArea(qx, qz) || House.insideBuilding(qx, qz) || nearestEdge(qx, qz, null, 3) || collideCircle({ x: qx, z: qz }, 1.0, true)) ok = false; }
+        if (House.lot && Math.hypot(cx - House.lot.cx, cz - House.lot.cz) < 25) ok = false;
+        if (ok) { bs = sc; best = { x: cx, z: cz, h: Math.atan2(-nx, -nz) }; }
+      }
+    }
+    return best;
+  },
+  blocked(S) { const c = Math.cos(S.h), s = Math.sin(S.h); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const x = i * 3, z = j * 2.8; if (House.insideBuilding(S.x + x * c + z * s, S.z - x * s + z * c)) return true; } return false; },
+  async build() {
+    if (this.built || this.busy) return; const P = PLACES.pokecenter, c0 = ll2w(P.lat, P.lon);
+    if (!nearestEdge(c0.x, c0.z, e => e.drive, 150)) return; this.busy = true;
+    let S = save.pokeAt && isFinite(save.pokeAt.x) && !this.blocked(save.pokeAt) ? save.pokeAt : this.findSpot();
+    if (!S) { this.busy = false; return; }
+    save.pokeAt = { x: Math.round(S.x * 10) / 10, z: Math.round(S.z * 10) / 10, h: +S.h.toFixed(3) }; persist(); S = save.pokeAt;
+    const m = await Props.clone('pkcenter'); if (!m) { this.busy = false; return; }
+    const g = new THREE.Group(); g.position.set(S.x, GROUND_Y, S.z); g.rotation.y = S.h; scene.add(g); this.g = g;
+    m.scale.setScalar(1.0); g.add(m);
+    const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3()); this.size = sz;
+    // la tête de Pikachu au-dessus de l'entrée
+    const mask = await Props.clone('pikamask'); if (mask) { mask.position.set(0, sz.y * 0.78, sz.z / 2 + 0.25); g.add(mask); }
+    // enseigne lumineuse
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.9), new THREE.MeshBasicMaterial({ map: Room.texText('POKÉMON CENTER · KUJOTA', { color: '#ffffff', bg: '#d0151b', size: 54, w: 1024, h: 180 }), transparent: true }));
+    sign.position.set(0, sz.y * 0.52, sz.z / 2 + 0.08); g.add(sign);
+    // murs : boîte autour du bâtiment (l'entrée se fait avec E devant la porte)
+    WALL_REC = this.segs = [];
+    const c = Math.cos(S.h), s = Math.sin(S.h), W2 = (x, z) => ({ x: S.x + x * c + z * s, z: S.z - x * s + z * c }), hx = sz.x / 2 * 0.92, hz = sz.z / 2 * 0.9;
+    const pts = [W2(-hx, -hz), W2(hx, -hz), W2(hx, hz), W2(-hx, hz)]; for (let i = 0; i < 4; i++) { const a = pts[i], b = pts[(i + 1) % 4]; try { thickWall(a.x, a.z, b.x, b.z, 0.4); } catch (e) { addWallSeg(a.x, a.z, b.x, b.z, 5); } }
+    WALL_REC = null;
+    const d = W2(0, sz.z / 2 + 1.4); P.pos = { x: d.x, z: d.z }; P.h = S.h; this.door = d; this.built = true; this.busy = false;
+    try { BigMap.base = null; } catch (e) { }
+  },
+  update(dt) {
+    if ((this.t = (this.t || 0) - dt) > 0) return; this.t = 2.5;
+    if (G.set || G.inside) return;
+    if (!this.built) { const P = PLACES.pokecenter, c0 = ll2w(P.lat, P.lon); if (Math.hypot(player.x - c0.x, player.z - c0.z) < 600) this.build(); }
+  },
+  panel() {
+    const rows = PLUSH.map(p => `<div class="shoprow" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${p.n}</b><br><small>Peluche · à côté de ton lit</small></div>${Plush.owned(p.k) ? '<b style="color:#8dffae">✓ Chez toi</b>' : `<button class="mini buy" data-a="buy" data-k="${p.k}">${fmtMoney(p.price)}</button>`}</div>`).join('');
+    openPanel(`<h2>⚡ Pokémon Center Kujota</h2><p><i>« Bienvenue au seul Pokémon Center d'Angeles ! Nos peluches sont faites main… enfin, presque. »</i></p>${rows}<p style="font-size:12px;opacity:.7">Une de chaque, maximum. Elles t'attendent à côté de ton lit.</p>`, (a, d) => {
+      if (a !== 'buy') return; const p = PLUSH.find(q => q.k === d.k); if (!p || Plush.owned(p.k)) return;
+      if (save.money < p.price) return notify('Pas assez d\'argent.', '#ff6b6b');
+      money(-p.price, 'peluche'); save.plush = save.plush || {}; save.plush[p.k] = 1; persist(); Audio.play('cash'); notify('🧸 ' + p.n + ' t\'attend à côté de ton lit !', '#ffcc00'); Plush.place(); this.panel();
+    });
+  },
+};
+const _nearbyPkc = nearbyInteraction;
+nearbyInteraction = function () {
+  if (!G.inside && !G.set && !player.vehicle && PokeCenter.built && PokeCenter.door && Math.hypot(player.x - PokeCenter.door.x, player.z - PokeCenter.door.z) < 3)
+    return { label: '⚡ Entrer au Pokémon Center (peluches)', fn: () => PokeCenter.panel() };
+  return _nearbyPkc();
+};
+
+// ---------- panneaux publicitaires (marques inventées) ----------
+const ADS = [
+  { t: 'SUNSET COLA', s: 'Le goût du Pacifique', bg: ['#ff5e3a', '#ffb347'], fg: '#ffffff' },
+  { t: 'PALM BURGER', s: 'Double steak. Double soleil.', bg: ['#2a1a0a', '#7a3d0a'], fg: '#ffd23f' },
+  { t: 'WAVE MOBILE', s: 'La 5G jusque sur la plage', bg: ['#0b3d91', '#18a0fb'], fg: '#ffffff' },
+  { t: 'CASINO BAKOU', s: 'Ce soir, c\'est ton soir', bg: ['#1a0030', '#6a0dad'], fg: '#ffd700' },
+  { t: 'BOB STERLING', s: 'Accident ? Appelle Bob ! 555-0199', bg: ['#f4f1e8', '#d9d2bf'], fg: '#14213d' },
+  { t: 'RADIO SKYLINE 98.4', s: 'Le son de Sunset City', bg: ['#111111', '#333333'], fg: '#ff2d55' },
+  { t: 'KUJOTA MOTORS', s: 'Réparée avant le coucher du soleil', bg: ['#0f3057', '#1e6fd9'], fg: '#ffffff' },
+  { t: 'POKÉMON CENTER', s: 'Peluches arrivées ! · Kujota', bg: ['#d0151b', '#ff5a5a'], fg: '#ffffff' },
+  { t: 'IRON BEACH GYM', s: 'Deviens une légende de Muscle Beach', bg: ['#202020', '#5a5a5a'], fg: '#ffcc00' },
+  { t: 'NEON PALMS CLUB', s: 'Tous les soirs · 22 h', bg: ['#2b0040', '#ff3da8'], fg: '#ffffff' },
+  { t: 'SEASIDE MART 24/7', s: 'Ouvert même quand t\'as pas sommeil', bg: ['#1f8a7a', '#4fd1c5'], fg: '#ffffff' },
+  { t: 'AQUA PURA', s: 'L\'eau qui a vu l\'océan', bg: ['#e8f6ff', '#9fd8ff'], fg: '#0b3d91' },
+  { t: 'SURF & SLICE', s: 'Pizza au mètre · Venice', bg: ['#ffcf3f', '#ff8a00'], fg: '#3a1a00' },
+  { t: 'GOLDEN HOUR BIJOUX', s: 'Brille plus fort que le soleil', bg: ['#1a1a1a', '#3a2a10'], fg: '#ffd700' },
+];
+const adTex = {};
+function adTexture(i) {
+  if (adTex[i]) return adTex[i]; const A = ADS[i];
+  return (adTex[i] = canvasTex(1024, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, A.bg[0]); gr.addColorStop(1, A.bg[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.globalAlpha = 0.12; g.fillStyle = '#ffffff'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(w * (0.15 + k * 0.17), h * 1.1, 180 + k * 30, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1;
+    g.fillStyle = A.fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 12;
+    let fs = 150; g.font = '900 ' + fs + 'px system-ui, Arial'; while (g.measureText(A.t).width > w - 80 && fs > 60) { fs -= 6; g.font = '900 ' + fs + 'px system-ui, Arial'; }
+    g.fillText(A.t, w / 2, h * 0.42); g.shadowBlur = 0; g.font = 'italic 700 54px system-ui, Arial'; g.fillText(A.s, w / 2, h * 0.76);
+    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 10; g.strokeRect(12, 12, w - 24, h - 24);
+  }, false));
+}
+const Billboards = {
+  done: new Set(), list: [], max: 60,
+  hash(x, z) { let hh = Math.imul(Math.round(x) | 0, 2654435761) ^ Math.imul(Math.round(z) | 0, 40503); hh = Math.imul(hh ^ (hh >>> 15), 2246822519); return (hh ^ (hh >>> 13)) >>> 0; },
+  scan() {
+    if (this.list.length >= this.max) return;
+    const poleM = new THREE.MeshStandardMaterial({ color: 0x5a5f66, metalness: 0.6, roughness: 0.4 }), backM = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.8 });
+    for (const e of World.edges) {
+      if (this.list.length >= this.max) break;
+      if (!e.drive || (e.cls || 0) < 3 || e.len < 70) continue;
+      const key = Math.round(e.a.x) + ':' + Math.round(e.a.z) + ':' + Math.round(e.b.x) + ':' + Math.round(e.b.z); if (this.done.has(key)) continue; this.done.add(key);
+      const hs = this.hash(e.a.x + e.b.x, e.a.z + e.b.z); if (hs % 3) continue;
+      const ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len, sd = hs & 8 ? 1 : -1, nx = uz * sd, nz = -ux * sd, off = (e.w || 10) / 2 + 4.5;
+      const t = 0.3 + ((hs >>> 5) % 40) / 100, x = e.a.x + (e.b.x - e.a.x) * t + nx * off, z = e.a.z + (e.b.z - e.a.z) * t + nz * off;
+      if (!isLand(x, z) || !inOpenArea(x, z) || House.insideBuilding(x, z) || collideCircle({ x, z }, 1.6, true) || nearestEdge(x, z, null, 3)) continue;
+      if (this.list.some(b => d2(b.x, b.z, x, z) < 160 * 160)) continue;
+      if (House.lot && Math.hypot(x - House.lot.cx, z - House.lot.cz) < 20) continue;
+      const g = new THREE.Group(); g.position.set(x, GROUND_Y, z); g.rotation.y = Math.atan2(-nx, -nz) + (hs & 16 ? 0.35 : -0.35);
+      for (const px of [-1.9, 1.9]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 6.2, 8), poleM); p.position.set(px, 3.1, -0.1); p.castShadow = true; g.add(p); }
+      const back = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.8, 0.25), backM); back.position.set(0, 7.6, -0.2); back.castShadow = true; g.add(back);
+      const ad = (hs >>> 9) % ADS.length, face = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 3.5), new THREE.MeshStandardMaterial({ map: adTexture(ad), emissive: 0xffffff, emissiveMap: adTexture(ad), emissiveIntensity: 0.25, roughness: 0.7 }));
+      face.position.set(0, 7.6, -0.06); g.add(face);
+      const back2 = face.clone(); back2.rotation.y = Math.PI; back2.position.z = -0.34; g.add(back2);
+      for (const lx of [-2.4, 0, 2.4]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.35), poleM); l.position.set(lx, 5.55, 0.25); g.add(l); }
+      scene.add(g); addPost(x - 1.9 * Math.cos(g.rotation.y), z + 1.9 * Math.sin(g.rotation.y), 0.22, 'pillar'); addPost(x + 1.9 * Math.cos(g.rotation.y), z - 1.9 * Math.sin(g.rotation.y), 0.22, 'pillar');
+      this.list.push({ x, z, g, face });
+    }
+  },
+  night: -1,
+  update() { const n = timeOfDay > 19 || timeOfDay < 6.5 ? 1 : 0; if (n === this.night) return; this.night = n; for (const b of this.list) b.face.material.emissiveIntensity = n ? 0.85 : 0.25; },
+};
+
+// ---------- ballons de plage (on peut shooter dedans) ----------
+const BeachBalls = {
+  list: [], done: false, tex: null,
+  mat() {
+    if (this.tex) return this.tex;
+    const t = canvasTex(256, 128, (g, w, h) => { const cols = ['#ff3b30', '#ffffff', '#1e90ff', '#ffd60a', '#ffffff', '#34c759']; for (let i = 0; i < 6; i++) { g.fillStyle = cols[i]; g.fillRect(i * w / 6, 0, w / 6 + 1, h); } }, false);
+    return (this.tex = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35 }));
+  },
+  spawn() {
+    const M = PLACES.musclebeach && ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon), pier = PLACES.wheel && ll2w(PLACES.wheel.lat, PLACES.wheel.lon);
+    for (const c of [M, pier].filter(Boolean)) for (let i = 0; i < 3; i++) {
+      for (let t = 0; t < 30; t++) {
+        const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 90, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+        if (!isLand(x, z) || !World.areas.some(A => A.k === 'sand' && A.pts && pointInPoly(x, z, A.pts)) || collideCircle({ x, z }, 0.6, true)) continue; // sable seulement
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 12), this.mat()); m.castShadow = true; m.position.set(x, 0.3, z); scene.add(m);
+        this.list.push({ m, x, z, vx: 0, vz: 0, vy: 0, y: 0.3 }); break;
+      }
+    }
+  },
+  update(dt) {
+    if (!this.done) { const M = PLACES.musclebeach && ll2w(PLACES.musclebeach.lat, PLACES.musclebeach.lon); if (M && Math.hypot(player.x - M.x, player.z - M.z) < 700 && nearestEdge(M.x, M.z, null, 150)) { this.done = true; this.spawn(); } return; }
+    for (const b of this.list) {
+      const d = Math.hypot(b.x - player.x, b.z - player.z);
+      if (d < 0.75 && !player.vehicle) { const k = Math.max(2.5, player.speed * 1.4); b.vx = (b.x - player.x) / (d || 1) * k; b.vz = (b.z - player.z) / (d || 1) * k; b.vy = 2.5 + player.speed * 0.3; }
+      if (player.vehicle && Math.hypot(b.x - player.vehicle.x, b.z - player.vehicle.z) < 2.2) { b.vx = player.vehicle.vx * 1.3; b.vz = player.vehicle.vz * 1.3; b.vy = 4; }
+      if (!b.vx && !b.vz && !b.vy) continue;
+      b.x += b.vx * dt; b.z += b.vz * dt; b.vy -= 9 * dt; b.y += b.vy * dt; if (b.y < 0.3) { b.y = 0.3; b.vy = Math.abs(b.vy) > 1 ? -b.vy * 0.5 : 0; }
+      const fr = Math.exp(-dt * (b.y > 0.35 ? 0.3 : 1.4)); b.vx *= fr; b.vz *= fr; if (Math.hypot(b.vx, b.vz) < 0.05 && b.y <= 0.3) b.vx = b.vz = 0;
+      const p = { x: b.x, z: b.z }; if (collideCircle(p, 0.3)) { b.vx *= -0.5; b.vz *= -0.5; b.x = p.x; b.z = p.z; }
+      b.m.position.set(b.x, b.y, b.z); b.m.rotation.x += b.vz * dt / 0.3; b.m.rotation.z -= b.vx * dt / 0.3;
+    }
+  },
+};
+
+Tiles.onBuilt.push(() => { try { Billboards.scan(); if (PokeCenter.built && save.pokeAt && PokeCenter.blocked(save.pokeAt)) { scene.remove(PokeCenter.g); removeWalls(PokeCenter.segs); PokeCenter.built = false; save.pokeAt = null; } } catch (e) { console.warn('pubs', e); } });
+const _stadW3 = Stadium.update;
+Stadium.update = function (dt) { _stadW3.call(this, dt); try { if (G.mode !== 'play') return; PokeCenter.update(dt); Billboards.update(); BeachBalls.update(dt); } catch (e) { if (!PokeCenter.err) { PokeCenter.err = true; console.error('monde3', e); } } };
+Object.assign(window.__game, { PokeCenter, Plush, Billboards, BeachBalls, Props });
 </script>
 </body>
 </html>
