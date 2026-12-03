@@ -3835,6 +3835,17 @@ function aiTraffic(v, dt) {
     if (ob.d < 3 && v.speed < 1) { ai.blocked += dt; if ((ob.who === player || ob.who === player.vehicle) && ai.blocked > 2 && (ai.honkT -= dt) <= 0) { ai.honkT = rnd(2, 4); Audio.play('horn', Audio.vol(v.x, v.z, 70)); } }
     else ai.blocked = Math.max(0, ai.blocked - dt);
   } else ai.blocked = 0;
+  // trafic qui croise devant (carrefour sans feu, voiture qui sort) : on anticipe et on cède le passage
+  if (!ai.racer && !fleeing) {
+    const fx = Math.sin(v.h), fz = Math.cos(v.h);
+    for (const o of vehicles) {
+      if (o === v || o.dead || o.speed < 1.2) continue; const rx = o.x - v.x, rz = o.z - v.z; if (rx * rx + rz * rz > 30 * 30) continue;
+      const fd = rx * fx + rz * fz; if (fd < 1 || fd > 26) continue;
+      const ox = Math.sin(o.h), oz = Math.cos(o.h); if (Math.abs(ox * fx + oz * fz) > 0.6) continue; // seulement ce qui croise
+      let close = false; for (const t of [0.6, 1.2, 1.8, 2.4]) { const ax = v.x + v.vx * t, az = v.z + v.vz * t, bx = o.x + o.vx * t, bz = o.z + o.vz * t; if (Math.hypot(ax - bx, az - bz) < 4.2) { close = true; break; } }
+      if (close) { desired = Math.min(desired, Math.max(0, (fd - 5) * 0.4)); if (o.driver === player && (!ai.crossHonk || gameClock - ai.crossHonk > 4) && fd < 14) { ai.crossHonk = gameClock; Audio.play('horn', Audio.vol(v.x, v.z, 70)); } }
+    }
+  }
   // joueur à contresens en face : on se serre à droite, on freine et on klaxonne
   const pv = player.vehicle;
   if (pv && pv !== v && !ai.racer && !fleeing && pv.speed > 4) {
@@ -6612,6 +6623,19 @@ nearbyInteraction = function () {
   if (pv && !G.inside) { const T = Shops.list.find(s => s.type === 'tuning' && Math.hypot(s.x - pv.x, s.z - pv.z) < 10); if (T) return { label: '⚙ ' + T.name + ' : préparer la voiture', fn: () => { if (pv.speed > 2) return notify('Arrête-toi d\'abord.'); Tuning.open(); } }; }
   return _nearby2();
 };
+
+// ---------- annuler une course de taxi (ou un petit boulot) : touche X ou Retour arrière ----------
+const JOB_KINDS = ['taxi'];
+function cancelJob() {
+  const A = Missions.active; if (!A || !JOB_KINDS.includes(A.def.kind)) return false;
+  Missions.cleanup(); Audio.play('blip'); notify('🚕 Course annulée. Le client descend en râlant.', '#ffd36b'); return true;
+}
+addEventListener('keydown', e => { if ((e.code === 'KeyX' || e.code === 'Backspace') && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && G.mode === 'play' && !G.ui) { if (cancelJob()) e.preventDefault(); } });
+// le rappel de la touche sur l'objectif
+const _objTaxi = Missions.objective;
+Missions.objective = function (t) { const A = this.active; return _objTaxi.call(this, A && JOB_KINDS.includes(A.def.kind) && t ? t + '  ·  X : annuler' : t); };
+// sur mobile : toucher l'objectif annule la course
+setTimeout(() => { const o = $('objective'); if (o) { o.style.pointerEvents = 'auto'; o.addEventListener('click', () => cancelJob()); } }, 0);
 // ==== 15_stadium.js ====
 // =====================================================================
 //  DX ARENA : stade avec un vrai circuit — paie l'entrée, cours avec TA voiture
@@ -7209,6 +7233,8 @@ const Fair = {
   wheel: null, built: false, gymT: 0,
   build() {
     if (this.built) return; const w = ll2w(PLACES.wheel.lat, PLACES.wheel.lon); const need = requestTilesAround(w.x, w.z, 40); if (need.some(T => T.state !== 'ready' && T.state !== 'error')) return; this.built = true;
+    // la grande roue ne doit pas traverser un bâtiment : on cherche un emplacement libre tout près
+    { const free = (x, z) => { if (House.insideBuilding(x, z)) return false; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; if (House.insideBuilding(x + Math.sin(a) * 4.5, z + Math.cos(a) * 4.5)) return false; } return true; }; if (!free(w.x, w.z)) { let best = null; for (let r = 4; r <= 70 && !best; r += 3) for (let k = 0; k < 16 && !best; k++) { const a = k / 16 * TAU, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r; if (free(x, z) && landAt(x, z) !== 0) best = { x, z }; } if (best) w.x = best.x, w.z = best.z; } }
     const g = new THREE.Group(); g.position.set(w.x, GROUND_Y, w.z); scene.add(g); const R = 12, H = R + 3;
     const steel = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 0.6, roughness: 0.35 });
     for (const sx of [-1.6, 1.6]) for (const sz of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, H * 1.05, 8), steel); leg.position.set(sx, H / 2, sz * 3.2); leg.rotation.z = 0; leg.rotation.x = -sz * 0.2; g.add(leg); }
@@ -8521,7 +8547,7 @@ const Test = {
   base(title, steps, extra = {}) {
     const S = this.S;
     return Object.assign({
-      title, lock: true, kind: 'story', noCrime: true, steps,
+      title, lock: true, kind: 'story', noCrime: false, steps, // la police intervient pendant l'épreuve
       onComplete: () => { this.cleanStage(); this.n = this.n + 1; if (extra.after) extra.after(); },
       onFail: () => { this.cleanStage(true); this.dream(); },
     }, extra.def || {});
@@ -8566,7 +8592,7 @@ const Test = {
   stage(n) {
     const S = this.S = this.S || {}, jo = () => Comp.jo;
     if (n === 0) {
-      const W = ll2w(PLACES.wheel.lat, PLACES.wheel.lon);
+      const W = (typeof Fair !== 'undefined' && Fair.W) || ll2w(PLACES.wheel.lat, PLACES.wheel.lon);
       return this.base('L\'épreuve — la grande roue', [
         { type: 'say', shot: () => camOnW(Comp.jo, 1.6), at: () => ({ x: 0, z: 0 }), lines: [SAY('josephy', 'Bon. Guido m\'a filé ça : une enveloppe, une photo déchirée en quatre… et une énigme.'), SAY('josephy', '« Là où l\'on tourne sans jamais avancer. »'), SAY('josephy', 'Chaque morceau a la prochaine énigme au dos. Débrouille-toi. Moi, je regarde.')] },
         { type: 'riddle', text: '« Là où l\'on tourne sans jamais avancer. »', at: () => W, r: 45, after: 40, hint: 'Pff… Une grande roue, ça tourne sans avancer, non ? Le pier, génie.' },
@@ -8638,7 +8664,7 @@ const Test = {
   benches(W) {
     const S = this.S; S.spots = []; S.benches = []; S.good = Math.floor(rnd(0, 3)) % 3;
     for (let i = 0; i < 3; i++) {
-      const w = walkSpot(W.x, W.z, 6 + i * 4, 14 + i * 5) || { x: W.x + 8 * (i + 1), z: W.z + 4 }; S.spots.push(w);
+      const w = freeSpot(W.x, W.z, 7 + i * 3, 16 + i * 5, S.spots) || walkSpot(W.x, W.z, 6 + i * 4, 14 + i * 5) || { x: W.x + 8 * (i + 1), z: W.z + 4 }; S.spots.push(w);
       const g = new THREE.Group(); g.position.set(w.x, GROUND_Y, w.z); g.rotation.y = rnd(0, Math.PI);
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.8 }), iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5, metalness: 0.6 });
       const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.45), wood); seat.position.y = 0.45; g.add(seat);
@@ -8794,6 +8820,19 @@ Story.update = function (dt) {
   return _storyUpdT.call(this, dt);
 };
 window.__game.Hangout = Hangout; window.__game.Test = Test; window.__game.Comp = Comp; window.__game.DrainSet = DrainSet;
+
+// un endroit dégagé à pied : pas dans un bâtiment, pas contre un mur, pas dans l'eau, loin des autres points
+function freeSpot(cx, cz, r0, r1, avoid = []) {
+  for (let t = 0; t < 80; t++) {
+    const a = rnd(TAU), r = rnd(r0, r1), x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
+    if (House.insideBuilding(x, z) || collideCircle({ x, z }, 1.1, true)) continue;
+    let ok = false; try { ok = landAt(x, z) !== 0 || World.areas.some(A => A.k === 'pier' && A.pts && A.closed !== false && pointInPoly(x, z, A.pts)); } catch (e) { ok = landAt(x, z) !== 0; }
+    if (!ok) continue; if (avoid.some(p => Math.hypot(p.x - x, p.z - z) < 4)) continue;
+    let near = false; for (let k = 0; k < 6; k++) { const b = k / 6 * TAU; if (House.insideBuilding(x + Math.sin(b) * 1.4, z + Math.cos(b) * 1.4)) { near = true; break; } } if (near) continue;
+    return { x, z };
+  }
+  return null;
+}
 // ==== 19_city.js ====
 // =====================================================================
 //  VILLE VIVANTE (comme GTA) : secours, navettes, animaux, plage animée,
