@@ -10150,7 +10150,7 @@ const C2_JOBS = [
   { k: 'colis', icon: '📦', n: 'Le colis', d: 'Récupère un colis chez Momo et livre-le à l\'adresse.' },
   { k: 'paco', icon: '🚗', n: 'Paco, 3 h du mat', d: 'Va chercher Paco en voiture à 3 h PILE (pas en retard) et dépose-le.' },
   { k: 'raph', icon: '🏁', n: 'La course de Raphasson', d: 'Une course contre un pilote des Kings, avec la caisse de Raphasson.' },
-  { k: 'thor', icon: '📸', n: 'Le guet avec Thorfun', d: 'La nuit (21 h – 4 h) : photographie les plaques des voleurs.' },
+  { k: 'thor', icon: '👊', n: 'Le guet avec Thorfun', d: 'La nuit (20 h – 5 h) : cogne les voleurs de Guido avec Thorfun et ramène leur camionnette.' },
 ];
 const KINGS_SKIN = () => Object.assign({ skin3d: 'thief', female: false }, GANG_LOOK.kings());
 const PACO_LOOK = { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true };
@@ -10175,7 +10175,7 @@ const Ch2 = {
   on() { return G.story && save.story && (save.story.ch1 || 0) >= 5; },
   done(k) { return !!this.D.jobs[k]; },
   count() { return C2_JOBS.filter(j => this.done(j.k)).length; },
-  night() { return timeOfDay >= 21 || timeOfDay < 4; },
+  night() { return timeOfDay >= 20 || timeOfDay < 5; },
   raceLocked() { return this.D.raceDay != null && this.D.raceDay === gameDays; },
 
   // ---------- lieux des boulots (calculés une fois, puis gardés) ----------
@@ -10343,20 +10343,26 @@ const Ch2 = {
   thorDef() {
     const P = this.spot('thor'); if (!P) return null; const S = this.S;
     return this.base('thor', 'Le guet avec Thorfun', [
-      { type: 'fn', fn: () => { S.thor = npc(P.x, P.z, THOR_LOOK); S.thor.state = 'scripted'; S.thor.hp = 99999; face(S.thor, player.x, player.z); face(player, S.thor.x, S.thor.z);
-        // trois voitures garées un peu plus loin, chacune avec un voleur qui fait le guet
-        S.cars = []; S.thieves = []; const ne = nearestEdge(P.x, P.z, e => e.drive, 120);
-        const c0 = ne ? { x: ne.px, z: ne.pz } : { x: P.x + 30, z: P.z };
-        for (let i = 0; i < 3; i++) { const v = spawnParkedCar(pick(['suv', 'compact', 'muscle']), c0, [14 + i * 9, 22 + i * 9]); if (!v) continue; v.keep = true; v.locked = true; v.plate = 'X' + String(100 + Math.floor(rnd(800))) + ['KQ', 'VR', 'TZ'][i]; S.cars.push(v);
-          const s = Math.sin(v.h), c = Math.cos(v.h), fwd = 1.3; let side = 2.6, tx = v.x + c * side + s * fwd, tz = v.z - s * side + c * fwd; if (!okSpot({ x: tx, z: tz })) { side = -2.6; tx = v.x + c * side + s * fwd; tz = v.z - s * side + c * fwd; } if (!okSpot({ x: tx, z: tz })) { const w = safeWalk(v.x, v.z, 2, 6); if (w) { tx = w.x; tz = w.z; } } const g = new Ped(tx, tz, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal()) }); g.keep = true; g.hp = g.hp0 = 60; g.h = v.h + Math.PI / 2 + rnd(-0.6, 0.6); g.home0 = { x: tx, z: tz }; g.look0 = g.h; S.thieves.push(g); }
+      { type: 'fn', fn: () => { S.thor = npc(P.x, P.z, THOR_LOOK); S.thor.state = 'scripted'; S.thor.hp = 99999; S.thor.ally = true; S.thor.getUp = function () { this.state = 'scripted'; }; face(S.thor, player.x, player.z); face(player, S.thor.x, S.thor.z);
+        // la camionnette des voleurs, garée un peu plus loin, et trois voleurs autour
+        const ne = nearestEdge(P.x, P.z, e => e.drive, 120), c0 = ne ? { x: ne.px, z: ne.pz } : { x: P.x + 25, z: P.z };
+        const v = spawnParkedCar('suv', c0, [14, 30], MODEL_BY_ID.t3 && CustomCars.t3 ? 't3' : null) || new Vehicle('suv', c0.x, c0.z, 0, { kind: 'parked', model: null }); v.keep = true; v.locked = false; v.owned = true; v.lent = true; v.fuel = 1;
+        S.van = v; Missions.active.vehicles.van = v; v.mission = { id: 'van', must: false }; S.thieves = [];
+        for (let i = 0; i < 3; i++) { const w = safeWalk(v.x, v.z, 2.5, 6) || { x: v.x + 3 + i, z: v.z + 2 }; const g = new Ped(w.x, w.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal()) }); g.keep = true; g.hp = g.hp0 = 45; g.dmgK = 0.55; g.noKill = true; face(g, v.x, v.z); S.thieves.push(g); }
       } },
-      { type: 'say', lines: [SAY('thor', 'Chut ! …Tu vois les caisses là-bas ? Des mecs piquent la marchandise de Guido.'), SAY('thor', 'Guido veut leurs plaques. Prends-les en photo. Sans te faire griller.'), SAY('heros', 'Et toi tu fais quoi ?'), SAY('thor', 'Moi je… surveille. C\'est un travail très important.')] },
-      { type: 'c2photo' },
-      { type: 'say', fn: () => { const w = safeWalk(player.x, player.z, 1.5, 4); if (w && S.thor) { S.thor.x = w.x; S.thor.z = w.z; } face(S.thor, player.x, player.z); }, lines: [SAY('thor', 'Trois plaques ?! T\'es une machine.'), SAY('thor', 'Moi j\'ai surveillé. Très bien surveillé. On dira à Guido qu\'on a fait ça à deux.')] },
+      { type: 'say', lines: [SAY('thor', 'Chut ! …Tu vois la camionnette là-bas ? Ces mecs piquent la marchandise de Guido.'), SAY('thor', 'Le plan : on y va, on leur explique la vie… et on ramène la camionnette au parking.'), SAY('heros', 'C\'est ça, ton plan ?'), SAY('thor', 'C\'est un très bon plan.')] },
+      { type: 'goto', dyn: () => S.van, radius: 10, onFoot: true, text: 'Approche-toi de la camionnette des voleurs (Thorfun te suit)' },
+      { type: 'say', fn: () => { for (const g of S.thieves) face(g, player.x, player.z); }, lines: [SAY('', '<i>« Hé ! C\'est quoi votre problème, vous deux ?! »</i>', { dur: 2.2 }), SAY('thor', 'Notre problème ? Vous. Allez, le zig, on y va !')] },
+      { type: 'c2brawl' },
+      { type: 'say', lines: [SAY('thor', 'Hahaha ! T\'as vu mon crochet du gauche ?'), SAY('thor', 'La camionnette est pleine de la marchandise de Guido. Prends le volant, on la ramène.')] },
+      { type: 'fn', fn: () => { if (S.thor) { S.thor.remove(); S.thor = null; } } },
+      { type: 'enterVeh', id: 'van', text: 'Monte dans la camionnette des voleurs' },
+      { type: 'goto', dyn: () => placePos('cristiano'), radius: 12, inVehicle: true, text: 'Ramène la camionnette au parking Cristiano' },
+      { type: 'fn', fn: () => { const v = S.van; if (player.vehicle === v) { v.input = { thr: 0, brk: 1, steer: 0, hb: 0 }; } }, until: () => !player.vehicle || player.vehicle.speed < 1.2 },
+      { type: 'fn', fn: () => { if (player.vehicle === S.van) ejectPlayer(false); if (S.van) { S.van.keep = false; S.van.mission = null; } Audio.play('cash'); Subs.say([SAY('thor', '📱 Guido est content. Il dit que t\'as fait ça proprement. …Moi aussi, j\'ai fait ça proprement.')]); }, until: (c) => c.t > 0.5 && Subs.idle },
       { type: 'reward', money: C2_PAY },
     ]);
   },
-
   // ======================= fin des 5 boulots : Guido passe chez toi =======================
   endDef() {
     const S = this.S, H = homeDoor();
@@ -10457,6 +10463,23 @@ STEPS.c2shake = {
     return false;
   }
 };
+// bagarre avec Thorfun qui aide pour de vrai
+STEPS.c2brawl = {
+  start(s, c) { const S = Ch2.S; for (const g of S.thieves || []) { g.state = 'fight'; g.t = 0; } if (S.thieves && S.thieves[0] && S.thor) S.thieves[0].fightTgt = S.thor; },
+  update(s, c, dt) {
+    const S = Ch2.S, T = S.thieves || [], j = S.thor; let left = 0;
+    for (const g of T) { if (g.removed) continue; if (g.dead || g.state === 'knocked' || g.hp < g.hp0 * 0.3) { if (!g.beaten) { g.beaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; g.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } continue; } left++; if (g.state !== 'fight' && !(g.flinchT > 0)) { g.state = 'fight'; } g.t = 0; }
+    if (j && !j.removed) {
+      const tgt = T.filter(g => !g.beaten && !g.removed).sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
+      if (tgt) { const d = j.moveTo(tgt.x, tgt.z, 5.6, dt); if (d >= 1.15 && (c.st = (c.st || 0) + dt) > 2.5) { c.st = 0; const a = Math.atan2(j.x - tgt.x, j.z - tgt.z); j.x = tgt.x + Math.sin(a); j.z = tgt.z + Math.cos(a); }
+        if (d < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); c.st = 0; if ((c.cd = (c.cd || 0) - dt) <= 0) { c.cd = 0.5; j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(16, 24), j.x, j.z, 'punch', false); Audio.play('punch', 0.6); if (tgt.hp < tgt.hp0 * 0.3 && !tgt.thKO) { tgt.thKO = 1; notify('👊 Thorfun en a mis un K.O. !', '#8dffae'); } } } }
+      else { j.vx = j.vz = 0; }
+      if (T.filter(g => !g.beaten && !g.removed).length && !T.some(g => !g.beaten && g.fightTgt === j)) { const g = T.find(q => !q.beaten && !q.removed); if (g && T.filter(q => !q.beaten).length > 1) g.fightTgt = j; }
+    }
+    Missions.objective(left ? 'Mets les voleurs K.O. avec Thorfun (' + left + ' debout)' : '');
+    return left === 0;
+  }
+};
 // photographier les plaques sans se faire voir
 STEPS.c2photo = {
   start(s, c) { c.sus = 0; c.shot = new Set(); Missions.objective('Photographie les 3 plaques (approche-toi de l\'arrière des voitures, E)'); },
@@ -10502,7 +10525,7 @@ nearbyInteraction = function () {
         return { label: '🚗 Paco : « 3 h du mat. Pas avant, pas après. »', fn: () => notify('Reviens ici en voiture vers 3 h du matin.') };
       }
       if (J.k === 'raph' && Ch2.raceLocked()) return { label: '🏁 Raphasson : « Je t\'ai dit demain. Va dormir. »', fn: () => notify('Dors chez toi pour passer la nuit, puis reviens.') };
-      if (J.k === 'thor' && !Ch2.night()) return { label: '📸 Thorfun : « Le guet, c\'est la nuit, génie. Reviens après 21 h. »', fn: () => notify('Le guet se fait entre 21 h et 4 h.') };
+      if (J.k === 'thor' && !Ch2.night()) return { label: '📸 Thorfun : « Le guet, c\'est la nuit, génie. Reviens après 20 h. »', fn: () => notify('Le guet se fait entre 20 h et 5 h.') };
       if (pv && J.k !== 'colis') return { label: J.icon + ' ' + J.n + ' : descends du véhicule', fn: () => notify('Descends du véhicule.') };
       return { label: J.icon + ' Boulot de Guido : ' + J.n, fn: () => Ch2.startJob(J.k) };
     }
@@ -10519,7 +10542,7 @@ Phone.open = function (view = 'home') {
     const ok = Ch2.done(J.k); let extra = '';
     if (!ok && J.k === 'raph' && Ch2.raceLocked()) extra = ' <small style="color:#ffb3b3">(revanche demain)</small>';
     if (!ok && J.k === 'paco') extra = Ch2.D.pacoLate === gameDays ? ' <small style="color:#ffb3b3">(raté — demain 3 h)</small>' : ' <small style="opacity:.75">(3 h pile)</small>';
-    if (!ok && J.k === 'thor') extra = ' <small style="opacity:.75">(21 h – 4 h)</small>';
+    if (!ok && J.k === 'thor') extra = ' <small style="opacity:.75">(20 h – 5 h)</small>';
     const btn = ok ? '<b style="color:#8dffae">✓</b>' : '<button class="mini" data-a="gps" data-k="' + J.k + '">📍 GPS</button>';
     return `<div class="psms" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${ok ? 'opacity:.6' : ''}"><div><b>${J.icon} ${J.n}</b>${extra}<br><small>${J.d}</small></div>${btn}</div>`;
   }).join('');
@@ -10983,6 +11006,101 @@ updateCamera = function (dt) {
   Cam.fov = lerp(Cam.fov, lerp(60, 46, k), dt * 8); if (Math.abs(camera.fov - Cam.fov) > 0.05) { camera.fov = Cam.fov; camera.updateProjectionMatrix(); }
 };
 window.__game.Combat = Combat;
+// ==== 27_inventory.js ====
+// =====================================================================
+//  INVENTAIRE (touche I · bouton 🎒) : bouffe à emporter, soins, gilet, tes armes et munitions.
+//  Il se garde après un K.O. ou une arrestation.
+//  Chez toi : l'armoire garde des tenues complètes, la commode garde des affaires.
+// =====================================================================
+const ITEMS = {
+  sandwich: { n: 'Sandwich', i: '🥪', heal: 35 }, soda: { n: 'Soda glacé', i: '🥤', heal: 10 }, barre: { n: 'Barre énergétique', i: '🍫', heal: 20 },
+  trousse: { n: 'Trousse de soins', i: '🩹', heal: 100 }, gilet: { n: 'Gilet pare-balles', i: '🦺', armor: 100 },
+  burger: { n: 'Menu Wave Burger', i: '🍔', heal: 50 }, tacos: { n: 'Tacos XL', i: '🌮', heal: 40 }, frites: { n: 'Frites + soda', i: '🍟', heal: 18 }, shake: { n: 'Milkshake', i: '🥛', heal: 15 },
+};
+const SHOP_ITEM = { 'Sandwich': 'sandwich', 'Soda glacé': 'soda', 'Barre énergétique': 'barre', 'Trousse de soins': 'trousse', 'Gilet pare-balles': 'gilet', 'Menu Wave Burger': 'burger', 'Tacos XL': 'tacos', 'Frites + soda': 'frites', 'Milkshake': 'shake' };
+const INV_MAX = 20, DRAWER_MAX = 40;
+const Inv = {
+  get bag() { return (save.inv = save.inv || {}); },
+  count(o) { return Object.values(o || {}).reduce((a, b) => a + b, 0); },
+  add(id, n = 1, where) { const o = where || this.bag, max = where ? DRAWER_MAX : INV_MAX; if (this.count(o) + n > max) return false; o[id] = (o[id] || 0) + n; persist(); return true; },
+  take(id, n = 1, where) { const o = where || this.bag; if ((o[id] || 0) < n) return false; o[id] -= n; if (!o[id]) delete o[id]; persist(); return true; },
+  use(id) {
+    const I = ITEMS[id]; if (!I || !this.take(id)) return;
+    if (I.heal) heal(I.heal); if (I.armor) player.armor = Math.max(player.armor || 0, I.armor);
+    Audio.play('blip'); notify(I.i + ' ' + I.n + (I.heal ? ' · +' + I.heal + ' santé' : '') + (I.armor ? ' · armure au max' : ''), '#8dffae');
+  },
+  panel() {
+    if (player.vehicle && player.vehicle.speed > 3) return notify('Arrête-toi pour fouiller ton sac.');
+    const B = this.bag, arms = Object.keys(save.arms || {}).filter(w => save.arms[w] && WEAPONS[w]), cur = Arms.cur();
+    const itemRows = Object.keys(B).filter(k => ITEMS[k]).map(k => `<div class="shoprow"><span class="nm">${ITEMS[k].i} ${ITEMS[k].n} <small>× ${B[k]}</small></span><button class="mini buy" data-a="use" data-k="${k}">${ITEMS[k].armor ? 'Mettre' : 'Utiliser'}</button></div>`).join('');
+    const weapRows = ['fist'].concat(arms).map(w => `<div class="shoprow"><span class="nm">${w === 'fist' ? '👊' : w === 'bat' ? '🏏' : w === 'grenade' ? '💣' : '🔫'} ${WEAPONS[w].name}${w !== 'fist' && w !== 'bat' ? ' <small>· ' + ((save.ammo || {})[w] || 0) + (w === 'grenade' ? '' : ' balles') + '</small>' : ''}</span>${cur === w ? '<b style="color:#8dffae">En main</b>' : `<button class="mini" data-a="eq" data-k="${w}">Prendre</button>`}</div>`).join('');
+    openPanel(`<h2>🎒 Inventaire</h2><p style="opacity:.8">${this.count(B)}/${INV_MAX} objets · santé ${Math.round(player.hp)} · armure ${Math.round(player.armor || 0)}<br><small>Ton sac te suit partout, même après un K.O.</small></p>
+      <h3>Armes</h3>${weapRows}<h3>Objets</h3>${itemRows || '<p style="opacity:.6">Vide. Achète à manger « à emporter » dans les fast-foods et les supérettes.</p>'}`, (a, d) => {
+      if (a === 'use') { this.use(d.k); return this.panel(); }
+      if (a === 'eq') { save.weapon = d.k; persist(); notify('Arme : ' + WEAPONS[d.k].name, '#ffd36b'); return this.panel(); }
+    });
+  },
+};
+// la touche I
+addEventListener('keydown', e => { if (e.code === 'KeyI' && !e.repeat && G.mode === 'play' && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) { if (G.ui) { if ($('panelcard') && /Inventaire/.test($('panelcard').textContent)) closePanel(); return; } Inv.panel(); } });
+// bouton mobile 🎒 (barre du haut)
+setTimeout(() => { const top = $('ttop'); if (top && !top.querySelector('.b-inv')) { const b = document.createElement('button'); b.className = 'b-inv'; b.textContent = '🎒'; b.onclick = e => { e.preventDefault(); if (G.mode === 'play' && !G.ui) Inv.panel(); }; top.insertBefore(b, top.firstChild); } }, 3000);
+
+// ---------- magasins : manger tout de suite ou emporter ----------
+const _shopPanelInv = Shops.panel.bind(Shops);
+Shops.panel = function (r) {
+  if (r.type !== 'market' && r.type !== 'food') return _shopPanelInv(r);
+  const S = r.cur, T = SHOP_TYPES[r.type], L = r.type === 'market' ? MARKET : FOOD;
+  openPanel(`<h2>${S.name}</h2><p>${fmtMoney(save.money)} · santé ${Math.round(player.hp)} · sac ${Inv.count(Inv.bag)}/${INV_MAX}</p>` + L.map((it, i) => `<div class="shoprow"><span class="nm">${(ITEMS[SHOP_ITEM[it.name]] || {}).i || ''} ${it.name} <small>${it.txt} · ${fmtMoney(it.price)}</small></span><span style="display:flex;gap:6px"><button class="mini buy" data-a="buy" data-i="${i}">${it.name === 'Gilet pare-balles' ? 'Mettre' : 'Sur place'}</button>${SHOP_ITEM[it.name] ? `<button class="mini" data-a="bag" data-i="${i}">🎒 Emporter</button>` : ''}</span></div>`).join('') + '<p style="font-size:12px;opacity:.7">« Emporter » : dans ton sac (touche I) pour plus tard.</p>', (a, d) => {
+    const it = L[+d.i]; if (!it) return; if (save.money < it.price) return notify('Pas assez d\'argent.', '#ff6b6b');
+    if (a === 'buy') { money(-it.price, 'achat'); it.fn(); notify(it.name + ' ✓', T.color); }
+    if (a === 'bag') { const id = SHOP_ITEM[it.name]; if (!Inv.add(id)) return notify('Ton sac est plein (' + INV_MAX + ').', '#ff6b6b'); money(-it.price, 'achat'); Audio.play('blip'); notify('🎒 ' + it.name + ' dans ton sac', T.color); }
+    Shops.panel(r);
+  });
+};
+
+// ---------- l'armoire : des tenues complètes ----------
+function outfitPanel() {
+  const O = (save.outfits = save.outfits || []);
+  const rows = O.map((o, i) => `<div class="shoprow"><span class="nm">👔 ${o.name} <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${o.top || '#f2f2f2'};vertical-align:-1px"></span> <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${o.bottom || '#2f4f7f'};vertical-align:-1px"></span></span><span style="display:flex;gap:6px"><button class="mini buy" data-a="wear" data-i="${i}">Mettre</button><button class="mini" data-a="del" data-i="${i}">✕</button></span></div>`).join('');
+  openPanel(`<h2>🚪 Ton armoire</h2><p style="opacity:.8">Range tes tenues complètes et remets-les en un clic (${O.length}/8).</p>${rows || '<p style="opacity:.6">Aucune tenue rangée pour l\'instant.</p>'}
+    <button class="btn" data-a="save">➕ Ranger la tenue que je porte</button><button class="btn" data-a="pieces">👕 Changer un vêtement</button>`, (a, d) => {
+    if (a === 'pieces') return clothesPanel('Ton armoire', false);
+    if (a === 'save') { if (O.length >= 8) return notify('Armoire pleine (8 tenues).', '#ff6b6b'); O.push(Object.assign({ name: 'Tenue ' + (O.length + 1) }, JSON.parse(JSON.stringify(save.outfit || {})))); persist(); notify('👔 Tenue rangée.', '#8dffae'); return outfitPanel(); }
+    if (a === 'del') { O.splice(+d.i, 1); persist(); return outfitPanel(); }
+    if (a === 'wear') { const o = O[+d.i]; if (!o) return; const c = JSON.parse(JSON.stringify(o)); delete c.name; save.outfit = c; persist(); const vis = player.model.root.visible; makePlayerModel(); player.model.root.visible = vis; Audio.play('blip'); notify('👔 ' + o.name + ' enfilée.', '#8dffae'); return outfitPanel(); }
+  });
+}
+
+// ---------- la commode : ranger des affaires ----------
+FURN.push({ id: 'dresser', name: 'Commode (range tes affaires)', price: 450, desc: 'Des tiroirs pour garder bouffe, soins, gilets…' });
+House.LAYOUT[0].dresser = [2.9, 3.2, Math.PI];
+if (House.LAYOUT[1]) House.LAYOUT[1].dresser = [3.5, 2.6, -Math.PI / 2];
+for (let i = 2; i < House.LAYOUT.length; i++) if (!House.LAYOUT[i].dresser) House.LAYOUT[i].dresser = House.LAYOUT[1].dresser;
+House.FB.dresser = function () {
+  const oak = this.mat('#7a4a2a', 0.55), knob = this.mat('#d4a017', 0.3, 0.8);
+  this.box(1.1, 0.85, 0.48, oak, 0, 0.43, 0);
+  for (let r = 0; r < 3; r++) { this.box(1.0, 0.22, 0.02, this.mat('#8a5a35', 0.5), 0, 0.18 + r * 0.26, 0.25); this.box(0.12, 0.03, 0.03, knob, 0, 0.18 + r * 0.26, 0.27); }
+  this.solid(0, 0, 1.1, 0.48);
+};
+function drawerPanel() {
+  const D = (save.drawer = save.drawer || {}), B = Inv.bag;
+  const keys = [...new Set(Object.keys(D).concat(Object.keys(B)))].filter(k => ITEMS[k]);
+  const rows = keys.map(k => `<div class="shoprow"><span class="nm">${ITEMS[k].i} ${ITEMS[k].n} <small>tiroir ${D[k] || 0} · sac ${B[k] || 0}</small></span><span style="display:flex;gap:6px">${B[k] ? `<button class="mini" data-a="in" data-k="${k}">⬇ Ranger</button>` : ''}${D[k] ? `<button class="mini buy" data-a="out" data-k="${k}">⬆ Prendre</button>` : ''}</span></div>`).join('');
+  openPanel(`<h2>🗄 Ta commode</h2><p style="opacity:.8">Tiroirs ${Inv.count(D)}/${DRAWER_MAX} · sac ${Inv.count(B)}/${INV_MAX}</p>${rows || '<p style="opacity:.6">Rien à ranger. Achète des trucs « à emporter ».</p>'}${Object.keys(B).length ? '<button class="btn" data-a="all">⬇ Tout ranger</button>' : ''}`, (a, d) => {
+    if (a === 'in') { if (Inv.add(d.k, 1, D)) Inv.take(d.k); else notify('Commode pleine.', '#ff6b6b'); }
+    if (a === 'out') { if (Inv.add(d.k)) Inv.take(d.k, 1, D); else notify('Ton sac est plein.', '#ff6b6b'); }
+    if (a === 'all') for (const k of Object.keys(B)) { while (B[k] && Inv.count(D) < DRAWER_MAX) { D[k] = (D[k] || 0) + 1; B[k]--; } if (!B[k]) delete B[k]; }
+    persist(); drawerPanel();
+  });
+}
+const _spotsInv = House.refreshSpots.bind(House);
+House.refreshSpots = function () {
+  _spotsInv(); const L = this.LAYOUT[this.tier];
+  if (ownedFurn('wardrobe')) { const s = this.spots.find(q => /Armoire/.test(q.label)); if (s) { s.label = '🚪 Armoire : tes tenues'; s.fn = () => outfitPanel(); } }
+  if (ownedFurn('dresser') && L.dresser) { const p = L.dresser; this.T = { x: p[0], z: p[1], ry: p[2] }; this.spot(0, 0.8, 1.3, '🗄 Commode : ranger tes affaires', () => drawerPanel()); this.T = null; }
+};
+window.__game.Inv = Inv;
 </script>
 </body>
 </html>
