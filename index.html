@@ -11160,7 +11160,7 @@ const MORAU_LOOK = { skin3d: 'morau', female: false, shirt: '#15161a', pants: '#
 const HILL_LOOK = { skin3d: 'hill', female: false, shirt: '#1d2a4a', pants: '#14182a', hairStyle: 'short' };
 const RISOTTO_LOOK = { skin3d: 'risotto', female: false, shirt: '#1a1a1a', pants: '#dddddd', hairStyle: 'long', hair: '#e8e8e8' };
 const MATON_LOOK = () => ({ skin3d: 'hill', female: false, shirt: '#1d2a4a', pants: '#14182a', hairStyle: pick(['short', 'bald', 'cap']), capColor: '#14182a' });
-const DXM_LOOK = () => Object.assign({}, GUARD_LOOK, { female: false });
+const DXM_LOOK = () => ({ skin3d: 'gang', female: false, shirt: '#0a0a0a', pants: '#0a0a0a', hairStyle: 'hat', tint: '#050505', tintK: 0.55 });
 const PACO_L = { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true };
 const RAPH_L = { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' };
 const THOR_L = { skin3d: 'thor', female: false, shirt: '#7a1f1f', pants: '#333333', hairStyle: 'short' };
@@ -11447,7 +11447,7 @@ const PrisonSet = {
   show(key) {
     this.build();
     for (const k in this.areas) { const A = this.areas[k], on = k === String(key); A.root.visible = on; for (const L of A.lights) L.visible = on; }
-    this.cur = key == null ? null : String(key); G.set = key != null;
+    this.cur = key == null ? null : String(key); G.set = key != null; try { ocean.visible = key == null; } catch (e) { }
   },
   update(dt) {
     const A = this.cur && this.areas[this.cur]; if (!A) return; const t = performance.now() / 1000;
