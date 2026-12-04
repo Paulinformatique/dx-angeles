@@ -149,6 +149,7 @@ body.mobile #camhint{display:none!important}
 .b-jump{right:104px;bottom:6px;width:76px;height:76px}
 .b-hit{right:20px;bottom:106px;width:68px;height:68px}
 .b-run{right:100px;bottom:92px;width:58px;height:58px;font-size:20px!important}
+.b-aim{right:84px;bottom:160px;width:58px;height:58px;font-size:20px!important;background:rgba(255,60,48,.35)!important}
 .b-e{right:172px;bottom:72px;width:54px;height:54px;background:rgba(80,255,140,.35)!important}
 .b-horn{right:20px;bottom:106px;width:56px;height:56px}
 .b-nitro{right:92px;bottom:96px;width:62px;height:62px;background:rgba(127,212,255,.35)!important}
@@ -2450,7 +2451,7 @@ class RealHuman {
   }
   // coups de poing / garde pour les skins : on oriente les bras par-dessus l'animation
   armPose(st, dt = 0.016) {
-    const pk0 = punchCurve(st.punch), g0 = st.fight ? 1 : 0, ps = st.punchSide ? 'Left' : 'Right';
+    const pk0 = st.aimArm ? 1 : punchCurve(st.punch), g0 = st.fight ? 1 : 0, ps = st.aimArm ? 'Right' : st.punchSide ? 'Left' : 'Right', upk = st.punchKind === 2 ? 0.75 : 0;
     // transitions douces (pas de bras qui se téléportent)
     this.pkS = (this.pkS || 0) + (pk0 - (this.pkS || 0)) * Math.min(1, dt * 30); this.gS = (this.gS || 0) + (g0 - (this.gS || 0)) * Math.min(1, dt * 7);
     const pk = this.pkS, guard = this.gS;
@@ -2463,7 +2464,7 @@ class RealHuman {
     for (const s of ['Left', 'Right']) {
       const side = new THREE.Vector3().crossVectors(up, fw).multiplyScalar(s === 'Left' ? 1 : -1);
       const A = B[s + 'Arm'], F = B[s + 'ForeArm'], H = B[s + 'Hand']; if (!A || !F || !H) continue;
-      if (s === ps && pk > 0.01) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1)), Math.min(1, pk * 1.4)); }
+      if (s === ps && pk > 0.01) { aim(A, F, fw.clone().multiplyScalar(1).add(up.clone().multiplyScalar(0.15 + upk)).add(side.clone().multiplyScalar(-0.15)), Math.min(1, pk * 1.4)); aim(F, H, fw.clone().add(up.clone().multiplyScalar(0.1 + upk * 1.4)), Math.min(1, pk * 1.4)); }
       if ((guard > 0.01 || (pk > 0.01 && s !== ps)) && !(s === ps && pk > 0.2)) { const gw = 0.9 * Math.max(guard, s !== ps ? Math.min(1, pk * 1.3) : 0); aim(A, F, fw.clone().multiplyScalar(0.6).add(up.clone().multiplyScalar(-0.7)).add(side.clone().multiplyScalar(0.35)), gw); aim(F, H, fw.clone().multiplyScalar(0.35).add(up), gw); }
     }
   }
@@ -2484,6 +2485,7 @@ class RealHuman {
     R.rotation.x = 0; M.rotation.set(0, this.rotY, 0); M.position.z = 0; let yOff = 0;
     this.lieS = (this.lieS || 0) + ((st.lie ? 1 : 0) - (this.lieS || 0)) * Math.min(1, dt * 9); if (this.lieS < 0.003) this.lieS = 0;
     if (this.lieS > 0) { R.rotation.x = -Math.PI / 2 * this.lieS; yOff = 0.15 * this.lieS; }
+    { const fl = st.flinch ? 1 : 0; this.flS = (this.flS || 0) + (fl - (this.flS || 0)) * Math.min(1, dt * 16); const dg = st.dodge > 0 ? 1 : 0; this.dgS = (this.dgS || 0) + (dg - (this.dgS || 0)) * Math.min(1, dt * 18); }
     if (st.lie) { this.play('idle'); }
     else if (st.sitGround) this.play('idle');
     else if (st.sit) { yOff = -0.45; this.play('idle'); }
@@ -2491,13 +2493,15 @@ class RealHuman {
     else if (st.cower) { yOff = -0.5; M.rotation.x = 0.45 * (this.rotY ? -1 : 1); this.play('idle'); }
     else if (sp > 3.4) this.play('run'); else if (sp > 0.3) this.play('walk'); else this.play('idle');
     if (this.cur === this.act.walk) this.cur.timeScale = clamp(sp / 1.5, 0.6, 1.6); else if (this.cur === this.act.run) this.cur.timeScale = clamp(sp / 5.5, 0.75, 1.35); else if (this.cur) this.cur.timeScale = 1;
-    { const k0 = punchCurve(st.punch); this.lgS = (this.lgS || 0) + (k0 - (this.lgS || 0)) * Math.min(1, dt * 24); const k = this.lgS; if (k > 0.002) { M.position.z = k * 0.16; M.rotation.y = this.rotY - k * 0.32 * (st.punchSide ? -1 : 1); } }
+    { const k0 = punchCurve(st.punch); this.lgS = (this.lgS || 0) + (k0 - (this.lgS || 0)) * Math.min(1, dt * 24); const k = this.lgS; if (k > 0.002) { M.position.z = k * (st.punchKind === 2 ? 0.26 : 0.16); M.rotation.y = this.rotY - k * 0.32 * (st.punchSide ? -1 : 1); } }
+    if (this.flS > 0.01) { M.rotation.x -= this.flS * 0.28; M.position.z -= this.flS * 0.12; }
+    if (this.dgS > 0.01) { M.rotation.x += this.dgS * 0.5; yOff -= this.dgS * 0.35; }
     if (st.air) yOff += 0.05;
     const A0 = this.model.position; A0.y = this.baseY ?? (this.baseY = A0.y); A0.y = this.baseY + yOff;
     this.acc += dt; const far = d2(R.position.x, R.position.z, camera.position.x, camera.position.z) > 60 * 60;
     if (!far || this.acc > 0.1) { this.mixer.update(this.acc); this.acc = 0; }
     if (st.sitGround) this.sitPose(); else if (this.sitDrop) { this.sitDrop = 0; }
-    if (this.handBone && !far) this.armPose(st, dt);
+    if (!far) this.armPose(st, dt);
     if (this.holder && this.holder.children.length) { this.root.updateMatrixWorld(true); if (this.spineBone) { const p = this.spineBone.localToWorld(this.handOff.clone()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.48, p.z); } else { const p = this.handBone.getWorldPosition(new THREE.Vector3()); this.root.worldToLocal(p); this.holder.position.set(p.x, p.y + 0.29, p.z); } }
   }
 }
@@ -3310,9 +3314,10 @@ addEventListener('blur', () => { Input.code = {}; Input.key = {}; });
 canvas.addEventListener('mousedown', e => {
   Audio.init();
   if (G.mode !== 'play' || G.ui) return;
-  Input.drag = true; Input.dragMoved = 0;
+  Input.drag = true; Input.dragMoved = 0; Input.mb = Input.mb || {}; Input.mb[e.button] = true; if (e.button === 0) Input.fire0 = true;
 });
-addEventListener('mouseup', e => { if (Input.drag && Input.dragMoved < 6 && e.button === 0 && G.mode === 'play' && !G.ui) Input.click = true; Input.drag = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mouseup', e => { if (Input.mb) Input.mb[e.button] = false; if (Input.drag && Input.dragMoved < 6 && e.button === 0 && G.mode === 'play' && !G.ui) Input.click = true; Input.drag = false; });
 addEventListener('mousemove', e => { if (G.mode === 'play' && !G.ui && Input.drag) { Input.mdx += e.movementX; Input.mdy += e.movementY; Input.dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY); } });
 canvas.addEventListener('wheel', e => {
   if (G.mode !== 'play' || G.ui) return; e.preventDefault();
@@ -3403,6 +3408,7 @@ class Ped {
     const ne = c.length ? pick(c) : r.e; r.from = at; r.e = ne; r.to = otherEnd(ne, at); this.routeTarget();
   }
   update(dt) {
+    if (this.flinchT > 0) this.flinchT -= dt;
     this.age += dt; this.t += dt; if (this.punch > 0) { this.punch += dt / 0.35; if (this.punch >= 1) this.punch = 0; } this.punchCd -= dt;
     if (this.inCar) return; // conduit (géré par l'IA véhicule)
     const st = this.state; let tgtSpeed = 0;
@@ -3444,6 +3450,7 @@ class Ped {
     } else if (st === 'call') {
       this.vx *= 0.8; this.vz *= 0.8; this.speed = 0; this.h = lerpAngle(this.h, Math.atan2(player.x - this.x, player.z - this.z), dt * 2);
       if (this.t > 6) { if (this.witness) { witnessReport(this); } this.witness = null; this.state = 'flee'; this.from = { x: player.x, z: player.z }; this.fleeT = this.t + 6; }
+    } else if (st === 'fight' && this.flinchT > 0) { this.speed = 0; this.vx *= 0.88; this.vz *= 0.88; this.x += this.vx * dt; this.z += this.vz * dt;
     } else if (st === 'fight') {
       const ft = this.fightTgt, onAlly = ft && !ft.removed && !ft.dead;
       const tgt = onAlly ? ft : player; const d = Math.hypot(tgt.x - this.x, tgt.z - this.z);
@@ -3456,7 +3463,7 @@ class Ped {
         if (dd > 35 || this.t > 25) { this.state = 'flee'; this.from = { x: tgt.x, z: tgt.z }; this.t = 0; this.fleeT = 6; }
       } else if (!player.dead) {
         if (d > 1.0) this.moveTo(tgt.x, tgt.z, 4.4, dt); else { this.speed = 0; this.vx = this.vz = 0; this.h = lerpAngle(this.h, Math.atan2(tgt.x - this.x, tgt.z - this.z), dt * 10); }
-        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchSide = this.punchSide ? 0 : 1; this.punchCd = rnd(0.7, 1.2); setTimeout(() => { if (!this.dead && this.state === 'fight' && Math.hypot(player.x - this.x, player.z - this.z) < 1.5 && !player.vehicle) { hurtPlayer(rnd(6, 10) * (this.dmgK || 1), 'coup'); Audio.play('punch', 0.7); if (Math.random() < 0.07 * (this.dmgK || 1)) { player.knockT = 0.9; } } }, 140); }
+        if (d < 1.25 && this.punchCd <= 0) { this.punch = 0.001; this.punchSide = this.punchSide ? 0 : 1; this.punchCd = rnd(0.8, 1.3); setTimeout(() => { if (!this.dead && this.state === 'fight' && !(this.flinchT > 0) && Math.hypot(player.x - this.x, player.z - this.z) < 1.5 && !player.vehicle) { if (player.dodgeT > 0) return; hurtPlayer(rnd(6, 10) * (this.dmgK || 1), 'coup'); Audio.play(player.guard ? 'bump' : 'punch', 0.7); if (!player.guard && Math.random() < 0.07 * (this.dmgK || 1)) { player.knockT = 0.9; } } }, 240); }
         if (d > 40 || this.t > 30) { this.state = 'idle'; this.t = 0; }
       }
       tgtSpeed = this.speed;
@@ -3481,7 +3488,7 @@ class Ped {
       if (px < pz) { const sg = Math.sign(L.lx) || 1; this.x += c * px * sg; this.z -= s * px * sg; } else { const sg = Math.sign(L.lz) || 1; this.x += s * pz * sg; this.z += c * pz * sg; }
     }
     const wet = !G.set && landAt(this.x, this.z) === 0; this.y = wet ? WATER_Y - 1.1 : GROUND_Y;
-    this.syncModel(dt, { sitGround: !!this.sitG, speed: this.sitG ? 0 : this.speed, phone: this.state === 'call', cower: this.state === 'cower', punch: this.punch, punchSide: this.punchSide || 0, fight: this.state === 'fight', aim: this.cop && this.aiming, swim: wet });
+    this.syncModel(dt, { flinch: this.flinchT > 0, sitGround: !!this.sitG, speed: this.sitG ? 0 : this.speed, phone: this.state === 'call', cower: this.state === 'cower', punch: this.punch, punchSide: this.punchSide || 0, fight: this.state === 'fight', aim: this.cop && this.aiming, swim: wet });
   }
   getUp() {
     this.state = 'idle'; this.t = -0.5;
@@ -3749,12 +3756,13 @@ function updatePlayerFoot(dt) {
     const f = (fwdKey() ? 1 : 0) - (backKey() ? 1 : 0), s = (rightKey() ? 1 : 0) - (leftKey() ? 1 : 0); const cy = Cam.yaw;
     mx = Math.sin(cy) * f - Math.cos(cy) * s; mz = Math.cos(cy) * f + Math.sin(cy) * s; const l = Math.hypot(mx, mz); if (l > 0) { mx /= l; mz /= l; }
     run = Input.down('ShiftLeft') || Input.down('ShiftRight'); player.walk = Input.down('AltLeft') || Input.down('AltRight');
-    if ((Input.hit(' ') || Input.hit('Space')) && player.onGround && !player.swim) { player.vy = 5.4; player.onGround = false; }
+    if ((Input.hit(' ') || Input.hit('Space')) && player.onGround && !player.swim && typeof Combat !== 'undefined' && Combat.tryDodge(mx, mz)) { }
+    else if ((Input.hit(' ') || Input.hit('Space')) && player.onGround && !player.swim) { player.vy = 5.4; player.onGround = false; }
     if ((Input.click || Input.hit('g')) && Arms.cur() === 'fist') { if (player.punchCd > 0) player.punchBuf = 0.35; else playerPunch(); }
     if (player.punchBuf > 0) { player.punchBuf -= dt; if (player.punchCd <= 0 && Arms.cur() === 'fist') playerPunch(); }
   }
   if (player.auto) { const dx = player.auto.x - player.x, dz = player.auto.z - player.z, d = Math.hypot(dx, dz); if (d > 0.3) { mx = dx / d; mz = dz / d; } }
-  const sp = player.auto ? player.auto.sp : player.swim ? 1.8 : run ? 7.4 * (1 + (save.fit || 0) * 0.035) : player.walk ? 1.9 : 4.7;
+  const sp = (player.auto ? player.auto.sp : player.swim ? 1.8 : run ? 7.4 * (1 + (save.fit || 0) * 0.035) : player.walk ? 1.9 : 4.7) * (player.guard ? 0.45 : player.aimArm ? 0.6 : 1);
   if (player.knockT > 0) { player.knockT -= dt; const k = Math.exp(-dt * 3); player.vx *= k; player.vz *= k; }
   else { const acc = player.onGround ? 12 : 3; player.vx = lerp(player.vx, mx * sp, Math.min(1, dt * acc)); player.vz = lerp(player.vz, mz * sp, Math.min(1, dt * acc)); }
   if (player.punch > 0 && player.faceTo != null) { player.h = lerpAngle(player.h, player.faceTo, Math.min(1, dt * 22)); }
@@ -3775,10 +3783,11 @@ function updatePlayerFoot(dt) {
     const px = hw - Math.abs(L.lx), pz = hl - Math.abs(L.lz), s = Math.sin(v.h), c = Math.cos(v.h);
     if (px < pz) { const sg = Math.sign(L.lx) || 1; player.x += c * px * sg; player.z -= s * px * sg; } else { const sg = Math.sign(L.lz) || 1; player.x += s * pz * sg; player.z += c * pz * sg; }
   }
+  if (player.dodgeT > 0 && player.dodge) { player.dodgeT -= dt; const k = Math.min(dt, Math.max(0, player.dodgeT + dt)); player.x += player.dodge.x * 9 * k; player.z += player.dodge.z * 9 * k; collideCircle(player, 0.32); }
   if (!G.inside && !G.set && !inOpenArea(player.x, player.z)) { player.x = ox; player.z = oz; notifyOnce('zone', 'Ce quartier n\'est pas encore ouvert.', 6); }
   player.speed = Math.hypot(player.vx, player.vz);
   if (player.swim && Math.random() < dt * 3) Particles.emit(0, player.x, WATER_Y + 0.05, player.z, 0, 0.2, 0, 0.8, 0.4, 0.8, 1, 1, 1, 0.4);
-  syncPlayerModel(dt, { sitGround: !!player.sitG, speed: player.knockT > 0 || player.sitG ? 0 : player.speed, air: !player.onGround, punch: player.punch, punchSide: player.punchSide || 0, lie: player.knockT > 0.25, swim: player.swim, work: !!player.lock && fHeld() });
+  syncPlayerModel(dt, { sitGround: !!player.sitG, speed: player.knockT > 0 || player.sitG ? 0 : player.speed, air: !player.onGround, punch: player.punch, punchSide: player.punchSide || 0, punchKind: player.punchKind || 0, fight: !!player.guard, aimArm: !!player.aimArm, dodge: player.dodgeT > 0 ? player.dodgeT : 0, lie: player.knockT > 0.25, swim: player.swim, work: !!player.lock && fHeld() });
 }
 function updatePlayerVehicle(dt) {
   const v = player.vehicle; const inp = v.input;
@@ -6063,7 +6072,7 @@ const CREDITS = [
 const KEYS_HTML = `<div class="keys">
 <span>Flèches ou ZQSD</span><span>Se déplacer · conduire (↑ accélère, ↓ freine / recule)</span><span>Trackpad / souris</span><span>Caméra : glisse deux doigts sur le trackpad (ou clic-glisser) · pincer pour zoomer</span>
 <span>Maj / Alt</span><span>Sprinter / marcher lentement (on court par défaut)</span><span>Espace</span><span>Sauter · frein à main (drift)</span>
-<span>F</span><span>Monter / descendre · sortir le conducteur · maintenir pour crocheter</span><span>Clic gauche / G</span><span>Coup de poing</span>
+<span>F</span><span>Monter / descendre · sortir le conducteur · maintenir pour crocheter</span><span>Clic gauche / G</span><span>Coup de poing (3 à la suite = uppercut) · tirer</span><span>Clic droit / V</span><span>Viser à l'épaule (arme) · garde (poings)</span><span>Espace près d'un ennemi</span><span>Esquive</span>
 <span>E</span><span>Interagir (maison, garage, magasins, missions, courses, livraisons)</span><span>O</span><span>Régulateur de vitesse (à la limitation)</span><span>T</span><span>Téléphone (GPS, mécano, taxi, SMS)</span><span>N</span><span>Nitro (si installée à l'atelier ⚙)</span><span>1 · 2 · 3</span><span>Poings · pistolet · mitraillette (clic / G pour tirer)</span><span>H</span><span>Klaxon (sirène en voiture de police)</span>
 <span>R</span><span>Changer de station radio</span><span>C</span><span>Changer de caméra</span>
 <span>M</span><span>Carte (clic : repère GPS)</span><span>Entrée</span><span>Passer un dialogue / une cinématique</span><span>P / Échap</span><span>Pause</span></div>`;
@@ -6204,7 +6213,8 @@ function updateCarLODs() {
 let autoT = 60, lastT = performance.now(), tileT = 0, sigT = 0, fpsA = 0, fpsN = 0, fpsT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now;
+  let dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now;
+  if (G.hitStop > 0) { G.hitStop -= dt; dt *= 0.12; } // arrêt sur image au moment de l'impact
   fpsA += dt; fpsN++; if ((fpsT += dt) > 1) { $('fps').textContent = Math.round(fpsN / fpsA) + ' ips'; fpsA = fpsN = fpsT = 0; }
   if (G.mode !== 'play') { renderer.render(scene, camera); Input.pressed.clear(); return; }
   $('camhint').classList.toggle('hidden', G.ui || gameClock > 40 || Cam.lastMouse > 0);
@@ -6287,6 +6297,7 @@ const Touch = {
         <button data-k="KeyF" data-hold="1" data-key="f" class="b-f">F<small>voler · monter</small></button>
         <button data-k="Space" data-hold="1" data-key=" " class="b-jump">⤒<small class="onfoot">sauter</small><small class="incar">drift</small></button>
         <button data-k="KeyG" data-key="g" class="b-hit onfoot">👊<small>frapper</small></button>
+        <button data-k="KeyV" data-hold="1" data-key="v" class="b-aim onfoot">🎯<small>viser · garde</small></button>
         <button data-k="ShiftLeft" data-hold="1" data-key="shift" class="b-run onfoot">»<small>sprint</small></button>
         <button data-k="KeyE" data-hold="1" data-key="e" class="b-e">E</button>
         <button data-k="KeyH" data-key="h" class="b-horn incar">📢</button>
@@ -7064,9 +7075,9 @@ const stInc = (k, n = 1) => { save.stats = save.stats || {}; save.stats[k] = (sa
 
 // ---------- réputation ----------
 const REP_LVLS = [
-  { t: 'Petite frappe', xp: 0 }, { t: 'Voleur de quartier', xp: 300 }, { t: 'Pilote de rue', xp: 900 }, { t: 'Receleur', xp: 1900 },
-  { t: 'Caïd de Venice', xp: 3400 }, { t: 'As du volant', xp: 5600 }, { t: 'Parrain du Westside', xp: 8600 }, { t: 'Roi de Santa Monica', xp: 12500 },
-  { t: 'Star de LA', xp: 18000 }, { t: 'Légende de LA', xp: 26000 },
+  { t: 'Petite frappe', xp: 0 }, { t: 'Voleur de quartier', xp: 600 }, { t: 'Pilote de rue', xp: 2000 }, { t: 'Receleur', xp: 4500 },
+  { t: 'Caïd de Venice', xp: 8000 }, { t: 'As du volant', xp: 13000 }, { t: 'Parrain du Westside', xp: 20000 }, { t: 'Roi de Santa Monica', xp: 30000 },
+  { t: 'Star de LA', xp: 44000 }, { t: 'Légende de LA', xp: 65000 },
 ];
 const UNLOCKS = {
   2: 'courses de nuit avec mises (drapeaux ⚑ après 21 h) · job fourrière',
@@ -7098,7 +7109,7 @@ const Rep = {
 };
 // l'argent gagné rapporte aussi de la réputation
 const _money0 = money;
-money = function (n, why) { _money0(n, why); if (n > 0 && why !== 'commerce' && why !== 'vente' && why !== 'objectif') Rep.add(Math.min(400, n / 12), null); };
+money = function (n, why) { _money0(n, why); if (n > 0 && why !== 'commerce' && why !== 'vente' && why !== 'objectif') Rep.add(Math.min(150, n / 40), null); };
 
 // ---------- carrière : le fil rouge ----------
 const CAREER = [
@@ -10803,6 +10814,174 @@ nearbyInteraction = function () {
   if (v && !G.inside && (v.fuel ?? 1) <= 0.01 && !(v.md && v.md.nofuel)) return { label: '⛽ Panne sèche : faire le plein sur place (50 $)', fn: () => { if (save.money < 50) return notify('Pas assez d\'argent (50 $).', '#ff6b6b'); money(-50, 'essence'); v.fuel = 1; Audio.play('cash'); notify('⛽ Un dépanneur passe te remplir le réservoir. C\'est reparti !', '#8dffae'); } };
   return _nearbyFuel();
 };
+// ==== 26_combat.js ====
+// =====================================================================
+//  COMBAT : combos (3e coup = uppercut), impacts (arrêt sur image, secousse, étincelles, recul),
+//  garde (clic droit / V aux poings), esquive (Espace près d'un ennemi),
+//  armes : visée à l'épaule (clic droit / V) avec viseur, réticule sur la cible en tir à la hanche
+// =====================================================================
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `#xhair{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;z-index:6;display:none}
+#xhair i{position:absolute;background:#fff;box-shadow:0 0 2px #000,0 0 4px rgba(0,0,0,.6)}
+#xhair .t{left:16px;top:2px;width:2px;height:9px}#xhair .b{left:16px;bottom:2px;width:2px;height:9px}#xhair .l{top:16px;left:2px;width:9px;height:2px}#xhair .r{top:16px;right:2px;width:9px;height:2px}
+#xhair .c{left:15px;top:15px;width:4px;height:4px;border-radius:50%}
+#xhair.hit i{background:#ff3b30}
+#hipret{position:fixed;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid rgba(255,60,48,.9);border-radius:50%;pointer-events:none;z-index:6;display:none;box-shadow:0 0 4px #000}
+#hipret:after{content:'';position:absolute;left:12px;top:12px;width:4px;height:4px;border-radius:50%;background:#ff3b30}`;
+  document.head.appendChild(css);
+  const x = document.createElement('div'); x.id = 'xhair'; x.innerHTML = '<i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="c"></i>'; document.body.appendChild(x);
+  const h = document.createElement('div'); h.id = 'hipret'; document.body.appendChild(h);
+})();
+
+const Combat = {
+  aiming: false, dodgeCd: 0,
+  aimHeld() { return !!((Input.mb && Input.mb[2]) || Input.down('KeyV')); },
+  isGun(w) { return w !== 'fist' && w !== 'bat' && w !== 'grenade'; },
+  hostiles(r) { return peds.filter(p => !p.dead && !p.removed && !p.inCar && (p.state === 'fight' || (p.cop && p.state === 'cop')) && Math.hypot(p.x - player.x, p.z - player.z) < r); },
+  tryDodge(mx, mz) {
+    if (player.vehicle || this.dodgeCd > 0 || player.knockT > 0) return false;
+    const H = this.hostiles(6); if (!H.length) return false;
+    let dx = mx, dz = mz;
+    if (!dx && !dz) { const n = H.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0]; const l = Math.hypot(player.x - n.x, player.z - n.z) || 1; dx = (player.x - n.x) / l; dz = (player.z - n.z) / l; }
+    const l = Math.hypot(dx, dz) || 1; player.dodge = { x: dx / l, z: dz / l }; player.dodgeT = 0.28; this.dodgeCd = 0.55;
+    Audio.play('bump', 0.25); return true;
+  },
+  // tir visé : le rayon part du centre de l'écran
+  fireRay(w) {
+    const W = WEAPONS[w]; this.lastShot = gameClock;
+    const o = camera.position.clone(), d = new THREE.Vector3(); camera.getWorldDirection(d);
+    const sp = (W.spread || 0.02) * 0.25 + (player.speed > 1 ? 0.012 : 0); d.x += rnd(-sp, sp); d.y += rnd(-sp, sp) * 0.6; d.z += rnd(-sp, sp); d.normalize();
+    const range = (W.range || 60) * 1.15;
+    let best = null, bt = range, head = false, kind = null;
+    for (const p of peds) {
+      if (p.dead || p.inCar || p.removed || p.ally) continue;
+      const px = p.x - o.x, pz = p.z - o.z; const t = px * d.x + pz * d.z; if (t < 1 || t > bt) continue;
+      const qx = o.x + d.x * t, qz = o.z + d.z * t, qy = o.y + d.y * t, hd = Math.hypot(qx - p.x, qz - p.z), y0 = (p.y || GROUND_Y);
+      if (hd < 0.42 && qy > y0 + 0.1 && qy < y0 + 1.9) { bt = t; best = p; kind = 'ped'; head = qy > y0 + 1.55; }
+    }
+    for (const v of vehicles) {
+      if (v.dead || v === player.vehicle) continue;
+      const px = v.x - o.x, pz = v.z - o.z; const t = px * d.x + pz * d.z; if (t < 1 || t > bt) continue;
+      const qx = o.x + d.x * t, qz = o.z + d.z * t, qy = o.y + d.y * t;
+      if (Math.hypot(qx - v.x, qz - v.z) < (v.C.wid || 1.8) * 0.55 + 0.4 && qy < GROUND_Y + 1.6 && qy > GROUND_Y) { bt = t; best = v; kind = 'veh'; }
+    }
+    const gx = player.x + Math.sin(player.h) * 0.55 - Math.cos(player.h) * 0.25, gz = player.z + Math.cos(player.h) * 0.55 + Math.sin(player.h) * 0.25, gy = player.y + 1.4;
+    let hx = o.x + d.x * bt, hy = o.y + d.y * bt, hz = o.z + d.z * bt;
+    if (hy < GROUND_Y) { const t = (GROUND_Y - o.y) / d.y; if (t > 0 && t < bt) { bt = t; best = null; hx = o.x + d.x * t; hy = GROUND_Y + 0.02; hz = o.z + d.z * t; } }
+    // un mur entre le joueur et le point visé
+    const lf = losFrac(gx, gz, hx, hz); if (lf < 0.98) { best = null; hx = gx + (hx - gx) * lf; hz = gz + (hz - gz) * lf; hy = gy + (hy - gy) * lf; }
+    if (best && kind === 'ped') { best.damage(rnd(W.dmg[0], W.dmg[1]) * (head ? 2.2 : 1), player.x, player.z, 'gun', true); if (!best.dead && !best.cop) best.flee(player.x, player.z); if (head) notifyOnce('headshot', '🎯 En pleine tête !', 3); this.hitT = 0.12; }
+    else if (best && kind === 'veh') { damageVehicle(best, rnd(W.dmg[0], W.dmg[1]) * 0.8, hx, hz); Particles.sparks(hx, hy, hz, 6); this.hitT = 0.12; }
+    else Particles.sparks(hx, hy, hz, 4);
+    Tracers.shoot(gx, gy, gz, hx, hy, hz); Particles.flash(gx, gy, gz); Audio.play('shot', 0.9); addEvent(player.x, player.z, 70, 'gunshot');
+    Cam.shake = Math.max(Cam.shake, 0.08);
+    reportCrime(best && best.cop ? 'assaultCop' : 'gunshot', player.x, player.z, { loud: true });
+  },
+  hipTarget(w) {
+    const W = WEAPONS[w]; if (!W) return null; const fx = Math.sin(player.h), fz = Math.cos(player.h); let best = null, bs = 1e9;
+    for (const p of peds) { if (p.dead || p.inCar || p.ally) continue; const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz); if (d > W.range || d < 0.5) continue; const c = (dx * fx + dz * fz) / d; if (c < 0.9) continue; const sc = d * (2 - c); if (sc < bs) { bs = sc; best = p; } }
+    return best;
+  },
+  hud(w) {
+    const X = $('xhair'), R = $('hipret'); if (!X || !R) return;
+    const gun = this.isGun(w) && !player.vehicle && !G.inside && !G.ui && !Cutscene.active && G.mode === 'play';
+    X.style.display = gun && this.aiming ? 'block' : 'none'; X.classList.toggle('hit', (this.hitT || 0) > 0);
+    let show = false;
+    if (gun && !this.aiming) try { const t = this.hipTarget(w); if (t) { const v = new THREE.Vector3(t.x, (t.y || GROUND_Y) + 1.2, t.z).project(camera); if (v.z < 1) { R.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; R.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; show = true; } } } catch (e) { }
+    R.style.display = show ? 'block' : 'none';
+  },
+};
+
+// ---------- armes : visée à l'épaule ----------
+const _armsUpd = Arms.update.bind(Arms);
+Arms.update = function (dt) {
+  Combat.dodgeCd -= dt; if (Combat.hitT > 0) Combat.hitT -= dt;
+  const w = this.cur(), free = !player.vehicle && !controlsLocked() && !player.swim && !G.inside && player.knockT <= 0 && !player.anim;
+  const held = free && Combat.aimHeld();
+  player.guard = held && (w === 'fist' || w === 'bat');
+  Combat.aiming = held && Combat.isGun(w);
+  player.aimArm = Combat.aiming;
+  if (Combat.isGun(w) && !player.vehicle) notifyOnce('aimtip', '🎯 Clic droit (ou V) pour viser à l\'épaule, clic gauche pour tirer.', 999);
+  if (w === 'fist' && Combat.hostiles(8).length) notifyOnce('fighttip', '👊 Enchaîne 3 coups pour un uppercut · Clic droit / V : garde · Espace : esquive', 999);
+  let r;
+  if (Combat.aiming) {
+    Cam.lastMouse = gameClock;
+    player.h = lerpAngle(player.h, Cam.yaw, Math.min(1, dt * 20)); if (player.model) player.model.root.rotation.y = player.h;
+    const W = WEAPONS[w], auto = w === 'smg' || w === 'rifle';
+    const fire = Input.fire0 || Input.hit('g') || (auto && ((Input.mb && Input.mb[0]) || Input.down('KeyG')));
+    if (fire && this.cd <= 0) {
+      if (this.ammo() <= 0) notifyOnce('noammo', 'Plus de munitions ! (armurerie 🔫)');
+      else { this.cd = W.rate; save.ammo[w]--; Combat.fireRay(w); }
+    }
+    // on empêche le tir « à la hanche » du code d'origine pendant la visée
+    const sv = { drag: Input.drag, kg: Input.code.KeyG }; Input.click = false; Input.drag = false; Input.code.KeyG = false; Input.pressed.delete('g');
+    r = _armsUpd(dt); Input.drag = sv.drag; Input.code.KeyG = sv.kg;
+  } else r = _armsUpd(dt);
+  Input.fire0 = false;
+  Combat.hud(w);
+  return r;
+};
+
+// ---------- coups de poing : combo ----------
+const _ppCombat = playerPunch;
+playerPunch = function () {
+  if (player.guard) return;
+  const can = !(player.vehicle || player.punchCd > 0 || player.anim || player.knockT > 0 || player.swim);
+  if (!can) return _ppCombat();
+  const t = gameClock; player.combo = t - (player.lastPunchT ?? -9) < 0.8 ? ((player.combo || 0) + 1) % 3 : 0; player.punchKind = player.combo;
+  _ppCombat();
+  if (player.punch === 0.001) { player.lastPunchT = t; player.punchCd = player.combo === 2 ? Math.max(player.punchCd, 0.62) : Math.min(player.punchCd, 0.34); if (player.combo === 2 && player.lunge) player.lunge.k *= 1.3; }
+};
+// impacts
+const _dmgCombat = Ped.prototype.damage;
+Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) {
+  const heavy = cause === 'punch' && byPlayer && player.punchKind === 2;
+  if (heavy) n *= 1.7;
+  const was = this.dead; _dmgCombat.call(this, n, fx, fz, cause, byPlayer);
+  if (cause === 'punch' && byPlayer && !was) {
+    G.hitStop = heavy ? 0.09 : 0.05; Cam.shake = Math.max(Cam.shake, heavy ? 0.32 : 0.16);
+    const y = (this.y || GROUND_Y) + (heavy ? 1.55 : 1.35);
+    for (let i = 0; i < (heavy ? 12 : 6); i++) Particles.emit(1, this.x, y, this.z, rnd(-2.5, 2.5), rnd(0.5, 3), rnd(-2.5, 2.5), rnd(0.12, 0.25), 0.09, 0.4, 1, 0.95, 0.75, 1);
+    if (heavy) Audio.play('bump', 0.8);
+    const dx = this.x - fx, dz = this.z - fz, l = Math.hypot(dx, dz) || 1;
+    if (!this.dead && this.state !== 'knocked') {
+      if (heavy) this.knock(rnd(1.6, 2.4), dx / l * 4.5, dz / l * 4.5);
+      else { this.flinchT = 0.3; this.punchCd = Math.max(this.punchCd || 0, 0.55); this.vx = dx / l * 3; this.vz = dz / l * 3; }
+    }
+  }
+};
+// garde & esquive
+const _hurtCombat = hurtPlayer;
+hurtPlayer = function (n, cause) {
+  if (cause === 'coup' || cause === 'punch') {
+    if (player.dodgeT > 0) return;
+    if (player.guard) { n *= 0.25; Particles.sparks(player.x, player.y + 1.4, player.z, 3); Cam.shake = Math.max(Cam.shake, 0.06); }
+  }
+  return _hurtCombat(n, cause);
+};
+
+// ---------- caméra à l'épaule ----------
+const _camCombat = updateCamera;
+updateCamera = function (dt) {
+  if (!Combat.aiming || player.vehicle || Cutscene.active) { Combat.aimK = Math.max(0, (Combat.aimK || 0) - dt * 6); if (Combat.aimK <= 0) return _camCombat(dt); }
+  else Combat.aimK = Math.min(1, (Combat.aimK || 0) + dt * 7);
+  const k = Combat.aimK;
+  if (Input.mdx || Input.mdy) { Cam.yaw -= Input.mdx * 0.0024; Cam.pitch = clamp(Cam.pitch + Input.mdy * 0.0019, -0.55, 0.9); Cam.lastMouse = gameClock; }
+  Input.mdx = Input.mdy = 0;
+  const fx = Math.sin(Cam.yaw), fz = Math.cos(Cam.yaw), rx = -fz, rz = fx;
+  const tx = player.x + rx * 0.55 * k, ty = player.y + 1.55, tz = player.z + rz * 0.55 * k;
+  const dist = lerp(4.3, 2.1, k), cp = Math.cos(Cam.pitch), sp = Math.sin(Cam.pitch);
+  let cx = tx - fx * cp * dist, cz = tz - fz * cp * dist, cy = ty + sp * dist + 0.1;
+  const f = losFrac(tx, tz, cx, cz); if (f < 1) { const q = Math.max(0.25, f - 0.08); cx = tx + (cx - tx) * q; cz = tz + (cz - tz) * q; }
+  cy = Math.max(cy, GROUND_Y + 0.4);
+  Cam.x = lerp(Cam.x, cx, Math.min(1, dt * 18)); Cam.y = lerp(Cam.y, cy, Math.min(1, dt * 18)); Cam.z = lerp(Cam.z, cz, Math.min(1, dt * 18));
+  Cam.shake = Math.max(0, Cam.shake - dt * 1.8); const sh = Cam.shake * 0.25;
+  camera.position.set(Cam.x + rnd(-sh, sh), Cam.y + rnd(-sh, sh), Cam.z + rnd(-sh, sh));
+  camera.lookAt(tx + fx * 10 * cp, ty - sp * 10 + 0.2, tz + fz * 10 * cp);
+  Cam.fov = lerp(Cam.fov, lerp(60, 46, k), dt * 8); if (Math.abs(camera.fov - Cam.fov) > 0.05) { camera.fov = Cam.fov; camera.updateProjectionMatrix(); }
+};
+window.__game.Combat = Combat;
 </script>
 </body>
 </html>
