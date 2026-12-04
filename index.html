@@ -11483,7 +11483,7 @@ const Raid = {
   },
   enemy(area, x, z, look, o) {
     const O = PrisonSet.O[area], q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, look) });
-    q.keep = true; q.hp = q.hp0 = o.hp; q.dmgK = o.dmgK; q.noKill = true; q.c3gun = !!o.gun; if (o.gun) q.shootCd = rnd(1, 2.5); q.h = o.h ?? Math.PI; q.c3area = String(area); q.c3e = true; q.home = { x: q.x, z: q.z };
+    q.keep = true; q.hp = q.hp0 = o.hp; q.dmgK = o.dmgK; q.noKill = true; q.getUp = function () { this.state = this.c3gun ? 'scripted' : 'fight'; this.t = 0; }; q.c3gun = !!o.gun; if (o.gun) q.shootCd = rnd(1, 2.5); q.h = o.h ?? Math.PI; q.c3area = String(area); q.c3e = true; q.home = { x: q.x, z: q.z };
     if (o.scale && q.model) q.model.root.scale.setScalar(o.scale);
     if (o.gun && q.model) { const gm = GunHold.mesh().clone(); gm.visible = true; gm.rotation.set(-0.2, 0, 0); if (q.model.holder) { gm.position.set(0, -0.32, 0.12); q.model.holder.add(gm); } else if (q.model.gun) q.model.gun.visible = true; }
     this.enemies.push(q); return q;
@@ -11493,8 +11493,8 @@ const Raid = {
     if (ph === 'garden') for (const x of [-1.7, 1.7]) E('garden', x, -17.6, MATON_LOOK(), { hp: 45, dmgK: 0.55, h: 0 });
     if (ph === 'L1') { for (const [x, z] of [[-1.5, 8], [1.6, 5], [0, 0], [-1.8, -5], [1.7, -8.5], [0, -13], [-1, -16]]) E(1, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.7 }); E(1, 1.5, -15, MATON_LOOK(), { hp: 50, dmgK: 0.5, gun: 1 }); }
     if (ph === 'L2') { for (const [x, z] of [[-1.6, 10], [1.6, 9], [0, 4], [-1.8, -1], [1.8, -1.5], [0, -6], [-1.5, -12], [1.5, -12.5]]) E(2, x, z, MATON_LOOK(), { hp: 80, dmgK: 0.9 }); for (const [x, z] of [[-2, -16], [2, -16]]) E(2, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.6, gun: 1 }); }
-    if (ph === 'L3') { for (const [x, z] of [[-4, 6], [4, 6], [-6, -2], [6, -2], [-3, -6.5], [3, -6.5], [0, 2], [0, -4]]) E(3, x, z, Object.assign(MATON_LOOK(), { hairStyle: 'bald' }), { hp: 170, dmgK: 1.35, scale: 1.16 }); for (const [x, z] of [[-8, -8], [8, -8], [0, -9]]) E(3, x, z, MATON_LOOK(), { hp: 80, dmgK: 0.8, gun: 1 }); }
-    if (ph === 'L4') for (const [x, z, gn] of [[-2.5, -3], [2.5, -3], [-1.2, -7.5, 1], [1.2, -7.5, 1]]) E(4, x, z, DXM_LOOK(), { hp: 260, dmgK: 1.7, scale: 1.1, gun: gn });
+    if (ph === 'L3') { for (const [x, z] of [[-4, 6], [4, 6], [-6, -2], [6, -2], [-3, -6.5], [3, -6.5]]) E(3, x, z, Object.assign(MATON_LOOK(), { hairStyle: 'bald' }), { hp: 125, dmgK: 1.1, scale: 1.16 }); for (const [x, z] of [[-8, -8], [8, -8]]) E(3, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.7, gun: 1 }); }
+    if (ph === 'L4') for (const [x, z, gn] of [[-2.5, -3], [2.5, -3], [-1.2, -7.5, 1], [1.2, -7.5, 1]]) E(4, x, z, DXM_LOOK(), { hp: 200, dmgK: 1.25, scale: 1.1, gun: gn });
     if (ph === 'up2') for (const [x, z] of [[0, 15], [1.4, 13.5]]) E(2, x, z, MATON_LOOK(), { hp: 55, dmgK: 0.7 });
     if (ph === 'up1') for (const [x, z] of [[-1, 15], [1.2, 14]]) E(1, x, z, MATON_LOOK(), { hp: 55, dmgK: 0.7 });
     this.vis();
@@ -11521,7 +11521,7 @@ const Raid = {
     Room.fade(() => {
       PrisonSet.show(area); this.area = String(area); timeOfDay = 23.6;
       const O = PrisonSet.O[area]; if (player.vehicle) ejectPlayer(false);
-      player.x = O.x + px; player.z = O.z + pz; player.y = GROUND_Y; player.h = h ?? Math.PI; player.vx = player.vz = 0; player.anim = null; player.lock = null; Cam.init = false; Cam.yaw = player.h;
+      player.x = O.x + px; player.z = O.z + pz; player.y = GROUND_Y; player.h = h ?? Math.PI; player.vx = player.vz = 0; player.anim = null; player.lock = null; Cam.init = false; Cam.yaw = player.h; if (/^[1-4]$/.test(String(area))) player.hp = Math.max(player.hp, 100);
       (with_ || []).forEach((q, i) => { if (!q || q.removed) return; const a = (h ?? Math.PI) + Math.PI + (i - (with_.length - 1) / 2) * 0.5; this.place(q, area, px + Math.sin(a) * (1.4 + i * 0.25), pz + Math.cos(a) * (1.4 + i * 0.25), h); q.c3hidden = false; });
       after && after(); this.vis();
     });
@@ -11558,7 +11558,8 @@ const Raid = {
     const cur = this.area, E = this.enemies.filter(q => !q.removed && q.c3area === cur);
     let left = 0;
     for (const g of E) {
-      if (g.dead || g.state === 'knocked' || g.hp < g.hp0 * 0.3) { if (!g.beaten) { g.beaten = true; g.beatenAt = gameClock; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; g.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } continue; }
+      if (g.state === 'knocked' && !g.beaten && !g.dead && g.hp >= g.hp0 * 0.3) { left++; continue; } // juste sonné : il se relève
+      if (g.dead || g.hp < g.hp0 * 0.3) { if (!g.beaten) { g.beaten = true; g.beatenAt = gameClock; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; g.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; } } continue; }
       left++;
       if (!this.aggro) { g.vx = g.vz = 0; if (g.hp < g.hp0 || Math.hypot(player.x - g.x, player.z - g.z) < 11) { this.aggro = true; Audio.play('blip', 0.4); if (Math.random() < 0.6) c3bubble(g, pick(['Des intrus !', 'ALERTE !', 'Arrêtez-les !']), '#7fb2ff', 2); } continue; }
       if (Cine.on) { g.state = 'scripted'; g.vx = g.vz = 0; continue; }
@@ -11567,30 +11568,35 @@ const Raid = {
     if (this.aggro) for (const g of E) if (!g.beaten && g.state === 'scripted' && !Cine.on && !g.c3gun) { g.state = 'fight'; g.t = 0; }
     if (this.aggro && !Cine.on && !player.dead) for (const g of E) {
       if (!g.c3gun || g.beaten || g.state === 'knocked') continue; if (g.state === 'fight') g.state = 'scripted'; if (g.flinchT > 0) { g.x += g.vx * dt; g.z += g.vz * dt; continue; }
-      const d = Math.hypot(player.x - g.x, player.z - g.z); face(g, player.x, player.z); g.aiming = true;
-      if (d < 6) { const a = Math.atan2(g.x - player.x, g.z - player.z); g.moveTo(g.x + Math.sin(a) * 2, g.z + Math.cos(a) * 2, 2.6, dt); } else if (d > 16) g.moveTo(player.x, player.z, 2.8, dt); else { g.vx = g.vz = 0; }
-      if ((g.shootCd -= dt) <= 0 && d < 22 && losFrac(g.x, g.z, player.x, player.z) > 0.97) { g.shootCd = rnd(1.4, 2.4) / (this.area === '4' ? 1.3 : 1); g.punch = 0.3; const hit = Math.random() < (player.speed > 3 ? 0.35 : 0.6); const tx = player.x + (hit ? 0 : rnd(-1.5, 1.5)), tz = player.z + (hit ? 0 : rnd(-1.5, 1.5));
+      const T = g.fightTgt && !g.fightTgt.removed ? g.fightTgt : player, d = Math.hypot(T.x - g.x, T.z - g.z); face(g, T.x, T.z); g.aiming = true;
+      if (d < 6) { const a = Math.atan2(g.x - T.x, g.z - T.z); g.moveTo(g.x + Math.sin(a) * 2, g.z + Math.cos(a) * 2, 2.6, dt); } else if (d > 16) g.moveTo(T.x, T.z, 2.8, dt); else { g.vx = g.vz = 0; }
+      if ((g.shootCd -= dt) <= 0 && d < 22 && losFrac(g.x, g.z, T.x, T.z) > 0.97) { if (T !== player) { g.shootCd = rnd(1.4, 2.4); Tracers.shoot(g.x + Math.sin(g.h) * 0.5, GROUND_Y + 1.35, g.z + Math.cos(g.h) * 0.5, T.x + rnd(-0.4, 0.4), GROUND_Y + 1.2, T.z + rnd(-0.4, 0.4)); Audio.play('shot', 0.45); T.hitT = 0.25; continue; } g.shootCd = rnd(1.4, 2.4) / (this.area === '4' ? 1.3 : 1); g.punch = 0.3; const hit = Math.random() < (player.speed > 3 ? 0.35 : 0.6); const tx = player.x + (hit ? 0 : rnd(-1.5, 1.5)), tz = player.z + (hit ? 0 : rnd(-1.5, 1.5));
         Tracers.shoot(g.x + Math.sin(g.h) * 0.5, GROUND_Y + 1.35, g.z + Math.cos(g.h) * 0.5, tx, GROUND_Y + 1.2, tz); Audio.play('shot', 0.55); if (hit) hurtPlayer(rnd(5, 9) * (this.area === '4' ? 1.4 : 1), 'balle'); }
     }
     // la bande cogne pour de vrai
     const up = E.filter(g => !g.beaten), allies = (this.S.crew || []).filter(q => !q.removed && q.c3area === cur && !q.c3carry);
     for (const j of allies) {
       if (!this.aggro || Cine.on || !up.length) continue;
-      const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
-      if (!tgt || Math.hypot(tgt.x - j.x, tgt.z - j.z) > 30) continue;
+      // priorité : ceux qui te tapent dessus (près de toi), sinon le plus proche
+      const nearMe = up.filter(g => !g.fightTgt && Math.hypot(g.x - player.x, g.z - player.z) < 4);
+      const tgt = (nearMe.length ? nearMe : up).slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
+      if (!tgt || Math.hypot(tgt.x - j.x, tgt.z - j.z) > 40) continue;
+      // Guido a un flingue : il tire de loin
+      if (j === this.S.guido) { const dd = Math.hypot(tgt.x - j.x, tgt.z - j.z); if (dd > 2.5 && dd < 24 && losFrac(j.x, j.z, tgt.x, tgt.z) > 0.97) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((j.c3.gcd = (j.c3.gcd || 0) - dt) <= 0) { j.c3.gcd = rnd(1.5, 2.1); Tracers.shoot(j.x + Math.sin(j.h) * 0.5, GROUND_Y + 1.35, j.z + Math.cos(j.h) * 0.5, tgt.x, GROUND_Y + 1.2, tgt.z); Audio.play('shot', 0.5); tgt.damage(rnd(7, 10), j.x, j.z, 'gun', false); } continue; } }
       const d = j.moveTo(tgt.x, tgt.z, 5.6, dt);
       if (d >= 1.15) { if ((j.c3.st = (j.c3.st || 0) + dt) > 3) { j.c3.st = 0; const a = Math.atan2(j.x - tgt.x, j.z - tgt.z); j.x = tgt.x + Math.sin(a); j.z = tgt.z + Math.cos(a); } continue; }
       j.vx = j.vz = 0; face(j, tgt.x, tgt.z); j.c3.st = 0;
       if ((j.c3.cd -= dt) <= 0) {
-        const R = ALLY[j.c3.key] || [10, 15], k = (this.area === '3' ? 0.45 : this.area === '4' ? 0.55 : this.area === '2' ? 0.75 : 1) * (this.boost && j === this.S.jo ? 1.4 : 1); j.c3.cd = rnd(0.6, 0.85) * (this.area === '3' || this.area === '4' ? 1.4 : 1); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1;
+        const R = ALLY[j.c3.key] || [10, 15], k = (this.area === '3' ? 0.42 : this.area === '4' ? 0.45 : this.area === '2' ? 0.7 : 1) * (this.boost && j === this.S.jo ? 1.4 : 1); j.c3.cd = rnd(0.55, 0.8); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1;
         tgt.damage(rnd(R[0], R[1]) * k, j.x, j.z, 'punch', false); Audio.play('punch', 0.55);
         if (Math.random() < 0.18 || tgt.hp < tgt.hp0 * 0.35) tgt.knock(rnd(1.2, 2), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2);
         if (Math.random() < 0.07 && Subs.idle && (this.barkT || 0) < gameClock) { this.barkT = gameClock + 9; Subs.say([SAY(j.c3.key, pick(BARKS[j.c3.key]), { dur: 1.8 })]); }
       }
     }
     // quelques matons s'en prennent à la bande (sinon tout le monde te tombe dessus)
-    if (this.aggro && up.length > 1) for (const j of allies) { if (!up.some(g => g.fightTgt === j)) { const g = up.filter(q => !q.fightTgt).sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0]; if (g && up.filter(q => !q.fightTgt).length > 1) g.fightTgt = j; } }
-    for (const g of up) if (g.fightTgt && (g.fightTgt.removed || g.fightTgt.c3area !== cur)) g.fightTgt = null;
+    // les matons se répartissent : à peu près un tiers sur toi, le reste sur la bande
+    if (this.aggro && allies.length) { const slots = [null, ...allies]; up.forEach((g, i) => { const want = slots[(i + (g.c3gun ? 1 : 0)) % slots.length]; if (g.fightTgt === undefined || (g.fightTgt && (g.fightTgt.removed || g.fightTgt.c3area !== cur || g.fightTgt.c3carry)) || g.c3slot !== slots.length) { g.fightTgt = want; g.c3slot = slots.length; } }); }
+
     return left;
   },
   // la bande avance par elle-même vers le prochain objectif (elle ne te colle pas)
