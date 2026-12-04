@@ -11149,7 +11149,7 @@ Phone.open = function (view = 'home') {
 Object.assign(STORY.characters, {
   morau: { name: 'Morau', color: '#e63946' },
   hill: { name: 'Hill Tim', color: '#d4a64a' },
-  risotto: { name: 'Risotto', color: '#a9a9c8' },
+  risotto: { name: 'Risotto', color: '#a9a9c8', hidden: true },
   dxm: { name: 'Costard noir', color: '#ff2d55' },
   maton: { name: 'Un maton', color: '#7fb2ff' },
 });
@@ -11744,7 +11744,7 @@ Object.assign(Raid, {
   cineKey() {
     const S = this.S, O = PrisonSet.O[4];
     Cine.run([
-      { shot: () => C3.two(S.jo, player, { d: 2.4 }), min: 1, act: () => { face(S.jo, player.x, player.z); face(player, S.jo.x, S.jo.z); }, lines: [SAY('josephy', 'La clé de Morau… dans la poche de nos propres gars.'), SAY('heros', 'Pourquoi le DX garderait Morau en prison ?')] },
+      { shot: () => C3.two(S.jo, player, { d: 2.4 }), min: 1, act: () => { S.jo.x = player.x + Math.sin(player.h) * 1.4; S.jo.z = player.z + Math.cos(player.h) * 1.4; S.jo.vx = S.jo.vz = 0; face(S.jo, player.x, player.z); face(player, S.jo.x, S.jo.z); }, lines: [SAY('josephy', 'La clé de Morau… dans la poche de nos propres gars.'), SAY('heros', 'Pourquoi le DX garderait Morau en prison ?')] },
       { shot: () => C3.on(S.jo, { d: 1.5, side: -0.3 }), min: 1, lines: [SAY('josephy', 'J\'en sais rien. Mais Guido doit rien savoir. Pas maintenant. Pas ici.'), SAY('josephy', 'On remonte. Vite.')] },
     ], () => { this.ph = 'up4'; Missions.objective('Remonte au niveau −3 avec la clé'); Missions.target(PrisonSet.w(4, 0, LVL_Z[4] - 3.4), 1.6); });
   },
@@ -11788,10 +11788,11 @@ const C3Fin = {
       const C = S.carry; C.tgt = null; for (const q of [C.lead, C.back, C.m, ...(C.with || [])]) q.c3hidden = false;
       R.place(S.guido, 'garden', 0.3, -12.8, 0); R.place(S.jo, 'garden', 0.3, -15, 0); S.morau.c3area = 'garden';
       R.place(S.paco, 'garden', -1.6, -13.6, 0); R.place(S.thor, 'garden', 1.9, -14, 0); player.x = O.x - 0.9; player.z = O.z - 15.4; player.h = 0; player.vx = player.vz = 0; Cam.init = false; R.vis();
-      F.hill = c3npc(O.x - 15.7, O.z - 3, HILL_LOOK, Math.PI / 2); F.hill.yOff = 8; F.hill.c3area = 'garden'; this.keep(F.hill);
+      F.hill = c3npc(O.x - 9.5, O.z - 4, HILL_LOOK, 0); face(F.hill, O.x, O.z - 9.2); F.hill.c3area = 'garden'; this.keep(F.hill);
       // chapeau de shérif + étoile
       if (F.hill.model) { const hb = new THREE.Group(); const br = new THREE.MeshStandardMaterial({ color: 0x6b4a24, roughness: 0.8 }); const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 18), br); hb.add(rim); const top = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.16, 14), br); top.position.y = 0.09; hb.add(top); hb.position.y = 1.93; F.hill.model.root.add(hb); const st = new THREE.Mesh(new THREE.CircleGeometry(0.06, 5), new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.9, roughness: 0.2 })); st.position.set(0.1, 1.42, 0.17); F.hill.model.root.add(st); }
-      F.ris = c3npc(O.x + 23.5, O.z - 9, RISOTTO_LOOK, -Math.PI / 2); F.ris.yOff = 14.4; F.ris.c3area = 'garden'; this.keep(F.ris);
+      F.ris = c3npc(O.x - 15.7, O.z - 3, RISOTTO_LOOK, Math.PI / 2); F.ris.yOff = 8; F.ris.c3area = 'garden'; if (F.ris.model) F.ris.model.root.visible = false; F.ris.hideM = true; F.ris.postFx = () => { if (F.ris.hideM && F.ris.model) F.ris.model.root.visible = false; }; this.keep(F.ris);
+      if (!F.rimL) { F.rimL = new THREE.PointLight(0xbfd4ff, 0, 14, 1.6); F.rimL.position.set(O.x - 13.5, GROUND_Y + 10, O.z - 3); scene.add(F.rimL); this.keep(F.rimL); F.gateL = new THREE.PointLight(0xffd59a, 0, 22, 1.6); F.gateL.position.set(O.x, GROUND_Y + 5.5, O.z + 15); scene.add(F.gateL); this.keep(F.gateL); }
       F.walk = true;
     };
     const rope = new THREE.MeshStandardMaterial({ color: 0xb08850, roughness: 0.9 }), zap = new THREE.MeshBasicMaterial({ color: 0xbff4ff, toneMapped: false });
@@ -11802,21 +11803,23 @@ const C3Fin = {
       { shot: C3.at(O, [5, 3.2, -1], [4.4, 2.8, -2], [0, 1.1, -8.5]), min: 2.4, act: () => {
           F.walk = false; player.auto = null; Audio.play('bump', 1);
           F.loop = this.keep(new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.045, 6, 40), rope)); F.loop.rotation.x = Math.PI / 2; F.loop.position.set(0, 4, -9.2); A.root.add(F.loop);
-          F.line = this.keep(c3rope(A.root, [-15.5, 9.4, -3], [0, 4, -9.2], 0.03, rope)); },
-        tick: (dt, t) => { const k = Math.min(1, t / 0.6); F.loop.position.y = 4 - 2.9 * k; F.loop.scale.setScalar(1 - 0.35 * Math.min(1, Math.max(0, t - 0.6) / 0.5)); c3ropeSet(F.line, [-15.5, 9.4, -3], [-1.6 * F.loop.scale.x, F.loop.position.y, -9.2]); if (t > 0.6) for (const q of group()) { const c = W(0, -9.2); q.x += (c.x + (q.x - c.x) * 0.55 - q.x) * Math.min(1, dt * 4); q.z += (c.z + (q.z - c.z) * 0.55 - q.z) * Math.min(1, dt * 4); } },
+          F.line = this.keep(c3rope(A.root, [-9.3, 1.5, -3.6], [0, 4, -9.2], 0.03, rope)); },
+        tick: (dt, t) => { const k = Math.min(1, t / 0.6); F.loop.position.y = 4 - 2.9 * k; F.loop.scale.setScalar(1 - 0.2 * Math.min(1, Math.max(0, t - 0.6) / 0.5)); c3ropeSet(F.line, [-9.3, 1.5, -3.6], [-2.4 * F.loop.scale.x, F.loop.position.y, -9.2]); if (t > 0.6 && !F.packed) { F.packed = true; const c = W(0, -9.2), L = group(); L.forEach((q, i) => { const a = i / L.length * TAU, r = 1.25; q.x = c.x + Math.sin(a) * r; q.z = c.z + Math.cos(a) * r; q.vx = q.vz = 0; }); } },
         lines: [SAY('', '<i>FFFWIP ! Une corde s\'abat sur toute la bande et se resserre d\'un coup.</i>', { dur: 2.6 }), SAY('paco', 'Qu\'est-ce que… ?!', { dur: 1.6 })] },
-      { shot: C3.at(O, [-11, 1.4, -1], [-11.5, 1.6, -1.5], [-15.7, 9.6, -3]), min: 1, lines: [SAY('hill', 'Hé hé hé… On s\'en va sans dire au revoir ?', { reveal: 'hill' }), SAY('hill', 'Personne sort du Gouffre. Pas tant que Hill Tim tient la corde.')] },
+      { shot: () => C3.on(F.hill, { d: 2.2, side: 0.5, h: 1.5, lh: 1.5 }), min: 1, act: () => { F.hill.punch = 0.3; }, lines: [SAY('hill', 'Hé hé hé… On s\'en va sans dire au revoir ?', { reveal: 'hill' }), SAY('hill', 'Personne sort du Gouffre. Pas tant que Hill Tim tient la corde.')] },
       { shot: () => C3.on(S.guido, { d: 1.5, side: -0.3, lh: 1.55 }), min: 1, act: () => face(S.guido, F.hill.x, F.hill.z), lines: [SAY('enzo', 'Hill Tim… Le shérif du Gouffre.'), SAY('enzo', 'Trente ans de service. Jamais perdu un prisonnier. Jamais raté un lasso.'), SAY('enzo', 'Cette corde-là, personne l\'a jamais cassée. On est finis.')] },
       { shot: () => C3.on(S.thor, { d: 1.4, side: 0.3 }), min: 1, lines: [SAY('thor', 'Finis ?! Pour une fois que j\'étais à l\'heure…')] },
-      { shot: C3.at(O, [-12.5, 6.5, 0.5], [-12.8, 6.8, 0], [-15.7, 9.6, -3]), min: 1, lines: [SAY('hill', 'Allez, les gars ! Venez ramasser le colis !', { dur: 2 })] },
-      { shot: C3.at(O, [-11.5, 8.2, -6.5], [-12, 8.6, -6], [-15.7, 9.6, -3]), min: 2.6, act: () => { F.wire = this.keep(c3rope(A.root, [23.8, 16.1, -9], [-15.7, 9.7, -3], 0.03, zap)); Audio.play('crash', 0.4); },
-        tick: (dt, t) => { F.wire.visible = Math.sin(t * 60) > -0.4; if (Math.random() < dt * 25) Particles.sparks(O.x - 15.7 + rnd(-0.3, 0.3), GROUND_Y + 9 + rnd(0, 1.2), O.z - 3 + rnd(-0.3, 0.3), 3); if (F.hill.model) F.hill.model.root.rotation.z = Math.sin(t * 50) * 0.08; Cam.shake = 0.05; },
+      { shot: () => C3.on(F.hill, { d: 2.6, side: -0.6, h: 1.3, lh: 1.5 }), min: 1, lines: [SAY('hill', 'Allez, les gars ! Venez ramasser le colis !', { dur: 2 })] },
+      { shot: C3.at(O, [-11, 1.4, -1], [-11.5, 1.6, -1.5], [-15.7, 9.6, -3]), min: 2.6, act: () => { F.ris.hideM = false; if (F.ris.model) F.ris.model.root.visible = true; if (F.rimL) F.rimL.intensity = 40; }, lines: [SAY('', '<i>En haut du mur, une silhouette en manteau noir. Elle ne dit rien.</i>', { dur: 2.6 })] },
+      { shot: C3.at(O, [-6.5, 2.2, 0.5], [-6.8, 2.3, 0.2], [-12.5, 4, -3.5]), min: 2.6, act: () => { F.ris.punch = 0.3; F.wire = this.keep(c3rope(A.root, [-15.5, 9.4, -3], [-9.5, 1.3, -4], 0.03, zap)); Audio.play('crash', 0.4); },
+        tick: (dt, t) => { F.wire.visible = Math.sin(t * 60) > -0.4; if (Math.random() < dt * 25) Particles.sparks(O.x - 9.5 + rnd(-0.3, 0.3), GROUND_Y + 0.6 + rnd(0, 1.4), O.z - 4 + rnd(-0.3, 0.3), 3); if (F.hill.model) F.hill.model.root.rotation.z = Math.sin(t * 50) * 0.08; Cam.shake = 0.05; },
         lines: [SAY('', '<i>ZZZT ! Un fil électrique s\'enroule autour de Hill Tim.</i>', { dur: 2.4 }), SAY('hill', 'GHHHAAAAA— ?!', { dur: 1.6 })] },
-      { shot: C3.at(O, [-6, 1.2, 4], [-5.4, 1.3, 3.6], [23.5, 15.6, -9], { noWall: true }), min: 3.2, tick: (dt, t) => { F.wire.visible = Math.sin(t * 50) > -0.5; },
-        lines: [SAY('', '<i>Au loin, sur un toit, une silhouette en manteau noir tient le fil.</i>', { dur: 2.8 }), SAY('risotto', 'Cours, Guido. Je te devais bien ça.', { reveal: 'risotto' })] },
+      { shot: C3.at(O, [-11, 1.4, -1], [-11.5, 1.6, -1.5], [-15.7, 9.6, -3]), min: 3, act: () => { if (F.wire) F.wire.visible = false; F.hill.knock(9999, 0, 0); F.hill.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; if (F.hill.model) F.hill.model.root.rotation.z = 0; },
+        tick: (dt, t) => { if (t > 0.8) { F.ris.h = -Math.PI / 2; F.ris.z -= dt * 1.6; if (t > 2.2) { F.ris.yOff = Math.max(5, F.ris.yOff - dt * 6); } if (t > 2.6) { F.ris.hideM = true; } } },
+        lines: [SAY('', '<i>Hill Tim s\'effondre. L\'homme en noir se retourne… et disparaît derrière le mur, sans un mot.</i>', { dur: 3 })] },
       { shot: () => C3.at(O, [-4, 2.2, -4], [-4.5, 2.4, -4.5], [0, 1.2, -9.2]), min: 2.4, act: () => { F.fall = 0; },
-        tick: (dt, t) => { F.fall += dt; F.hill.yOff = Math.max(-3, 8 - F.fall * F.fall * 9.8); F.hill.x -= dt * 1.2; if (F.hill.model) F.hill.model.root.rotation.z += dt * 2; if (F.wire) F.wire.visible = false; if (F.loop) { F.loop.position.y = Math.max(0.05, F.loop.position.y - dt * 2.5); F.loop.scale.setScalar(Math.min(1.4, F.loop.scale.x + dt * 0.8)); } if (F.line) F.line.visible = false; },
-        lines: [SAY('', '<i>Hill Tim bascule derrière le mur. La corde se détend.</i>', { dur: 2.2 }), SAY('enzo', 'Risotto… ?', { dur: 1.4 }), SAY('josephy', 'On se pose pas de questions. ON COURT !', { dur: 1.8 })] },
+        tick: (dt, t) => { if (F.loop) { F.loop.position.y = Math.max(0.05, F.loop.position.y - dt * 2.5); F.loop.scale.setScalar(Math.min(1.4, F.loop.scale.x + dt * 0.8)); } if (F.line) F.line.visible = false; },
+        lines: [SAY('', '<i>La corde se détend.</i>', { dur: 1.8 }), SAY('enzo', 'C\'était qui, ça… ?', { dur: 1.6 }), SAY('josephy', 'On se pose pas de questions. ON COURT !', { dur: 1.8 })] },
     ];
   },
   escape() {
@@ -11831,7 +11834,7 @@ const C3Fin = {
     };
     return [
       { shot: C3.at(O, [3, 2.6, 4], [2.6, 2.6, 4.6], [0, 1.2, -10]), min: 3.4, act: () => {
-          if (F.loop && F.loop.parent) F.loop.parent.remove(F.loop); if (F.hill && !F.hill.removed) F.hill.remove(); for (const q of [S.guido, S.jo, S.paco, S.thor]) q.c3hidden = false; R.vis();
+          if (F.loop && F.loop.parent) F.loop.parent.remove(F.loop); if (F.gateL) F.gateL.intensity = 30; for (const q of [S.guido, S.jo, S.paco, S.thor]) q.c3hidden = false; R.vis();
           F.guards = []; for (let i = 0; i < 6; i++) { const g = new Ped(O.x + rnd(-1.4, 1.4), O.z - 18.5 + rnd(-0.5, 0.5), { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, MATON_LOOK()) }); g.keep = true; g.hp = 9999; g.h = 0; F.guards.push(g); this.keep(g); }
           Audio.play('star'); },
         tick: (dt) => runTick(dt), lines: [SAY('', '<i>Les sirènes hurlent. Des matons sortent du Gouffre par dizaines.</i>', { dur: 2.6 }), SAY('enzo', 'Le portail ! Raphasson doit être derrière !', { dur: 2 })] },
