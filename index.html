@@ -11839,7 +11839,7 @@ const C3Fin = {
           Audio.play('star'); },
         tick: (dt) => runTick(dt), lines: [SAY('', '<i>Les sirènes hurlent. Des matons sortent du Gouffre par dizaines.</i>', { dur: 2.6 }), SAY('enzo', 'Le portail ! Raphasson doit être derrière !', { dur: 2 })] },
       { shot: C3.at(O, [-10, 9, 14], [-9.5, 8.6, 13], [0, 1, 0]), min: 2.2, tick: (dt) => runTick(dt), lines: [SAY('paco', 'Il est FERMÉ, le portail !!', { dur: 1.8 })] },
-      { shot: C3.at(O, [-4, 1.3, 9], [-4.2, 1.3, 9.4], [0, 2, 20]), min: 2.6, act: () => {
+      { shot: C3.at(O, [6, 1.8, 11], [5.6, 1.7, 11.4], [0, 1.6, 19], { noWall: true }), min: 2.6, act: () => {
           const md = MODEL_BY_ID && MODEL_BY_ID.t3 && CustomCars && CustomCars.t3 ? MODEL_BY_ID.t3 : null; van = makeCarMesh('suv', '#ffd23f', md); van.root.position.set(O.x, GROUND_Y, O.z + 34); van.root.rotation.y = Math.PI; scene.add(van.root); F.van = van; this.keep(van.root); F.vz = 34; F.vsp = 22; F.crash = false; },
         tick: (dt) => { runTick(dt, 2); F.vz -= F.vsp * dt; if (F.vz < 10) { F.vz = 10; F.vsp = 0; } van.root.position.z = O.z + F.vz;
           if (!F.crash && F.vz < 21.5) { F.crash = true; Audio.play('crash', 1); Cam.shake = 0.6; Particles.sparks(O.x, GROUND_Y + 2, O.z + 20, 30); F.gv = 1; }
