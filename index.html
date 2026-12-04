@@ -3614,7 +3614,7 @@ const PICKTIME = { compact: 2.3, suv: 2.9, muscle: 2.7, sports: 3.8, police: 4.2
 function startLockpick(v) {
   const rar = v.md ? v.md.rarity : v.cat === 'sports' ? 2 : v.cat === 'police' ? 3 : 0, bike = v.cat === 'moto';
   if (v.jammed) return notify('🔒 Cette serrure est bloquée. Trouve une autre voiture.', '#ff5a3c');
-  player.lock = { v, rar, pins: bike ? 2 : 3 + rar, done: 0, miss: 0, cur: Math.random(), dir: 1, speed: 0.9 + rar * 0.25, zone: Math.max(0.09, 0.26 - rar * 0.04), zc: rnd(0.25, 0.75), beepT: 0, wit: 1 };
+  player.lock = { v, rar, pins: bike ? 2 : 2 + Math.ceil(rar / 2), done: 0, miss: 0, cur: Math.random(), dir: 1, speed: 0.65 + rar * 0.15, zone: Math.max(0.16, 0.34 - rar * 0.04), zc: rnd(0.25, 0.75), beepT: 0, wit: 1 };
   Audio.play('pick');
   // le propriétaire revient parfois…
   if (!bike && Math.random() < 0.22) { const a = rnd(TAU), x = v.x + Math.sin(a) * 26, z = v.z + Math.cos(a) * 26; if (isLand(x, z) && !collideCircle({ x, z }, 0.4, true)) { const o = new Ped(x, z, { trait: Math.random() < 0.5 ? 'fight' : 'call' }); o.myCar = v; o.state = 'gotoCar'; o.owner = true; player.lock.owner = o; } }
@@ -3633,7 +3633,7 @@ function updateLockpick(dt) {
   L.age = (L.age || 0) + dt; // le F qui lance le crochetage ne compte pas comme un essai
   if ((Input.hit('f') || Input.hit('KeyF')) && L.age > 0.25) {
     if (Math.abs(L.cur - L.zc) < L.zone / 2) { L.done++; Audio.play('unlock', 0.5); L.zc = rnd(0.15, 0.85); L.speed *= 1.08; }
-    else { L.miss++; Audio.play('pick', 1); reportCrime('lockpick', player.x, player.z, { veh: v }); if (v.cat !== 'moto' && v.alarm <= 0 && L.miss >= Math.max(2, 4 - L.rar)) { v.alarm = 18; notify('Alarme déclenchée !', '#ff5a3c'); reportCrime('lockpick', player.x, player.z, { veh: v, loud: true }); } }
+    else { L.miss++; Audio.play('pick', 1); reportCrime('lockpick', player.x, player.z, { veh: v }); if (v.cat !== 'moto' && v.alarm <= 0 && L.miss >= Math.max(3, 5 - L.rar)) { v.alarm = 18; notify('Alarme déclenchée !', '#ff5a3c'); reportCrime('lockpick', player.x, player.z, { veh: v, loud: true }); } }
   }
   const ui = $('pickui'); ui.classList.remove('hidden');
   ui.querySelector('.pz').style.left = ((L.zc - L.zone / 2) * 100) + '%'; ui.querySelector('.pz').style.width = (L.zone * 100) + '%'; ui.querySelector('.pn').style.left = (L.cur * 100) + '%';
@@ -9490,12 +9490,11 @@ function cheatPanel(msg = '') {
 const _phOpen3 = Phone.open;
 Phone.open = function (view = 'home') {
   if (view === 'photos') return Photo.gallery();
-  if (view === 'codes') return cheatPanel();
   if (view === 'service') {
     return openPanel(`<div class="phone"><div class="pbar">Service <span>🚨</span></div><div class="pttl">Boulots de service</div><button class="prow" data-a="j" data-k="amb">🚑 Ambulancier — 3 blessés</button><button class="prow" data-a="j" data-k="fire">🚒 Pompier — 3 incendies</button><button class="prow" data-a="j" data-k="vigil">🚓 Justicier — 3 suspects</button><button class="prow" data-a="home">← Accueil</button></div>`, (a, d) => { if (a === 'home') return Phone.open('home'); if (a === 'j') { if (Wanted.stars) return notify('Pas avec la police aux trousses.'); closePanel(); CityJobs.start(d.k); } });
   }
   const r = _phOpen3.call(this, view);
-  if (view === 'home') { const grid = document.querySelector('#panelcard .pgrid'); if (grid && !grid.querySelector('[data-a=photos]')) { grid.insertAdjacentHTML('beforeend', '<button data-a="autog">🔧<small>Garage</small></button><button data-a="photos">📷<small>Photos</small></button><button data-a="service">🚨<small>Service</small></button><button data-a="codes">🎮<small>Codes</small></button>'); const prev = $('panelcard').onclick; $('panelcard').onclick = e => { const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'autog') { Audio.play('blip'); closePanel(); return AutoGarage.gps(); } if (b && ['photos', 'service', 'codes'].includes(b.dataset.a)) { Audio.play('blip'); return Phone.open(b.dataset.a); } return prev && prev(e); }; } }
+  if (view === 'home') { const grid = document.querySelector('#panelcard .pgrid'); if (grid && !grid.querySelector('[data-a=photos]')) { grid.insertAdjacentHTML('beforeend', '<button data-a="autog">🔧<small>Garage</small></button><button data-a="photos">📷<small>Photos</small></button><button data-a="service">🚨<small>Service</small></button>'); const prev = $('panelcard').onclick; $('panelcard').onclick = e => { const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'autog') { Audio.play('blip'); closePanel(); return AutoGarage.gps(); } if (b && ['photos', 'service', 'codes'].includes(b.dataset.a)) { Audio.play('blip'); return Phone.open(b.dataset.a); } return prev && prev(e); }; } }
   return r;
 };
 
@@ -10151,7 +10150,7 @@ const C2_RACE = { id: 'ch2', name: 'Course contre les Kings', len: 1900, seed: 3
 const Ch2 = {
   S: {},
   get D() { save.story = save.story || { done: {} }; return (save.story.c2 = save.story.c2 || { ph: 0, jobs: {} }); },
-  on() { return G.story && save.story && (save.story.ch1 || 0) >= 5 && this.D.ph >= 1; },
+  on() { return G.story && save.story && (save.story.ch1 || 0) >= 5; },
   done(k) { return !!this.D.jobs[k]; },
   count() { return C2_JOBS.filter(j => this.done(j.k)).length; },
   night() { return timeOfDay >= 21 || timeOfDay < 4; },
@@ -10196,8 +10195,8 @@ const Ch2 = {
     if (!D.kn) { D.kn = 1; save.story.known = save.story.known || {}; for (const k of ['enzo', 'josephy', 'raph', 'paco', 'thor']) save.story.known[k] = true; }
     if (Missions.active || Cutscene.active || ChapterCard.open || G.ui) return;
     if (D.ph === 0) {
-      D.wait = (D.wait || 0) + dt; Story.setObj('');
-      if (D.wait > 40 && !G.inside) { D.ph = 1; persist(); Phone.text('Guido', '5 boulots pour toi. L\'ordre, je m\'en fous. Fais-les proprement. Détails : téléphone → DX.'); setTimeout(() => notify('📱 Nouveau : onglet DX dans ton téléphone (T)', '#ff2d55'), 2500); }
+      D.wait = (D.wait || 0) + dt; Story.setObj('Guido va t\'envoyer du boulot… (téléphone → DX)');
+      if (D.wait > 15) { D.ph = 1; persist(); Phone.text('Guido', '5 boulots pour toi. L\'ordre, je m\'en fous. Fais-les proprement. Détails : téléphone → DX.'); setTimeout(() => notify('📱 Nouveau : onglet DX dans ton téléphone (T)', '#ff2d55'), 2500); }
       return;
     }
     if (D.ph === 1) {
@@ -10492,6 +10491,7 @@ nearbyInteraction = function () {
 const _phoneC2 = Phone.open.bind(Phone);
 Phone.open = function (view = 'home') {
   if (view !== 'dx') return _phoneC2(view);
+  if (Ch2.D.ph < 1) { Ch2.D.ph = 1; persist(); Phone.text('Guido', '5 boulots pour toi. L\'ordre, je m\'en fous. Fais-les proprement.'); }
   const D = Ch2.D, rows = C2_JOBS.map(J => {
     const ok = Ch2.done(J.k); let extra = '';
     if (!ok && J.k === 'raph' && Ch2.raceLocked()) extra = ' <small style="color:#ffb3b3">(revanche demain)</small>';
