@@ -3331,7 +3331,7 @@ const Drive = {
   update(v, inp, dt) {
     // essence : consommation selon la distance (réservoir plein ≈ 6 km), panne sèche à 0
     v.km = (v.km || 0) + Math.abs(v.vf) * dt / 1000; { const range = v.md && v.md.heavy ? 4000 : v.cat === 'sports' || v.cat === 'muscle' ? 4800 : v.cat === 'moto' ? 8000 : 6500; if (!(v.md && v.md.nofuel)) v.fuel = Math.max(0, (v.fuel ?? 0.6) - Math.abs(v.vf) * dt / range * (0.6 + 0.4 * inp.thr)); else v.fuel = 1; }
-    if (v.fuel <= 0) { inp.thr = 0; this.cruise = 0; notifyOnce('fuel0', '⛽ Panne sèche ! Pousse… ou vole une autre voiture. Stations ⛽ sur la carte.', 12); }
+    if (v.fuel <= 0) { inp.thr = 0; if ((v.vf ?? 0) < 0.6) inp.brk = 0; this.cruise = 0; notifyOnce('fuel0', '⛽ Panne sèche ! Appuie sur E pour faire le plein sur place (50 $), ou vole une autre voiture.', 12); }
     else if (v.fuel < 0.12) notifyOnce('fuel1', '⛽ Réserve ! Trouve une station-service (⛽ sur la carte).', 40);
     if ((this.t -= dt) <= 0) { this.t = 0.4; const ne = nearestEdge(v.x, v.z, e => e.drive, 20); if (ne) this.limit = speedLimit(ne.e); this.checkSpeeding(v); }
     if (Input.hit('o')) { if (this.cruise) { this.cruise = 0; notify('Régulateur coupé'); } else { this.cruise = this.limit; notify('Régulateur : ' + this.cruise + ' km/h (suit les limitations · ↓ pour couper)', '#5f5'); } }
@@ -4081,7 +4081,7 @@ function updateWanted(dt) {
     }
   }
   if (Wanted.stars > 0) {
-    if (!Wanted.seen) { Wanted.searchT += dt; if (Wanted.searchT > 16 + Wanted.stars * 8.5 && Math.hypot(player.x - Wanted.lastSeen.x, player.z - Wanted.lastSeen.z) > 105 + Wanted.stars * 35) clearWanted('Tu as semé la police.'); }
+    if (!Wanted.seen) { Wanted.searchT += dt; const far = Math.hypot(player.x - Wanted.lastSeen.x, player.z - Wanted.lastSeen.z); if ((Wanted.searchT > 10 + Wanted.stars * 5 && far > 60 + Wanted.stars * 20) || Wanted.searchT > 26 + Wanted.stars * 6) clearWanted('Tu as semé la police.'); }
     else { Wanted.pursuitT += dt; if (Wanted.pursuitT > 45 && Wanted.stars < 5) { Wanted.pursuitT = 0; applyStars(CRIMES.escalate, 'La police envoie des renforts'); } }
     // arrestation
     let close = false;
@@ -10795,6 +10795,14 @@ const PostSweep = {
 };
 Tiles.onBuilt.push(() => { try { PostSweep.run(); } catch (e) { } });
 window.__game.PostSweep = PostSweep;
+
+// panne sèche : on peut se faire livrer un bidon pour 50 $
+const _nearbyFuel = nearbyInteraction;
+nearbyInteraction = function () {
+  const v = player.vehicle;
+  if (v && !G.inside && (v.fuel ?? 1) <= 0.01 && !(v.md && v.md.nofuel)) return { label: '⛽ Panne sèche : faire le plein sur place (50 $)', fn: () => { if (save.money < 50) return notify('Pas assez d\'argent (50 $).', '#ff6b6b'); money(-50, 'essence'); v.fuel = 1; Audio.play('cash'); notify('⛽ Un dépanneur passe te remplir le réservoir. C\'est reparti !', '#8dffae'); } };
+  return _nearbyFuel();
+};
 </script>
 </body>
 </html>
