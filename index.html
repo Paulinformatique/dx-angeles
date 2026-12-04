@@ -316,7 +316,7 @@ body.mobile #minimap{transform:scale(.8);transform-origin:top left}
 <div id="stadhud" class="hidden"></div>
 <div id="errbox" style="display:none;position:fixed;left:10px;bottom:10px;max-width:60vw;z-index:99;background:rgba(120,0,0,.9);color:#fff;font:12px monospace;padding:8px 12px;border-radius:6px;white-space:pre-wrap"></div>
 <script>
-addEventListener('error',e=>{const b=document.getElementById('errbox');b.style.display='block';b.textContent+=('Erreur : '+e.message+' ('+(e.filename||'').split('/').pop()+':'+e.lineno+')\n').slice(0,400);});
+addEventListener('error',e=>{const k=e.message+':'+e.lineno;window.__errSeen=window.__errSeen||{};if(window.__errSeen[k])return;window.__errSeen[k]=1;const b=document.getElementById('errbox');b.style.display='block';b.textContent+=('Erreur : '+e.message+' ('+(e.filename||'').split('/').pop()+':'+e.lineno+')\n').slice(0,400);});
 addEventListener('unhandledrejection',e=>{if(/pointer ?lock/i.test(String(e.reason&&e.reason.message||e.reason)))return;const b=document.getElementById('errbox');b.style.display='block';b.textContent+=('Erreur : '+(e.reason&&e.reason.message||e.reason)+'\n').slice(0,400);});
 </script>
 <script type="module">
@@ -591,8 +591,8 @@ function addEdge(a, b, info, r) {
   World.edges.push(e); a.e.push(e); b.e.push(e); addEdgeGrid(e);
   return e;
 }
-const otherEnd = (e, n) => e.a === n ? e.b : e.a;
-function canDrive(e, from) { if (!e.drive) return false; if (e.ow === 1) return e.a === from; if (e.ow === -1) return e.b === from; return true; }
+const otherEnd = (e, n) => !e ? n : e.a === n ? e.b : e.a;
+function canDrive(e, from) { if (!e || !e.drive) return false; if (e.ow === 1) return e.a === from; if (e.ow === -1) return e.b === from; return true; }
 
 function nearestNode(x, z, filter, maxR = 300) {
   const C = World.NCELL, cx = Math.floor(x / C), cz = Math.floor(z / C); let best = null, bd = maxR * maxR;
@@ -3857,7 +3857,8 @@ function setupTrafficAI(v, o = {}) {
 function extendRoute(ai) {
   let guard = 0;
   while (ai.pts.length < 7 && guard++ < 10) {
-    const n = ai.lastNode, prev = ai.lastEdge; const pf = otherEnd(prev, n);
+    const n = ai.lastNode, prev = ai.lastEdge; if (!n || !prev || !n.e) return; // voiture loin de toute route : pas d'itinéraire
+    const pf = otherEnd(prev, n);
     const inx = n.x - pf.x, inz = n.z - pf.z, il = Math.hypot(inx, inz) || 1;
     let c = n.e.filter(e => e !== prev && canDrive(e, n) && e.cls >= (ai.svc ? 1 : 2));
     if (!c.length) c = n.e.filter(e => e !== prev && canDrive(e, n));
@@ -3894,6 +3895,7 @@ function obstacleAhead(v, range) {
 }
 function aiTraffic(v, dt) {
   const ai = v.ai; if (!ai.pts) return;
+  if (!ai.lastEdge && !ai.pts.length) { v.input.thr = 0; v.input.brk = 1; if ((ai.retry = (ai.retry || 0) - dt) <= 0) { ai.retry = 2; setupTrafficAI(v); } return; }
   extendRoute(ai);
   while (ai.pts.length) { const p = ai.pts[0]; const dx = p.x - v.x, dz = p.z - v.z; if (Math.hypot(dx, dz) < 3.5 || dx * p.dx + dz * p.dz < 0) ai.pts.shift(); else break; }
   if (!ai.pts.length) { v.input.thr = 0; v.input.brk = 0; return; }
