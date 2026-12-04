@@ -11516,7 +11516,7 @@ const Raid = {
     for (const q of all) if (q.model && !q.removed) q.model.root.visible = q.c3area === cur && !q.c3hidden;
   },
   // ---------- se déplacer d'un décor à l'autre ----------
-  place(q, area, x, z, h) { const O = PrisonSet.O[area]; q.x = O.x + x; q.z = O.z + z; q.h = h ?? Math.PI; q.vx = q.vz = 0; q.c3area = String(area); },
+  place(q, area, x, z, h) { const O = PrisonSet.O[area]; q.x = O.x + x; q.z = O.z + z; q.h = h ?? Math.PI; q.vx = q.vz = 0; q.c3area = String(area); if (q !== player && q !== this.S.morau) { q.yOff = 0; q.sink = false; } },
   go(area, px, pz, h, with_, after) {
     Room.fade(() => {
       PrisonSet.show(area); this.area = String(area); timeOfDay = 23.6;
@@ -11529,7 +11529,7 @@ const Raid = {
   followers() { return (this.S.crew || []).filter(q => q && !q.removed && !q.c3.stay && !q.c3carry && q.c3area === this.area); },
   // ---------- les phases ----------
   start(cp) {
-    this.on = true; this.S = this.S || {}; this.spawnCrew(); PrisonSet.build(); this.spawnPrisoners(); this.cleared = {}; this.boost = false;
+    this.on = true; this.S = this.S || {}; this.spawnCrew(); for (const q of this.S.crew || []) { q.yOff = 0; q.sink = false; if (q.model) q.model.root.visible = true; } PrisonSet.build(); this.spawnPrisoners(); this.cleared = {}; this.boost = false;
     const order = ['sewer', 'garden', 'L1', 'L2', 'L3', 'L4']; const k = Math.max(0, order.indexOf(cp || 'sewer'));
     for (let i = 0; i < k; i++) this.cleared[order[i]] = true;
     const S = this.S; if (k >= 3) this.stay(S.thor, 1); if (k >= 4) this.stay(S.paco, 2); if (k >= 5) this.stay(S.guido, 3);
@@ -11566,7 +11566,7 @@ const Raid = {
     }
     if (this.aggro) for (const g of E) if (!g.beaten && g.state === 'scripted' && !Cine.on && !g.c3gun) { g.state = 'fight'; g.t = 0; }
     if (this.aggro && !Cine.on && !player.dead) for (const g of E) {
-      if (!g.c3gun || g.beaten || g.state === 'knocked') continue; if (g.state === 'fight') g.state = 'scripted';
+      if (!g.c3gun || g.beaten || g.state === 'knocked') continue; if (g.state === 'fight') g.state = 'scripted'; if (g.flinchT > 0) { g.x += g.vx * dt; g.z += g.vz * dt; continue; }
       const d = Math.hypot(player.x - g.x, player.z - g.z); face(g, player.x, player.z); g.aiming = true;
       if (d < 6) { const a = Math.atan2(g.x - player.x, g.z - player.z); g.moveTo(g.x + Math.sin(a) * 2, g.z + Math.cos(a) * 2, 2.6, dt); } else if (d > 16) g.moveTo(player.x, player.z, 2.8, dt); else { g.vx = g.vz = 0; }
       if ((g.shootCd -= dt) <= 0 && d < 22 && losFrac(g.x, g.z, player.x, player.z) > 0.97) { g.shootCd = rnd(1.4, 2.4) / (this.area === '4' ? 1.3 : 1); g.punch = 0.3; const hit = Math.random() < (player.speed > 3 ? 0.35 : 0.6); const tx = player.x + (hit ? 0 : rnd(-1.5, 1.5)), tz = player.z + (hit ? 0 : rnd(-1.5, 1.5));
@@ -11593,12 +11593,30 @@ const Raid = {
     for (const g of up) if (g.fightTgt && (g.fightTgt.removed || g.fightTgt.c3area !== cur)) g.fightTgt = null;
     return left;
   },
-  // la bande suit le joueur (en file, derrière lui)
+  // la bande avance par elle-même vers le prochain objectif (elle ne te colle pas)
+  goal() {
+    const a = this.area, ph = this.ph, O = PrisonSet.O[a]; if (!O) return null; const n = +a, Z = LVL_Z[n];
+    const W = (x, z) => ({ x: O.x + x, z: O.z + z });
+    if (a === 'sewer') return W(0, -10.5);
+    if (a === 'garden') return this.cleared.garden ? W(0, -15.5) : W(-4, 4);
+    if (n >= 1 && n <= 4) {
+      if (ph === 'up4' || ph === 'key') return W(0, Z - 4.5);
+      if (ph === 'free') return W(-1.8, -9);
+      if (this.cleared['L' + n]) return n === 3 ? W(-3, -15) : W(0, -Z + 4.5);
+      return null;
+    }
+    return null;
+  },
   follow(dt) {
     if (Cine.on) return; const F = this.followers();
-    F.forEach((q, i) => { if (this.aggro && this.enemies.some(g => !g.beaten && g.c3area === this.area)) return; const a = player.h + Math.PI + (i - (F.length - 1) / 2) * 0.55, r = 1.7 + i * 0.3, tx = player.x + Math.sin(a) * r, tz = player.z + Math.cos(a) * r, d = Math.hypot(q.x - tx, q.z - tz);
-      if (d > 25) { q.x = tx; q.z = tz; } else if (d > 0.6) q.moveTo(tx, tz, d > 5 ? 5.8 : 3.4, dt); else { q.vx = q.vz = 0; face(q, player.x, player.z); } });
-    // ceux qui gardent un niveau : face à l'escalier
+    if (this.aggro && this.enemies.some(g => !g.beaten && g.c3area === this.area)) return;
+    const G0 = this.goal();
+    F.forEach((q, i) => {
+      const off = [[0, 0], [1.4, 0.6], [-1.4, 0.8], [0.4, 1.8]][i % 4];
+      if (!G0) { q.vx = q.vz = 0; if (!q.c3look || (q.c3look -= dt) <= 0) { q.c3look = rnd(2, 5); q.c3lookH = rnd(TAU); } q.h = lerpAngle(q.h, q.c3lookH || q.h, dt * 2); return; }
+      const tx = G0.x + off[0], tz = G0.z + off[1], d = Math.hypot(q.x - tx, q.z - tz);
+      if (d > 0.5) q.moveTo(tx, tz, d > 8 ? 4.6 : 2.6, dt); else { q.vx = q.vz = 0; if (Math.hypot(player.x - q.x, player.z - q.z) < 6) face(q, player.x, player.z); }
+    });
     for (const q of this.S.crew || []) if (q.c3.stay && q.c3area === this.area && !this.aggro) { q.vx = q.vz = 0; }
   },
   // ---------- boucle ----------
@@ -11610,10 +11628,10 @@ const Raid = {
     if ((this.bubT = (this.bubT || 0) - dt) <= 0) { this.bubT = rnd(4, 8); const P = this.prisoners.filter(q => q.c3area === this.area && !q.removed); if (P.length && !Cine.on) c3bubble(pick(P), pick(['Sortez-moi de là !', 'Hé ! Ouvrez ma cellule !', 'Hahaha, ils vont vous massacrer !', 'J\'ai rien fait, moi !', 'Les DX ?! Ici ?!', 'Morau est en bas…', 'Emmenez-moi avec vous !', 'Gardiens ! GARDIENS !']), '#ffd36b'); }
     if (Cine.on) return false;
     const O = PrisonSet.O[this.area], dz = O ? player.z - O.z : 0, dx = O ? player.x - O.x : 0;
-    if (ph === 'garden' && !this.cleared.garden && left === 0 && this.aggro) { this.cleared.garden = true; Missions.objective('Entre dans le Gouffre (la porte au nord)'); Missions.target(PrisonSet.w('garden', 0, -18.6), 1.6); Subs.say([SAY('enzo', 'Propre. On entre.')]); }
+    if (ph === 'garden' && !this.cleared.garden && left === 0 && this.area === 'garden' && this.enemies.some(q => q.c3area === 'garden')) { this.aggro = false; this.cleared.garden = true; Missions.objective('Entre dans le Gouffre (la porte au nord)'); Missions.target(PrisonSet.w('garden', 0, -18.6), 1.6); Subs.say([SAY('enzo', 'Propre. On entre.')]); }
     if (ph === 'garden' && !this.aggro) Missions.target(PrisonSet.w('garden', 0, -16.8), 2.5);
     const here = /^L\d$/.test(ph) && this.area === ph[1];
-    if (here && !this.cleared[ph] && this.aggro && left === 0 && this.enemies.some(q => q.c3area === this.area)) this.onCleared(ph);
+    if (here && !this.cleared[ph] && left === 0 && this.enemies.some(q => q.c3area === this.area)) this.onCleared(ph);
     if (here && !this.cleared[ph]) { const n = +ph[1]; Missions.objective('Niveau −' + n + ' : mets ' + (n === 4 ? 'les costards' : 'les matons') + ' K.O. (' + left + ' debout)'); }
     return ph === 'done';
   },
@@ -12026,7 +12044,15 @@ function c3manhole() {
 // =====================================================================
 const Gouffre = {
   briefDef() {
-    const S = {};
+    const S = {}, D = Ch2.D;
+    if (D.ph === 5 && D.cp && D.cp !== 'sewer') return {
+      title: 'Le Gouffre', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.anim = null; player.lock = null; } },
+        { type: 'c3cine', beats: () => { const b = C3Brief.beats(); return [b[0], { shot: () => C3.on(C3Brief.S.guido, { d: 1.7, side: -0.35 }), min: 1, act: () => { player.auto = null; player.vx = player.vz = 0; }, lines: [SAY('enzo', 'T\'es revenu. Bien.'), SAY('enzo', 'On y retourne. On reprend là où on s\'était arrêtés.')] }]; } },
+      ],
+      onComplete: () => { save.arms = save.arms || {}; if (!save.arms.pistol) c3giveGun(); else if ((save.ammo || {}).pistol < 40) { save.ammo.pistol = 40; persist(); } setTimeout(() => Missions.start(this.raidDef()), 60); },
+      onFail: () => { Cine.kill(); C3Brief.clean(); },
+    };
     return {
       title: 'Le Gouffre', kind: 'story', lock: true, noCrime: true, steps: [
         { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.anim = null; player.lock = null; } },
@@ -12104,6 +12130,16 @@ Object.assign(window.__game, { Raid, PrisonSet, PrisonExt, Gouffre, Cine, C3Fin,
 // dormir chez soi après le Gouffre : la nuit passe, la suite arrivera par mission
 { const _hs = House.sleep; House.sleep = function () { const D = (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null; const r = _hs.call(this); if (D && D.ph === 6) { D.ph = 7; persist(); setTimeout(() => { HUD.big('UNE NUIT AGITÉE', 'Guido t\'enverra une mission quand il aura du boulot', 4.5, '#ff2d55'); }, 2500); } return r; }; }
 
+// un coup de feu fait toujours réagir : il recule, s'arrête de tirer, et peut tomber
+{ const _pg = Ped.prototype.damage; Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) {
+  const was = this.dead; _pg.call(this, n, fx, fz, cause, byPlayer);
+  if (cause !== 'gun' || was || this.dead || this.inCar || this.state === 'knocked') return;
+  const dx = this.x - (fx ?? player.x), dz = this.z - (fz ?? player.z), l = Math.hypot(dx, dz) || 1;
+  this.flinchT = 0.45; this.vx = dx / l * 3.2; this.vz = dz / l * 3.2; this.punchCd = Math.max(this.punchCd || 0, 0.7); this.shootCd = Math.max(this.shootCd || 0, 0.9);
+  if (Raid.on && this.c3e && !Raid.aggro) Raid.aggro = true;
+  if (this.hp < (this.hp0 || 100) * 0.55 && Math.random() < 0.35) this.knock(rnd(0.9, 1.5), dx / l * 4, dz / l * 4);
+  else if (this.c3e) c3bubble(this, pick(['Aïe !', 'Argh !', 'Il tire !', 'À couvert !']), '#ff8a8a', 1.2);
+}; }
 // au −4 : toi et Josephsson tapez plus fort (×1,5), et tu encaisses un peu mieux
 { const _pd = Ped.prototype.damage; Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) { if (byPlayer && Raid.on && Raid.boost) n *= 1.5; return _pd.call(this, n, fx, fz, cause, byPlayer); }; }
 { const _hp = hurtPlayer; hurtPlayer = function (n, cause) { if (Raid.on && Raid.boost) n *= 0.8; return _hp(n, cause); }; }
