@@ -11170,7 +11170,7 @@ PLACES.prison = { name: 'Le Gouffre (prison)', lat: 34.0102, lon: -118.4921, ico
 // un perso de la bande / un figurant, figé en « scripted »
 function c3npc(x, z, look, h = 0) { const q = npc(x, z, look); q.state = 'scripted'; q.hp = q.hp0 = 99999; q.getUp = function () { this.state = 'scripted'; }; q.h = h; q.vx = q.vz = 0; return q; }
 // décalage vertical (en haut d'un mur, dans une plaque d'égout) et pose sur mesure après la mise à jour du perso
-{ const _pu = Ped.prototype.update; Ped.prototype.update = function (dt) { _pu.call(this, dt); if (this.state === 'scripted' && !this.moving) { this.vx *= 0.5; this.vz *= 0.5; } this.moving = false; if (this.model && this.model.root) { if (this.yOff) this.model.root.position.y += this.yOff; if (this.postFx) try { this.postFx(dt); } catch (e) { } } }; }
+{ const _pu = Ped.prototype.update; Ped.prototype.update = function (dt) { _pu.call(this, dt); if (this.state === 'scripted' && !this.moving) { this.vx *= 0.5; this.vz *= 0.5; } this.moving = false; if (this.model && this.model.root) { if (this.pin) { this.x = this.pin.x; this.z = this.pin.z; this.model.root.position.x = this.x; this.model.root.position.z = this.z; } if (this.yOff) this.model.root.position.y += this.yOff; if (this.postFx) try { this.postFx(dt); } catch (e) { } } }; }
 { const _mt = Ped.prototype.moveTo; Ped.prototype.moveTo = function (tx, tz, sp, dt) { this.moving = true; return _mt.call(this, tx, tz, sp, dt); }; }
 // plans de caméra en coordonnées absolues (ancre 0,0)
 const C3 = {
@@ -11294,6 +11294,7 @@ const PrisonExt = {
     // la plaque d'égout, dehors, le long d'un mur latéral (un endroit libre)
     let mh = null; for (const [x, z] of [[-hw - 2.2, -hd * 0.4], [hw + 2.2, -hd * 0.4], [-hw - 2.2, hd * 0.3], [hw + 2.2, hd * 0.3], [0, -hd - 2.2], [hw - 3, hd + 3]]) { const q = P(x, z); if (!House.insideBuilding(q.x, q.z) && !collideCircle({ x: q.x, z: q.z }, 0.9, true) && isLand(q.x, q.z)) { mh = { x: q.x, z: q.z, lx: x, lz: z }; break; } }
     mh = mh || Object.assign(P(hw - 3, hd + 3), { lx: hw - 3, lz: hd + 3 }); this.manhole = mh;
+    for (const [x, z] of [[mh.lx, mh.lz], [0, hd + 1.5], [-hw - 1, 0], [hw + 1, 0]]) { const L = new THREE.PointLight(0xffd59a, 0, 16, 1.6); L.position.set(x * 0.92, 5.5, z * 0.92); g.add(L); (this.lamps = this.lamps || []).push(L); add(new THREE.BoxGeometry(0.5, 0.2, 0.35), M('#fff2c8', 0.4, 0, { emissive: '#ffe1a0', emissiveIntensity: 2 }), x * 0.96, 5.6, z * 0.96); }
     const cover = add(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20), M('#2a2c2f', 0.5, 0.8), mh.lx, 0.03, mh.lz); this.cover = cover; this.cover0 = { x: mh.lx, z: mh.lz };
     const hole = add(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x050505 }), mh.lx, 0.015, mh.lz); hole.rotation.x = -Math.PI / 2;
     // voitures de police autour
@@ -11313,6 +11314,7 @@ const PrisonExt = {
   anim(dt) {
     if (!this.g) return; const t = performance.now() / 1000, n = Env.night;
     for (const b of this.beams) { b.arm.rotation.y = Math.sin(t * b.sp + b.ph) * 1.2; b.arm.visible = n > 0.15; }
+    for (const L of this.lamps || []) L.intensity = n > 0.15 ? 26 : 0;
     if (this.redLight) this.redLight.intensity = n > 0.15 ? 20 + Math.sin(t * 2) * 6 : 0;
   },
   hideCops(on) { for (const cp of this.cops) if (cp.model) cp.model.root.visible = !on; },
@@ -11360,7 +11362,7 @@ const PrisonSet = {
   buildGarden() {
     const A = this.area('garden'), M = this.M.bind(this);
     const grassT = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#2f4a24'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { const v = Math.random(); g.fillStyle = `rgba(${40 + v * 40},${70 + v * 50},${30 + v * 20},.6)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 3); } }); grassT.repeat && grassT.repeat.set(8, 10);
-    const fl = A.add(new THREE.PlaneGeometry(34, 42), M('#ffffff', 1, 0, { map: grassT })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01; fl.castShadow = false;
+    const fl = A.add(new THREE.PlaneGeometry(34, 42), M('#6f8a55', 1, 0, { map: grassT })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01; fl.castShadow = false;
     const path = A.add(new THREE.PlaneGeometry(4, 38), M('#7a756a', 0.95)); path.rotation.x = -Math.PI / 2; path.position.set(0, 0.02, 0); path.castShadow = false;
     const t = this.tex('#4b4f55', 10, true); t.repeat && t.repeat.set(8, 2); const wall = M('#ffffff', 0.95, 0, { map: t }), dark = M('#1c1f24', 0.7, 0.3), band = M('#8b1a1a', 0.6, 0.2), wire = M('#9aa0a6', 0.4, 0.8), steel = M('#3a3f46', 0.45, 0.75);
     const H = 8, X = 16, Z = 20;
@@ -11382,10 +11384,10 @@ const PrisonSet = {
     const wood = M('#6b4a2a', 0.8); for (const [x, z] of [[-9, -8], [9, -6], [-9, 6]]) { A.box(1.8, 0.08, 0.45, wood, x, 0.45, z); A.box(1.8, 0.4, 0.06, wood, x, 0.75, z - 0.2); A.post(x, z, 0.9); }
     A.box(0.15, 3.2, 0.15, steel, 11.5, 1.6, 10); A.box(1.2, 0.8, 0.06, M('#eeeeee', 0.6), 11.5, 3.2, 9.9); A.add(new THREE.TorusGeometry(0.25, 0.02, 6, 16), M('#ff6a00', 0.5, 0.5), 11.5, 2.95, 9.6).rotation.x = Math.PI / 2; A.post(11.5, 10, 0.3);
     for (const [x, z] of [[-6, -14], [6, -14], [-6, 12], [6, 12]]) { A.box(0.14, 4.6, 0.14, steel, x, 2.3, z); A.box(0.5, 0.16, 0.5, M('#fff2c8', 0.4, 0, { emissive: '#ffe1a0', emissiveIntensity: 2 }), x, 4.6, z); A.light(0xffd59a, x, 4.3, z, 24, 18); A.post(x, z, 0.25); }
-    const bush = M('#22401c', 0.9); for (const [x, z] of [[-14, -16], [14, -16], [-14, 15], [14, 2], [-14, -3]]) { const b = A.add(new THREE.SphereGeometry(1.1, 10, 8), bush, x, 0.7, z); b.scale.y = 0.7; }
+    const bush = M('#22401c', 0.9); for (const [x, z] of [[-14, -16], [14, -16], [-14, 6], [14, 2], [-14, -3]]) { const b = A.add(new THREE.SphereGeometry(1.1, 10, 8), bush, x, 0.7, z); b.scale.y = 0.7; }
     // la grille d'égout d'où sort la bande (coin sud-ouest)
     A.add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), M('#2a2c2f', 0.5, 0.8), -12, 0.03, 15); this.grate = { x: -12, z: 15 };
-    A.light(0x8fa6ff, 0, 10, 0, 14, 40);
+    A.light(0xfff0dc, 0, 10, 0, 8, 40);
     // le toit d'où Risotto lance son fil (dehors, à l'est)
     A.box(10, 14, 12, M('#3a3530', 0.9), 26, 7, -8); A.box(10.4, 0.4, 12.4, dark, 26, 14.2, -8);
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) A.box(0.08, 1.2, 1, M('#141820', 0.3, 0.4, (i + j) % 3 === 0 ? { emissive: '#ffcf7a', emissiveIntensity: 1 } : {}), 20.96, 3 + j * 3.6, -12 + i * 2.6);
@@ -11395,7 +11397,7 @@ const PrisonSet = {
   // ---------- un niveau : couloir de cellules (−1, −2), grande salle (−3), le sous-sol (−4) ----------
   buildLevel(n) {
     const A = this.area(n), M = this.M.bind(this);
-    const TH = { 1: { wall: '#3d4652', floor: '#2b3038', light: 0x9fc4ff, accent: '#4fa3ff', name: 'NIVEAU −1 · LES CAGES' }, 2: { wall: '#4a2a22', floor: '#2a1a14', light: 0xff7a3a, accent: '#ff6a1a', name: 'NIVEAU −2 · LA FOURNAISE' }, 3: { wall: '#2f4450', floor: '#1e2a31', light: 0x9ff0ff, accent: '#7fe7ff', name: 'NIVEAU −3 · LE GRAND FROID' }, 4: { wall: '#251a30', floor: '#160f1c', light: 0xb06bff, accent: '#b06bff', name: 'NIVEAU −4 · LES ABYSSES' } }[n];
+    const TH = { 1: { wall: '#4a525e', floor: '#3a3d42', light: 0xdfe8ff, accent: '#4fa3ff', name: 'NIVEAU −1 · LES CAGES' }, 2: { wall: '#5a3428', floor: '#3a2a22', light: 0xffb98a, accent: '#ff6a1a', name: 'NIVEAU −2 · LA FOURNAISE' }, 3: { wall: '#3d5260', floor: '#3a4248', light: 0xdaf6ff, accent: '#7fe7ff', name: 'NIVEAU −3 · LE GRAND FROID' }, 4: { wall: '#33263f', floor: '#2a2230', light: 0xd2b4ff, accent: '#b06bff', name: 'NIVEAU −4 · LES ABYSSES' } }[n];
     const X = n === 3 ? 11 : n === 4 ? 8 : 7.4, Z = n === 4 ? 14 : 19, C = n === 3 ? 0 : 3.2;
     const wt = this.tex(TH.wall, 12, true); wt.repeat && wt.repeat.set(8, 2); const wall = M('#ffffff', 0.92, 0, { map: wt }), floor = M(TH.floor, 0.8, 0.1), steel = M('#4a4f57', 0.4, 0.8), dark = M('#111317', 0.7, 0.3);
     const ft = this.tex(TH.floor, 0, true); ft.repeat && ft.repeat.set(6, 10); const fl = A.add(new THREE.PlaneGeometry(2 * X, 2 * Z), M('#ffffff', 0.85, 0.05, { map: ft })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01; fl.castShadow = false;
@@ -11436,7 +11438,7 @@ const PrisonSet = {
       A.box(8, 0.7, 5, M('#3a4650', 0.7, 0.3), 0, 0.35, -12); A.box(8.4, 0.12, 5.4, steel, 0, 0.72, -12); for (const x of [-1.6, 1.6]) A.box(0.35, 4, 0.35, steel, x, 2.7, -13);
       A.box(3.6, 0.35, 0.35, steel, 0, 4.6, -13); A.sign('DÉTENU 0719 · MORAU', 0, 5.1, -12.9, 0, { w: 4, h: 0.6, size: 54, color: TH.accent, border: TH.accent });
       A.post(0, -12, 2.6); A.post(-2.6, -12, 1.4); A.post(2.6, -12, 1.4);
-      const iceL = A.light(0x9ff0ff, 0, 3.5, -11, 30, 14); this.areas[n].spot = iceL;
+      const iceL = A.light(0xe6fbff, 0, 3.5, -11, 26, 14); this.areas[n].spot = iceL;
       for (let i = 0; i < 8; i++) { const ic = A.add(new THREE.ConeGeometry(0.18, 0.9, 6), M('#cfefff', 0.2, 0.1, { transparent: true, opacity: 0.8 }), rnd(-9, 9), 4.6, rnd(-15, 15)); ic.rotation.x = Math.PI; }
     }
     if (n === 4) { const crate = M('#4a3524', 0.9); for (const [x, z, s] of [[-6, 6, 1.2], [-5.8, 4.6, 0.9], [6, -4, 1.3], [5.5, -6, 1], [-6, -9, 1.1], [6.2, 9, 1]]) { A.box(s, s, s, crate, x, s / 2, z, rnd(0, 1)); A.post(x, z, s * 0.6); }
@@ -11481,16 +11483,18 @@ const Raid = {
   },
   enemy(area, x, z, look, o) {
     const O = PrisonSet.O[area], q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, look) });
-    q.keep = true; q.hp = q.hp0 = o.hp; q.dmgK = o.dmgK; q.noKill = true; q.h = o.h ?? Math.PI; q.c3area = String(area); q.c3e = true; q.home = { x: q.x, z: q.z };
-    if (o.scale && q.model) q.model.root.scale.setScalar(o.scale); this.enemies.push(q); return q;
+    q.keep = true; q.hp = q.hp0 = o.hp; q.dmgK = o.dmgK; q.noKill = true; q.c3gun = !!o.gun; if (o.gun) q.shootCd = rnd(1, 2.5); q.h = o.h ?? Math.PI; q.c3area = String(area); q.c3e = true; q.home = { x: q.x, z: q.z };
+    if (o.scale && q.model) q.model.root.scale.setScalar(o.scale);
+    if (o.gun && q.model) { const gm = GunHold.mesh().clone(); gm.visible = true; gm.rotation.set(-0.2, 0, 0); if (q.model.holder) { gm.position.set(0, -0.32, 0.12); q.model.holder.add(gm); } else if (q.model.gun) q.model.gun.visible = true; }
+    this.enemies.push(q); return q;
   },
   spawnEnemies(ph) {
     this.clearEnemies(); this.aggro = false; const E = (a, x, z, lk, o) => this.enemy(a, x, z, lk, o);
     if (ph === 'garden') for (const x of [-1.7, 1.7]) E('garden', x, -17.6, MATON_LOOK(), { hp: 45, dmgK: 0.55, h: 0 });
-    if (ph === 'L1') for (const [x, z] of [[-1.5, 8], [1.6, 5], [0, 0], [-1.8, -5], [1.7, -8.5], [0, -13]]) E(1, x, z, MATON_LOOK(), { hp: 45, dmgK: 0.6 });
-    if (ph === 'L2') for (const [x, z] of [[-1.6, 10], [1.6, 9], [0, 4], [-1.8, -1], [1.8, -1.5], [0, -6], [-1.5, -12], [1.5, -12.5]]) E(2, x, z, MATON_LOOK(), { hp: 62, dmgK: 0.8 });
-    if (ph === 'L3') for (const [x, z] of [[-4, 6], [4, 6], [-6, -2], [6, -2], [-3, -6.5], [3, -6.5]]) E(3, x, z, Object.assign(MATON_LOOK(), { hairStyle: 'bald' }), { hp: 115, dmgK: 1.05, scale: 1.16 });
-    if (ph === 'L4') for (const [x, z] of [[-2.5, -3], [2.5, -3], [-1.2, -7.5], [1.2, -7.5]]) E(4, x, z, DXM_LOOK(), { hp: 155, dmgK: 1.3, scale: 1.1 });
+    if (ph === 'L1') { for (const [x, z] of [[-1.5, 8], [1.6, 5], [0, 0], [-1.8, -5], [1.7, -8.5], [0, -13], [-1, -16]]) E(1, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.7 }); E(1, 1.5, -15, MATON_LOOK(), { hp: 50, dmgK: 0.5, gun: 1 }); }
+    if (ph === 'L2') { for (const [x, z] of [[-1.6, 10], [1.6, 9], [0, 4], [-1.8, -1], [1.8, -1.5], [0, -6], [-1.5, -12], [1.5, -12.5]]) E(2, x, z, MATON_LOOK(), { hp: 80, dmgK: 0.9 }); for (const [x, z] of [[-2, -16], [2, -16]]) E(2, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.6, gun: 1 }); }
+    if (ph === 'L3') { for (const [x, z] of [[-4, 6], [4, 6], [-6, -2], [6, -2], [-3, -6.5], [3, -6.5], [0, 2], [0, -4]]) E(3, x, z, Object.assign(MATON_LOOK(), { hairStyle: 'bald' }), { hp: 170, dmgK: 1.35, scale: 1.16 }); for (const [x, z] of [[-8, -8], [8, -8], [0, -9]]) E(3, x, z, MATON_LOOK(), { hp: 80, dmgK: 0.8, gun: 1 }); }
+    if (ph === 'L4') for (const [x, z, gn] of [[-2.5, -3], [2.5, -3], [-1.2, -7.5, 1], [1.2, -7.5, 1]]) E(4, x, z, DXM_LOOK(), { hp: 260, dmgK: 1.7, scale: 1.1, gun: gn });
     if (ph === 'up2') for (const [x, z] of [[0, 15], [1.4, 13.5]]) E(2, x, z, MATON_LOOK(), { hp: 55, dmgK: 0.7 });
     if (ph === 'up1') for (const [x, z] of [[-1, 15], [1.2, 14]]) E(1, x, z, MATON_LOOK(), { hp: 55, dmgK: 0.7 });
     this.vis();
@@ -11503,7 +11507,7 @@ const Raid = {
       for (const c of cells) { const O = PrisonSet.O[n], q = c3npc(O.x + c.x - c.side * 0.4, O.z + c.z + rnd(-0.6, 0.6), Object.assign({ female: false }, pick(looks)()), c.side > 0 ? -Math.PI / 2 : Math.PI / 2); q.c3area = String(n); if (Math.random() < 0.35) q.sitG = true; this.prisoners.push(q); }
     }
     // Morau, à genoux et enchaîné sur l'estrade du −3
-    const O3 = PrisonSet.O[3], m = c3npc(O3.x, O3.z - 12.2, MORAU_LOOK, 0); m.c3area = '3'; m.yOff = 0.72; m.sitG = true; this.S.morau = m;
+    const O3 = PrisonSet.O[3], m = c3npc(O3.x, O3.z - 12.2, MORAU_LOOK, 0); m.c3area = '3'; m.yOff = 0.72; m.sitG = true; m.pin = { x: m.x, z: m.z }; this.S.morau = m;
     const R = PrisonSet.areas[3].root, chain = new THREE.MeshStandardMaterial({ color: 0x6a6e75, roughness: 0.4, metalness: 0.9 });
     this.S.chains = [c3rope(R, [-1.6, 4.4, -13], [-0.15, 1.55, -12.45], 0.035, chain), c3rope(R, [1.6, 4.4, -13], [0.15, 1.55, -12.45], 0.035, chain), c3rope(R, [-1.6, 1.2, -13], [-0.2, 0.95, -12.5], 0.03, chain), c3rope(R, [1.6, 1.2, -13], [0.2, 0.95, -12.5], 0.03, chain)];
   },
@@ -11517,7 +11521,7 @@ const Raid = {
     Room.fade(() => {
       PrisonSet.show(area); this.area = String(area); timeOfDay = 23.6;
       const O = PrisonSet.O[area]; if (player.vehicle) ejectPlayer(false);
-      player.x = O.x + px; player.z = O.z + pz; player.y = GROUND_Y; player.h = h ?? Math.PI; player.vx = player.vz = 0; player.anim = null; player.lock = null; Cam.init = false;
+      player.x = O.x + px; player.z = O.z + pz; player.y = GROUND_Y; player.h = h ?? Math.PI; player.vx = player.vz = 0; player.anim = null; player.lock = null; Cam.init = false; Cam.yaw = player.h;
       (with_ || []).forEach((q, i) => { if (!q || q.removed) return; const a = (h ?? Math.PI) + Math.PI + (i - (with_.length - 1) / 2) * 0.5; this.place(q, area, px + Math.sin(a) * (1.4 + i * 0.25), pz + Math.cos(a) * (1.4 + i * 0.25), h); q.c3hidden = false; });
       after && after(); this.vis();
     });
@@ -11560,7 +11564,14 @@ const Raid = {
       if (Cine.on) { g.state = 'scripted'; g.vx = g.vz = 0; continue; }
       if (g.state !== 'fight' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0;
     }
-    if (this.aggro) for (const g of E) if (!g.beaten && g.state === 'scripted' && !Cine.on) { g.state = 'fight'; g.t = 0; }
+    if (this.aggro) for (const g of E) if (!g.beaten && g.state === 'scripted' && !Cine.on && !g.c3gun) { g.state = 'fight'; g.t = 0; }
+    if (this.aggro && !Cine.on && !player.dead) for (const g of E) {
+      if (!g.c3gun || g.beaten || g.state === 'knocked') continue; if (g.state === 'fight') g.state = 'scripted';
+      const d = Math.hypot(player.x - g.x, player.z - g.z); face(g, player.x, player.z); g.aiming = true;
+      if (d < 6) { const a = Math.atan2(g.x - player.x, g.z - player.z); g.moveTo(g.x + Math.sin(a) * 2, g.z + Math.cos(a) * 2, 2.6, dt); } else if (d > 16) g.moveTo(player.x, player.z, 2.8, dt); else { g.vx = g.vz = 0; }
+      if ((g.shootCd -= dt) <= 0 && d < 22 && losFrac(g.x, g.z, player.x, player.z) > 0.97) { g.shootCd = rnd(1.4, 2.4) / (this.area === '4' ? 1.3 : 1); g.punch = 0.3; const hit = Math.random() < (player.speed > 3 ? 0.35 : 0.6); const tx = player.x + (hit ? 0 : rnd(-1.5, 1.5)), tz = player.z + (hit ? 0 : rnd(-1.5, 1.5));
+        Tracers.shoot(g.x + Math.sin(g.h) * 0.5, GROUND_Y + 1.35, g.z + Math.cos(g.h) * 0.5, tx, GROUND_Y + 1.2, tz); Audio.play('shot', 0.55); if (hit) hurtPlayer(rnd(5, 9) * (this.area === '4' ? 1.4 : 1), 'balle'); }
+    }
     // la bande cogne pour de vrai
     const up = E.filter(g => !g.beaten), allies = (this.S.crew || []).filter(q => !q.removed && q.c3area === cur && !q.c3carry);
     for (const j of allies) {
@@ -11571,7 +11582,7 @@ const Raid = {
       if (d >= 1.15) { if ((j.c3.st = (j.c3.st || 0) + dt) > 3) { j.c3.st = 0; const a = Math.atan2(j.x - tgt.x, j.z - tgt.z); j.x = tgt.x + Math.sin(a); j.z = tgt.z + Math.cos(a); } continue; }
       j.vx = j.vz = 0; face(j, tgt.x, tgt.z); j.c3.st = 0;
       if ((j.c3.cd -= dt) <= 0) {
-        const R = ALLY[j.c3.key] || [10, 15], k = this.boost && j === this.S.jo ? 1.9 : 1; j.c3.cd = rnd(0.5, 0.7); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1;
+        const R = ALLY[j.c3.key] || [10, 15], k = (this.area === '3' ? 0.45 : this.area === '4' ? 0.55 : this.area === '2' ? 0.75 : 1) * (this.boost && j === this.S.jo ? 1.4 : 1); j.c3.cd = rnd(0.6, 0.85) * (this.area === '3' || this.area === '4' ? 1.4 : 1); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1;
         tgt.damage(rnd(R[0], R[1]) * k, j.x, j.z, 'punch', false); Audio.play('punch', 0.55);
         if (Math.random() < 0.18 || tgt.hp < tgt.hp0 * 0.35) tgt.knock(rnd(1.2, 2), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2);
         if (Math.random() < 0.07 && Subs.idle && (this.barkT || 0) < gameClock) { this.barkT = gameClock + 9; Subs.say([SAY(j.c3.key, pick(BARKS[j.c3.key]), { dur: 1.8 })]); }
@@ -11601,9 +11612,9 @@ const Raid = {
     const O = PrisonSet.O[this.area], dz = O ? player.z - O.z : 0, dx = O ? player.x - O.x : 0;
     if (ph === 'garden' && !this.cleared.garden && left === 0 && this.aggro) { this.cleared.garden = true; Missions.objective('Entre dans le Gouffre (la porte au nord)'); Missions.target(PrisonSet.w('garden', 0, -18.6), 1.6); Subs.say([SAY('enzo', 'Propre. On entre.')]); }
     if (ph === 'garden' && !this.aggro) Missions.target(PrisonSet.w('garden', 0, -16.8), 2.5);
-    if (/^L[123]$/.test(ph) && !this.cleared[ph] && this.aggro && left === 0) this.onCleared(ph);
-    if (ph === 'L4' && !this.cleared.L4 && this.aggro && left === 0) this.onCleared('L4');
-    if (/^L\d$/.test(ph) && !this.cleared[ph]) { const n = +ph[1]; Missions.objective('Niveau −' + n + ' : mets ' + (n === 4 ? 'les costards' : 'les matons') + ' K.O. (' + left + ' debout)'); }
+    const here = /^L\d$/.test(ph) && this.area === ph[1];
+    if (here && !this.cleared[ph] && this.aggro && left === 0 && this.enemies.some(q => q.c3area === this.area)) this.onCleared(ph);
+    if (here && !this.cleared[ph]) { const n = +ph[1]; Missions.objective('Niveau −' + n + ' : mets ' + (n === 4 ? 'les costards' : 'les matons') + ' K.O. (' + left + ' debout)'); }
     return ph === 'done';
   },
   onCleared(ph) {
@@ -11635,7 +11646,7 @@ const Raid = {
     (C.with || []).forEach((q, i) => { const tx = back.x - fx * (1.4 + i * 1.2) + fz * 0.6 * (i ? -1 : 1), tz = back.z - fz * (1.4 + i * 1.2) - fx * 0.6 * (i ? -1 : 1); if (this.aggro && this.enemies.some(g => !g.beaten && g.c3area === this.area)) return; const dd = q.moveTo(tx, tz, 2.6, dt); if (dd < 0.3) { q.vx = q.vz = 0; } });
   },
   carryStart() {
-    const S = this.S, m = S.morau; m.sitG = false; m.yOff = 0;
+    const S = this.S, m = S.morau; m.sitG = false; m.yOff = 0; m.pin = null;
     for (const c of S.chains || []) c.parent && c.parent.remove(c); S.chains = [];
     S.guido.c3.carry = S.jo.c3.carry = true; S.guido.c3carry = S.jo.c3carry = true; S.guido.c3.stay = null;
     m.postFx = () => { if (!m.c3carried) { m.model.root.rotation.x = 0; return; } const R = m.model.root; R.rotation.order = 'YXZ'; R.rotation.x = -Math.PI / 2; R.position.y = GROUND_Y + 1.02; };
@@ -11728,7 +11739,7 @@ Object.assign(Raid, {
       { shot: () => C3.on(S.jo, { d: 1.6, side: -0.3 }), min: 1, lines: [SAY('josephy', '…Attends. Ces costards. Ce tatouage sur la main…'), SAY('josephy', 'C\'est des gars du DX.')] },
       { shot: () => C3.on(E[0], { d: 1.9, side: 0.4 }), min: 1, lines: [SAY('dxm', 'Tiens. Les petits chiens de Guido.'), SAY('dxm', 'On nous avait dit que quelqu\'un viendrait. Personne repart d\'ici.')] },
       { shot: () => C3.two(S.jo, player, { d: 2.2, sg: -1 }), min: 1, act: () => face(S.jo, player.x, player.z), lines: [SAY('josephy', 'Le zig. T\'as la même rage que moi, là ?'), SAY('heros', 'Ouais. On les plie.')] },
-    ], () => { this.aggro = true; this.boost = true; HUD.big('🔥 DÉCHAÎNÉS', 'Toi et Josephsson tapez deux fois plus fort', 3, '#ff6b3d'); Missions.objective('Niveau −4 : mets les costards K.O.'); });
+    ], () => { this.aggro = true; this.boost = true; HUD.big('🔥 DÉCHAÎNÉS', 'Toi et Josephsson tapez plus fort… mais eux aussi sont costauds', 3, '#ff6b3d'); Missions.objective('Niveau −4 : mets les costards K.O.'); });
   },
   cineKey() {
     const S = this.S, O = PrisonSet.O[4];
@@ -12089,6 +12100,10 @@ Object.assign(window.__game, { Raid, PrisonSet, PrisonExt, Gouffre, Cine, C3Fin,
 
 // dormir chez soi après le Gouffre : la nuit passe, la suite arrivera par mission
 { const _hs = House.sleep; House.sleep = function () { const D = (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null; const r = _hs.call(this); if (D && D.ph === 6) { D.ph = 7; persist(); setTimeout(() => { HUD.big('UNE NUIT AGITÉE', 'Guido t\'enverra une mission quand il aura du boulot', 4.5, '#ff2d55'); }, 2500); } return r; }; }
+
+// au −4 : toi et Josephsson tapez plus fort (×1,5), et tu encaisses un peu mieux
+{ const _pd = Ped.prototype.damage; Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) { if (byPlayer && Raid.on && Raid.boost) n *= 1.5; return _pd.call(this, n, fx, fz, cause, byPlayer); }; }
+{ const _hp = hurtPlayer; hurtPlayer = function (n, cause) { if (Raid.on && Raid.boost) n *= 0.8; return _hp(n, cause); }; }
 </script>
 </body>
 </html>
