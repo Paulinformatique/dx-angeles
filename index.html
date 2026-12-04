@@ -10373,7 +10373,13 @@ const Ch2 = {
         { type: 'goto', dyn: () => S.guido, radius: 2.6, onFoot: true, text: 'Va voir Guido' },
         { type: 'say', shot: () => camOnW(S.guido, 1.7), at: () => ({ x: 0, z: 0 }), fn: () => { face(S.guido, player.x, player.z); face(player, S.guido.x, S.guido.z); }, lines: [SAY('enzo', 'Cinq boulots. Cinq fois propre.'), SAY('enzo', 'Ces boulots, c\'était pas pour l\'argent. C\'était pour voir si tu fais ce qu\'on te dit.'), SAY('heros', 'Et ?'), SAY('enzo', 'Et tu le fais.')] },
         { type: 'say', fn: () => { const a = P(-1.6, 4.5), b = P(-2.4, 4.8); S.m1 = npc(a.x, a.z, GUARD_LOOK); S.m2 = npc(b.x, b.z, GUARD_LOOK); for (const m of [S.m1, S.m2]) { m.state = 'scripted'; m.hp = 99999; face(m, H.x, H.z); } }, lines: [SAY('enzo', 'Un gars qui bosse pour moi garde pas son fric sous son matelas.'), SAY('enzo', 'Les gars. Montez-le.'), SAY('', '<i>Deux armoires à glace portent un coffre-fort noir marqué « DX » jusque chez toi.</i>', { dur: 2.8 })] },
-        { type: 'fn', fn: () => { save.furniture = save.furniture || {}; save.furniture.safe = true; save.story.c2safe = true; persist(); Audio.play('cash'); HUD.big('🔒 COFFRE-FORT DX', 'Installé chez toi : dépose ton argent dedans', 3.5, '#ffd36b'); for (const m of [S.m1, S.m2]) if (m) m.remove(); S.m1 = S.m2 = null; } },
+        { type: 'fn', fn: () => { save.furniture = save.furniture || {}; const had = !!save.furniture.safe; S.hadSafe = had;
+          if (had) { save.safe = (save.safe || 0) + 1800; HUD.big('🔒 COFFRE BLINDÉ DX', 'T\'avais déjà un coffre : Guido le remplace et met 1 800 $ dedans', 4, '#ffd36b'); }
+          else { save.furniture.safe = true; HUD.big('🔒 COFFRE-FORT DX', 'Installé chez toi : dépose ton argent dedans', 3.5, '#ffd36b'); }
+          save.story.c2safe = true; persist(); Audio.play('cash');
+          try { if (House.built) { if (!had) House.addPiece('safe'); House.refreshSpots(); } } catch (e) { }
+          for (const m of [S.m1, S.m2]) if (m) m.remove(); S.m1 = S.m2 = null; } },
+        { type: 'say', when: () => S.hadSafe, lines: [SAY('enzo', 'T\'avais déjà un coffre ? Bien. Celui-là est blindé, et y a un petit cadeau dedans.')] },
         { type: 'say', shot: () => camOnW(S.guido, 1.7), at: () => ({ x: 0, z: 0 }), lines: [SAY('heros', 'Merci, Guido. Ça veut dire que je suis dans la famille ?'), SAY('enzo', 'T\'es à l\'essai. Ma confiance, ça se gagne pas en cinq courses.'), SAY('enzo', 'Au-dessus de moi, y a des gens qui savent même pas que t\'existes. Et c\'est très bien comme ça.'), SAY('enzo', 'Continue comme ça. Je t\'appelle.'), SAY('heros', 'Un jour, c\'est moi qu\'on appellera.', { think: true })] },
         { type: 'fn', fn: () => { const g = S.guido; if (g) { g.state = 'scripted'; g.walkAway = 1; } }, until: (c) => c.t > 0.3 },
       ],
@@ -10565,6 +10571,8 @@ Story.update = function (dt) {
 Object.assign(window.__game, { Shops, Race, clearWanted, applyStars, Wanted });
 Object.defineProperty(window.__game, 'Indoor', { get() { return Indoor; }, configurable: true });
 window.__game.setTime = h => { timeOfDay = h; };
+// « say » conditionnel (when)
+{ const _sS = STEPS.say.start, _sU = STEPS.say.update; STEPS.say.start = function (s, c) { if (s.when && !s.when()) { c.skip = true; return; } return _sS.call(this, s, c); }; STEPS.say.update = function (s, c, dt) { if (c.skip) return true; return _sU.call(this, s, c, dt); }; }
 // ==== 24_assets.js ====
 // ==================== décor : le street-workout de Muscle Beach (permanent) + les deux culturistes qui posent ====================
 const StreetPark = {
@@ -11101,6 +11109,24 @@ House.refreshSpots = function () {
   if (ownedFurn('dresser') && L.dresser) { const p = L.dresser; this.T = { x: p[0], z: p[1], ry: p[2] }; this.spot(0, 0.8, 1.3, '🗄 Commode : ranger tes affaires', () => drawerPanel()); this.T = null; }
 };
 window.__game.Inv = Inv;
+
+// ---------- GPS du téléphone : tes endroits favoris ----------
+const _phoneGps = Phone.open.bind(Phone);
+Phone.open = function (view = 'home') {
+  if (view !== 'gps') return _phoneGps(view);
+  const F = (save.favs = save.favs || []);
+  const rows = F.map((f, i) => `<div class="psms" style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>⭐ <b>${f.n}</b><br><small style="opacity:.7">${zoneName(f.x, f.z)}</small></span><span style="display:flex;gap:6px"><button class="mini buy" data-a="fgo" data-i="${i}">📍</button><button class="mini" data-a="fdel" data-i="${i}">✕</button></span></div>`).join('');
+  openPanel(`<div class="phone"><div class="pbar">GPS <span>📍</span></div><div class="pttl">Mes endroits</div>${rows || '<div class="psms" style="opacity:.7">Aucun endroit enregistré. Ajoute ceux que tu veux retrouver.</div>'}
+    <button class="prow" data-a="fhere">➕ Ajouter l'endroit où je suis</button>${HUD.waypoint ? '<button class="prow" data-a="fwp">➕ Ajouter mon repère de la carte</button>' : ''}<button class="prow" data-a="fclr">✖ Enlever l'itinéraire</button><button class="prow" data-a="home">← Accueil</button></div>`, (a, d) => {
+    if (a === 'home') return _phoneGps('home');
+    const add = (x, z) => { if (F.length >= 12) return notify('12 endroits maximum.', '#ff6b6b'); const n = (prompt('Nom de l\'endroit :', zoneName(x, z)) || '').trim().slice(0, 24); if (!n) return; F.push({ n, x: Math.round(x), z: Math.round(z) }); persist(); notify('⭐ ' + n + ' ajouté au GPS', '#8dffae'); Phone.open('gps'); };
+    if (a === 'fhere') return add(player.x, player.z);
+    if (a === 'fwp' && HUD.waypoint) return add(HUD.waypoint.x, HUD.waypoint.z);
+    if (a === 'fdel') { F.splice(+d.i, 1); persist(); return Phone.open('gps'); }
+    if (a === 'fclr') { HUD.waypoint = null; if (!Missions.active) HUD.gps = null; closePanel(); return notify('Itinéraire effacé.'); }
+    if (a === 'fgo') { const f = F[+d.i]; if (!f) return; HUD.waypoint = { x: f.x, z: f.z }; if (!Missions.active) HUD.gps = { x: f.x, z: f.z }; HUD.routeT = 0; HUD.routeKey = ''; closePanel(); notify('📍 Itinéraire vers ' + f.n, '#8dffae'); }
+  });
+};
 </script>
 </body>
 </html>
