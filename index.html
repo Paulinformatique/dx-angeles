@@ -8505,7 +8505,8 @@ Story.rdv = function () {
   const h = timeOfDay, ok = h >= 22.5 || h < 5, d = Math.hypot(player.x - p.x, player.z - p.z);
   const hh = String(Math.floor(h)).padStart(2, '0') + ' h ' + String(Math.floor(h % 1 * 60)).padStart(2, '0');
   this.setObj(ok ? '<b>Maintenant !</b> RDV au parking de Cristiano' : 'RDV ce soir à <b>23 h</b> au parking de Cristiano<br><small style="font-weight:600;opacity:.8">En avance ? Attends sur place (E)</small>', p);
-  if (ok && CrisLot.done && CrisLot.inside() && !Wanted.stars && !player.vehicle) { timeOfDay = RDV_H; Missions.start(this.m3()); }
+  if (player.vehicle || player.anim) this.footT = 0; else this.footT = (this.footT || 0) + 0.5;
+  if (ok && CrisLot.done && CrisLot.inside() && !Wanted.stars && !player.vehicle && !player.anim && this.footT >= 1.5) { timeOfDay = RDV_H; player.lock = null; player.vx = player.vz = 0; player.knockT = 0; Missions.start(this.m3()); }
   else if (ok && CrisLot.done && CrisLot.inside() && player.vehicle) notifyOnce('crispark', 'Descends de la voiture pour entrer dans le parking.', 8);
 };
 const _nearbyC = nearbyInteraction;
@@ -8515,6 +8516,8 @@ nearbyInteraction = function () {
   return _nearbyC();
 };
 window.__game.CrisLot = CrisLot;
+// la scène du parking démarre toujours « propre » : à pied, sans animation en cours, caméra recalée
+{ const _pS = STEPS.parking.start; STEPS.parking.start = function (s, c) { if (player.vehicle) ejectPlayer(false); player.anim = null; player.lock = null; player.vx = player.vz = 0; player.knockT = 0; player.punch = 0; Cam.init = false; Cam.zoom = 1; return _pS.call(this, s, c); }; }
 // ==== 18c_test.js ====
 // =====================================================================
 //  CHAPITRE 1 — L'ÉPREUVE : « LA PHOTO DÉCHIRÉE » (avec Josephsson)
@@ -10350,7 +10353,7 @@ const Ch2 = {
         const ne = nearestEdge(P.x, P.z, e => e.drive, 120), c0 = ne ? { x: ne.px, z: ne.pz } : { x: P.x + 25, z: P.z };
         const v = spawnParkedCar('suv', c0, [14, 30], MODEL_BY_ID.t3 && CustomCars.t3 ? 't3' : null) || new Vehicle('suv', c0.x, c0.z, 0, { kind: 'parked', model: null }); v.keep = true; v.locked = false; v.owned = true; v.lent = true; v.fuel = 1;
         S.van = v; Missions.active.vehicles.van = v; v.mission = { id: 'van', must: false }; S.thieves = [];
-        for (let i = 0; i < 3; i++) { const w = safeWalk(v.x, v.z, 2.5, 6) || { x: v.x + 3 + i, z: v.z + 2 }; const g = new Ped(w.x, w.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal()) }); g.keep = true; g.hp = g.hp0 = 45; g.dmgK = 0.55; g.noKill = true; face(g, v.x, v.z); S.thieves.push(g); }
+        for (let i = 0; i < 3; i++) { const w = safeWalk(v.x, v.z, 2.5, 6) || { x: v.x + 3 + i, z: v.z + 2 }; const g = new Ped(w.x, w.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal()) }); g.keep = true; g.hp = g.hp0 = 62; g.dmgK = 0.75; g.noKill = true; face(g, v.x, v.z); S.thieves.push(g); }
       } },
       { type: 'say', lines: [SAY('thor', 'Chut ! …Tu vois la camionnette là-bas ? Ces mecs piquent la marchandise de Guido.'), SAY('thor', 'Le plan : on y va, on leur explique la vie… et on ramène la camionnette au parking.'), SAY('heros', 'C\'est ça, ton plan ?'), SAY('thor', 'C\'est un très bon plan.')] },
       { type: 'goto', dyn: () => S.van, radius: 10, onFoot: true, text: 'Approche-toi de la camionnette des voleurs (Thorfun te suit)' },
@@ -10480,7 +10483,7 @@ STEPS.c2brawl = {
     if (j && !j.removed) {
       const tgt = T.filter(g => !g.beaten && !g.removed).sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
       if (tgt) { const d = j.moveTo(tgt.x, tgt.z, 5.6, dt); if (d >= 1.15 && (c.st = (c.st || 0) + dt) > 2.5) { c.st = 0; const a = Math.atan2(j.x - tgt.x, j.z - tgt.z); j.x = tgt.x + Math.sin(a); j.z = tgt.z + Math.cos(a); }
-        if (d < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); c.st = 0; if ((c.cd = (c.cd || 0) - dt) <= 0) { c.cd = 0.5; j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(16, 24), j.x, j.z, 'punch', false); Audio.play('punch', 0.6); if (tgt.hp < tgt.hp0 * 0.3 && !tgt.thKO) { tgt.thKO = 1; notify('👊 Thorfun en a mis un K.O. !', '#8dffae'); } } } }
+        if (d < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); c.st = 0; if ((c.cd = (c.cd || 0) - dt) <= 0) { c.cd = 0.65; j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(11, 16), j.x, j.z, 'punch', false); Audio.play('punch', 0.6); if (tgt.hp < tgt.hp0 * 0.3 && !tgt.thKO) { tgt.thKO = 1; notify('👊 Thorfun en a mis un K.O. !', '#8dffae'); } } } }
       else { j.vx = j.vz = 0; }
       if (T.filter(g => !g.beaten && !g.removed).length && !T.some(g => !g.beaten && g.fightTgt === j)) { const g = T.find(q => !q.beaten && !q.removed); if (g && T.filter(q => !q.beaten).length > 1) g.fightTgt = j; }
     }
