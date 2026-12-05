@@ -14642,7 +14642,7 @@ const ArsExt = {
   },
   spawnGuards() {
     const c = this.door, h = this.h || 0;
-    for (let i = 0; i < 2; i++) { const a = h + (i ? 0.6 : -0.6), x = c.x + Math.sin(a) * 3.2, z = c.z + Math.cos(a) * 3.2; const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 100; q.t = 0; q.h = h; q.getUp = function () { this.state = this.ko ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } this.guards.push(q); }
+    for (let i = 0; i < 2; i++) { const a = h + (i ? 0.6 : -0.6), x = c.x + Math.sin(a) * 3.2, z = c.z + Math.cos(a) * 3.2; const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 80; q.dmgK = 0.7; q.t = 0; q.h = h; q.getUp = function () { this.state = this.ko ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } this.guards.push(q); }
   },
   clearGuards() { for (const q of this.guards) if (q && !q.removed) q.remove(); this.guards = []; },
   build() {
@@ -14703,15 +14703,16 @@ const ArsSet = {
 // ---------- la mission ----------
 const ArsMission = {
   S: null,
-  clear() { const S = this.S || {}; for (const q of S.dx || []) if (q && !q.removed) q.remove(); if (ArsSet.on) ArsSet.show(false); this.S = null; },
+  clear() { const S = this.S || {}; if (S.vip && !S.vip.removed) S.vip.remove(); for (const q of S.dx || []) if (q && !q.removed) q.remove(); if (ArsSet.on) ArsSet.show(false); this.S = null; },
   out() { const d = ArsExt.door || ll2w(PLACES.port.lat, PLACES.port.lon); ArsSet.show(false); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.h = ArsExt.h || 0; player.vx = player.vz = 0; Cam.init = false; },
   def() {
     const S = this.S = { dx: [] }, L = SAY, O = ArsSet.O, w = ArsSet.w.bind(ArsSet);
     const setup = () => {
       ArsSet.show(true); timeOfDay = 14; for (const C of ArsSet.crates) { C.open = false; C.lid.position.y = 1.05; C.lid.rotation.x = 0; }
       const p = w(0, 7.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      const a = w(1.4, 7.9); S.vip = c3npc(a.x, a.z, VIPER_L(), Math.PI); S.vip.ally = true; S.vip.nav = true; S.vip.vf = { cd: 0.6 };
       const spots = [[-5, -1], [-2, -2.5], [1.5, -1.5], [4.5, -0.5], [-6.5, -6.5], [5.5, -6.5]];
-      for (const [x, z] of spots) { const q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 95; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); }
+      for (const [x, z] of spots) { const q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 70; q.dmgK = 0.6; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); }
     };
     return {
       title: 'L\'arsenal', kind: 'story', lock: true, noCrime: true, steps: [
@@ -14720,13 +14721,14 @@ const ArsMission = {
           { shot: () => C3.on(S.dx[1], { d: 2, side: 0.4, h: 1.7, lh: 1.6 }), min: 1, lines: [L('', '<i>Six costards rouges montent la garde autour de trois grosses caisses.</i>', { dur: 2.4 }), L('', 'DX : Hé… C\'est le gamin. Celui qui a eu le patron.', { dur: 2.4 })] },
           { shot: () => C3.on(S.dx[2], { d: 1.8, side: -0.35, h: 1.7, lh: 1.6 }), min: 1, lines: [L('', 'DX : El Muchacho est mort, mais ses caisses, elles bougent pas d\'ici !', { dur: 2.6 })] },
           { shot: () => C3.on(player, { d: 1.8, side: 0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On parie ?')] },
+          { shot: () => C3.on(S.vip, { d: 1.6, side: -0.35, h: 1.65, lh: 1.55 }), min: 1, lines: [L('viperP', 'Le chef m\'envoie. Je te couvre, le zig.')] },
         ] },
         { type: 'arsfight' },
         { type: 'arscrates' },
         { type: 'c3cine', beats: () => this.callBeats() },
         { type: 'reward', money: 1500 },
       ],
-      onComplete: () => { const D = Ch2.D; D.ph = 32; D.arsenal = true; persist(); Room.fade(() => { for (const q of S.dx) if (!q.removed) q.remove(); this.out(); }); setTimeout(() => HUD.big('L\'ARSENAL', 'Recharge tes armes gratuitement à la planque · Paie Kowalski au Royal Club', 5, '#ffd36b'), 1800); },
+      onComplete: () => { const D = Ch2.D; D.ph = 32; D.arsenal = true; persist(); Room.fade(() => { for (const q of S.dx) if (!q.removed) q.remove(); if (S.vip && !S.vip.removed) S.vip.remove(); this.out(); }); setTimeout(() => HUD.big('L\'ARSENAL', 'Recharge tes armes gratuitement à la planque · Paie Kowalski au Royal Club', 5, '#ffd36b'), 1800); },
       onFail: () => { try { Cine.kill(); } catch (e) { } const was = ArsSet.on; this.clear(); if (was) this.out(); },
     };
   },
@@ -14743,10 +14745,13 @@ const ArsMission = {
   },
 };
 STEPS.arsfight = {
-  start(s, c) { const S = ArsMission.S; for (const q of S.dx) { q.go = true; q.state = 'fight'; q.t = 0; } HUD.big('BASTON', 'Six costards rouges', 2, '#ff2d55'); },
+  start(s, c) { const S = ArsMission.S; S.dx.forEach((q, i) => { if (i < 3) { q.go = true; q.state = 'fight'; q.t = 0; } }); S.w2 = false; S.wT = 0; HUD.big('BASTON', 'Trois costards d\'abord… les autres attendent', 2.4, '#ff2d55'); },
   update(s, c, dt = 1 / 60) {
     const S = ArsMission.S; if (!S) return true; if (Cine.on) return false; let up = 0;
-    for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } up++; if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    S.wT += dt; if (!S.w2 && (S.dx.slice(0, 3).every(g => g.vBeaten || g.removed) || S.wT > 40)) { S.w2 = true; S.dx.forEach((q, i) => { if (i >= 3) { q.go = true; q.state = 'fight'; q.t = 0; } }); HUD.big('LA SUITE', 'Les trois autres arrivent', 2, '#ff2d55'); }
+    const act = []; for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } up++; if (!g.go && g.hp < g.hp0) g.go = true; if (!g.go) { g.state = 'scripted'; face(g, player.x, player.z); continue; } act.push(g); if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    const j = S.vip; if (j && !j.removed && j.state !== 'knocked' && act.length) { const tgt = act.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0]; const dj = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (dj < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.7, 1.0); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(10, 15), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); } } }
+    if (S.dx.indexOf(act[0]) >= 0 && act.length > 1) { act[act.length - 1].fightTgt = j && !j.removed ? j : null; }
     Missions.objective('Mets les costards rouges K.O. (' + up + ' debout)'); return up === 0;
   },
 };
