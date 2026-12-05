@@ -14879,10 +14879,10 @@ const RaphTaxi = {
       title: 'Taxi de nuit', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => [
         { shot: () => { setup(); return wide(); }, min: 3.2, tick: walk, lines: [L('', '<i>Pendant ce temps, quelque part à Venice. Raphasson rejoint son taxi : il fait le taxi de nuit pour arrondir les fins de mois.</i>', { dur: 3.6 })] },
         { shot: () => on(S.raph, { side: 0.35 }), min: 1, tick: walk, act: () => { if (S.raphTo) { S.raph.x = S.raphTo.x; S.raph.z = S.raphTo.z; S.raphTo = null; } face(S.raph, S.pink.x, S.pink.z); }, lines: [L('raph', 'Encore une nuit calme. Trop calme…')] },
-        { shot: () => C3.on(S.pink, { d: 3.2, side: 0.5, h: 1.4, lh: 1.2 }), min: 2.6, tick: walk, lines: [L('', '<i>Une femme s\'approche. Cheveux roses. Une longue housse dans le dos.</i>', { dur: 2.6 })] },
-        { shot: () => on(S.pink, { side: -0.35, d: 1.2 }), min: 1, act: () => { if (S.pinkTo) { S.pink.x = S.pinkTo.x; S.pink.z = S.pinkTo.z; S.pinkTo = null; } face(S.pink, S.raph.x, S.raph.z); face(S.raph, S.pink.x, S.pink.z); }, lines: [L('pink', 'Taxi ? T\'es libre, beau gosse ?')] },
-        { shot: () => on(S.raph, { side: -0.3 }), min: 1, lines: [L('raph', 'Toujours libre pour une jolie cliente. On va où ?')] },
-        { shot: () => on(S.pink, { side: 0.3, d: 1.3 }), min: 1, lines: [L('pink', 'Vers le port. Et prends ton temps…'), L('pink', 'Hihihi. J\'adore les balades de nuit.')] },
+        { shot: () => C3.over(S.raph, S.pink, { side: 0.55, h: 1.75 }), min: 2.6, tick: walk, lines: [L('', '<i>Une femme s\'approche. Cheveux roses. Une longue housse dans le dos.</i>', { dur: 2.6 })] },
+        { shot: () => C3.over(S.raph, S.pink, { side: 0.5, h: 1.72 }), min: 1, act: () => { if (S.pinkTo) { S.pink.x = S.pinkTo.x; S.pink.z = S.pinkTo.z; S.pinkTo = null; } face(S.pink, S.raph.x, S.raph.z); face(S.raph, S.pink.x, S.pink.z); }, lines: [L('pink', 'Taxi ? T\'es libre, beau gosse ?')] },
+        { shot: () => C3.over(S.pink, S.raph, { side: -0.5, h: 1.72 }), min: 1, lines: [L('raph', 'Toujours libre pour une jolie cliente. On va où ?')] },
+        { shot: () => C3.over(S.raph, S.pink, { side: -0.5, h: 1.72 }), min: 1, lines: [L('pink', 'Vers le port. Et prends ton temps…'), L('pink', 'Hihihi. J\'adore les balades de nuit.')] },
         { shot: wide, min: 3, act: () => { S.pink.model.root.visible = false; S.raph.model.root.visible = false; Audio.play('door', 0.6); setTimeout(() => Audio.play('door', 0.6), 500); }, lines: [L('', '<i>Les portières claquent. Le taxi jaune s\'éloigne dans la nuit.</i>', { dur: 2.8 })] },
       ] }],
       onComplete: () => {
@@ -14936,7 +14936,7 @@ const PinkBoss = {
     const S = this.S, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
     const joRun = (dt) => { if (S.joTo && S.jo.moveTo(S.joTo.x, S.joTo.z, 6, dt) < 0.4) { S.jo.vx = S.jo.vz = 0; S.joTo = null; face(S.jo, S.pink.x, S.pink.z); } };
     return [
-      { shot: () => { this.setup(); return C3.two(player, S.pink, { d: 4, h: 2.2, lh: 1.3 }); }, min: 2.8, lines: [L('', '<i>Les portes du van s\'ouvrent. Des talons. Une batte rose qui traîne sur le bitume.</i>', { dur: 3 })] },
+      { shot: () => { this.setup(); const P = S.pink, a = Math.atan2(P.x - player.x, P.z - player.z); return { from: [player.x - Math.sin(a) * 5 + Math.cos(a) * 2, 3.6, player.z - Math.cos(a) * 5 - Math.sin(a) * 2], to: [player.x - Math.sin(a) * 4 + Math.cos(a) * 1.6, 3.2, player.z - Math.cos(a) * 4 - Math.sin(a) * 1.6], look: [P.x, 1.1, P.z], dur: 99 }; }, min: 2.8, lines: [L('', '<i>Les portes du van s\'ouvrent. Des talons. Une batte rose qui traîne sur le bitume.</i>', { dur: 3 })] },
       { shot: () => on(S.pink, { side: 0.4, d: 2 }), min: 1, lines: [L('pink', 'Oh ! De la visite ! C\'est toi, le petit héros de Kujota ?'), L('pink', 'Hihihi. T\'as tué mon gros nounours El Muchacho. Il me manque pas du tout.')] },
       { shot: () => C3.on(S.raph, { d: 2, side: 0.5, h: 1.1, lh: 0.8 }), min: 2.4, lines: [L('', '<i>Raphasson est assis contre le van. Le visage en sang. Vivant.</i>', { dur: 2.4 }), L('raph', 'Le… zig… Désolé…')] },
       { shot: () => on(S.pink, { side: -0.35, d: 1.5 }), min: 1, lines: [L('pink', 'Il parlait trop, ton chauffeur. J\'aime pas les bavards.')] },
