@@ -14316,12 +14316,19 @@ const MuchBoss = {
 STEPS.kboss = {
   start(s, c) {
     const S = MuchBoss.S, B = S.B; S.fight = true; S.mode = 'walk'; S.t = 0; S.cd = 1.2; S.special = 4.5; S.phase = 1; S.hitCd = 0;
-    B.state = 'scripted'; MuchBoss.setBar(1); HUD.big('EL MUCHACHO', 'Esquive ses charges (Espace) · Frappe-le quand il est sonné', 3.2, '#ff2d55');
+    B.state = 'scripted'; MuchBoss.setBar(1); HUD.big('EL MUCHACHO', 'Il s\'en prend à tout le monde : frappe-le quand il tape les autres · Espace pour esquiver', 3.2, '#ff2d55');
     Missions.objective('Bats El Muchacho !');
   },
   guards(S, n) {
     const C0 = kujSpot(9, 18) || { x: S.B.x, z: S.B.z };
     for (let i = 0; i < n; i++) { const p = kujAround(C0, i); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 110; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i === 0 ? null : S.allies[i % S.allies.length]; S.guards.push(q); }
+  },
+  hitT(B, T, n, knock) {
+    if (T === player) return this.hitPlayer(B, n, knock);
+    if (!T || T.removed) return false; Audio.play('punch', 0.7); const a = Math.atan2(T.x - B.x, T.z - B.z);
+    if (knock || Math.random() < 0.35) { T.knock(rnd(1.4, 2.2), Math.sin(a) * 5, Math.cos(a) * 5); if (Subs.idle && Math.random() < 0.5) Subs.say([SAY(T === MuchBoss.S.jo ? 'josephy' : 'viperP', pick(['Argh ! Il cogne comme un camion…', 'Frappe-le pendant qu\'il est sur moi !', 'Vas-y, le zig, maintenant !']), { dur: 1.8 })]); }
+    else { T.x += Math.sin(a) * 0.5; T.z += Math.cos(a) * 0.5; }
+    return true;
   },
   hitPlayer(B, n, knock) {
     if (player.dead || player.vehicle) return false; if (player.dodgeT > 0) { notifyOnce('mdodge', '💨 Esquivé !', 2); return false; }
@@ -14344,38 +14351,48 @@ STEPS.kboss = {
     for (const j of S.allies) {
       if (!j || j.removed) continue;
       if (up.length) { const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0]; const dj = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (dj < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.7, 1.05); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(8, 13), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); } } continue; }
-      const i = S.allies.indexOf(j), a = Math.atan2(player.x - B.x, player.z - B.z) + Math.PI + (i - 1) * 0.9, r = S.mode === 'stun' ? 1.1 : 4.5;
-      const dj = j.moveTo(B.x + Math.sin(a) * r, B.z + Math.cos(a) * r, 4.6, dt); if (dj < 0.5) { j.vx = j.vz = 0; face(j, B.x, B.z); }
-      if (S.mode === 'stun' && Math.hypot(j.x - B.x, j.z - B.z) < 1.5 && (j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.6, 0.9); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; face(j, B.x, B.z); B.hp = Math.max(2, B.hp - rnd(6, 10)); Audio.play('punch', 0.5); }
+      if (j.state === 'knocked') continue;
+      const i = S.allies.indexOf(j), a = Math.atan2(player.x - B.x, player.z - B.z) + Math.PI + (i - 1) * 0.9, busy = S.mode === 'charge' || S.mode === 'tel' || S.mode === 'jump', r = busy ? 4.5 : 1.15;
+      const dj = j.moveTo(B.x + Math.sin(a) * r, B.z + Math.cos(a) * r, 5, dt); if (dj < 0.5) { j.vx = j.vz = 0; face(j, B.x, B.z); }
+      if (!busy && Math.hypot(j.x - B.x, j.z - B.z) < 1.7 && (j.vf.cd -= dt) <= 0) { const st = S.mode === 'stun'; j.vf.cd = st ? rnd(0.5, 0.8) : rnd(0.8, 1.2); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; face(j, B.x, B.z); B.hp = Math.max(2, B.hp - (st ? rnd(7, 11) : rnd(3, 5))); Audio.play('punch', 0.5); }
     }
     if (Subs.idle && Math.random() < dt * 0.06) Subs.say([SAY(Math.random() < 0.5 ? 'josephy' : 'viperP', pick(['Esquive ses charges !', 'Quand il se plante dans un mur, on le défonce !', 'Il fatigue ! Continue !', 'Attention, il va sauter !']), { dur: 1.8 })]);
     MuchBoss.unstick(B, 6, dt, 6, 11); for (const j of S.allies) MuchBoss.unstick(j, 12, dt, 3, 8); for (const g of up) MuchBoss.unstick(g, 12, dt, 6, 12);
     // le boss
     B.state = 'scripted'; S.t += dt; S.cd -= dt; S.special -= dt; const sp = rage ? 4.7 : 3.7;
+    // il ne s'en prend pas qu'à toi : il change de cible (toi, Jo, les Vipers)
+    if (S.mode === 'walk' && ((S.swap = (S.swap ?? 4) - dt) <= 0 || !S.tgt || S.tgt.removed || S.tgt.state === 'knocked')) {
+      S.swap = rnd(5, 8); const cand = S.allies.filter(j => j && !j.removed && j.state !== 'knocked'); const old = S.tgt;
+      S.tgt = !cand.length || Math.random() < 0.4 ? player : pick(cand);
+      if (S.tgt !== old && S.tgt !== player && Subs.idle) Subs.say([SAY('chefdx', S.tgt === S.jo ? pick(['Toi, le bavard. À ton tour.', 'Josephsson… Je vais te faire taire.']) : pick(['Toi, le serpent ! Viens là !', 'Encore un Viper qui veut griller ?']), { dur: 1.8 })]);
+      if (S.tgt !== old && S.tgt === player && Subs.idle && Math.random() < 0.5) Subs.say([SAY('chefdx', pick(['Le gamin. C\'est toi que je veux.', 'Viens là, le gamin !']), { dur: 1.6 })]);
+    }
+    const T = S.tgt || player, dT = Math.hypot(T.x - B.x, T.z - B.z), tP = T === player;
     const ground = (m, x, z) => { m.position.set(x, GROUND_Y + 0.06, z); };
     if (S.mode === 'walk') {
       if (player.dead) { B.vx = B.vz = 0; return false; }
-      if (d > 1.5) B.moveTo(player.x, player.z, sp, dt); else { B.vx = B.vz = 0; face(B, player.x, player.z); }
-      if (d < 1.8 && S.cd <= 0) { S.mode = 'punch'; S.t = 0; S.combo = S.phase >= 2 ? 2 : 1; B.punch = 0.001; B.punchSide = 0; S.hitDone = false; }
-      else if (S.special <= 0 && d > 3.5 && d < 18 && los(B.x, B.z, player.x, player.z)) { S.mode = 'tel'; S.t = 0; S.dir = Math.atan2(player.x - B.x, player.z - B.z); S.laneM = MuchBoss.lane(13); Subs.say([SAY('chefdx', pick(['RAAAAH !', 'Bouge pas !', 'Je vais t\'écraser !']), { dur: 1.2 })]); }
-      else if (S.special <= 0 && S.phase >= 2 && d <= 3.5) { S.mode = 'jump'; S.t = 0; S.ring = MuchBoss.ring(4.4); }
+      if (dT > 1.5) B.moveTo(T.x, T.z, sp, dt); else { B.vx = B.vz = 0; face(B, T.x, T.z); }
+      if (dT < 1.8 && S.cd <= 0) { S.mode = 'punch'; S.t = 0; S.combo = S.phase >= 2 ? 2 : 1; B.punch = 0.001; B.punchSide = 0; S.hitDone = false; }
+      else if (S.special <= 0 && dT > 3.5 && dT < 18 && los(B.x, B.z, T.x, T.z)) { S.mode = 'tel'; S.t = 0; S.dir = Math.atan2(T.x - B.x, T.z - B.z); S.laneM = MuchBoss.lane(13); Subs.say([SAY('chefdx', pick(['RAAAAH !', 'Bouge pas !', 'Je vais t\'écraser !']), { dur: 1.2 })]); }
+      else if (S.special <= 0 && S.phase >= 2 && dT <= 3.5) { S.mode = 'jump'; S.t = 0; S.ring = MuchBoss.ring(4.4); }
     } else if (S.mode === 'punch') {
-      B.vx = B.vz = 0; face(B, player.x, player.z);
-      if (!S.hitDone && S.t > 0.38) { S.hitDone = true; if (d < 2.0) this.hitPlayer(B, rage ? rnd(13, 17) : rnd(10, 14), false); }
-      if (S.t > 0.7) { if (--S.combo > 0) { S.t = 0; S.hitDone = false; B.punch = 0.001; B.punchSide = 1; } else { S.mode = 'walk'; S.cd = rage ? rnd(0.5, 0.9) : rnd(0.9, 1.4); } }
+      B.vx = B.vz = 0; face(B, T.x, T.z);
+      if (!S.hitDone && S.t > 0.38) { S.hitDone = true; if (dT < 2.0) this.hitT(B, T, rage ? rnd(13, 17) : rnd(10, 14), false); }
+      if (S.t > 0.7) { if (--S.combo > 0) { S.t = 0; S.hitDone = false; B.punch = 0.001; B.punchSide = 1; } else { S.mode = 'walk'; S.cd = rage ? rnd(0.8, 1.2) : rnd(1.3, 1.9); } }
     } else if (S.mode === 'tel') { // il prépare sa charge : couloir rouge au sol
-      B.vx = B.vz = 0; S.dir = lerpAngle(S.dir, Math.atan2(player.x - B.x, player.z - B.z), Math.min(1, dt * 3)); B.h = S.dir; ground(S.laneM, B.x, B.z); S.laneM.rotation.y = S.dir; S.laneM.children[0].material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(S.t * 14));
-      if (S.t > (rage ? 0.7 : 0.95)) { scene.remove(S.laneM); S.laneM = null; S.mode = 'charge'; S.t = 0; S.hitDone = false; Audio.play('bump', 0.6); }
+      B.vx = B.vz = 0; S.dir = lerpAngle(S.dir, Math.atan2(T.x - B.x, T.z - B.z), Math.min(1, dt * 3)); B.h = S.dir; ground(S.laneM, B.x, B.z); S.laneM.rotation.y = S.dir; S.laneM.children[0].material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(S.t * 14));
+      if (S.t > (rage ? 0.7 : 0.95)) { scene.remove(S.laneM); S.laneM = null; S.mode = 'charge'; S.t = 0; S.hitDone = false; S.hitA = []; Audio.play('bump', 0.6); }
     } else if (S.mode === 'charge') {
       const fx = Math.sin(S.dir), fz = Math.cos(S.dir), v = rage ? 15 : 13; B.h = S.dir; B.moving = true; B.vx = fx * v; B.vz = fz * v; B.speed = v;
       if (!S.hitDone && d < 1.4) { S.hitDone = true; this.hitPlayer(B, rage ? 24 : 20, true); }
+      for (const j of S.allies) if (j && !j.removed && j.state !== 'knocked' && Math.hypot(j.x - B.x, j.z - B.z) < 1.4 && !(S.hitA && S.hitA.includes(j))) { (S.hitA = S.hitA || []).push(j); this.hitT(B, j, 0, true); }
       const wall = collideCircle({ x: B.x + fx * 0.9, z: B.z + fz * 0.9 }, 0.45, true);
       if (wall || S.t > 1.0) { B.vx = B.vz = 0; if (wall) { S.mode = 'stun'; S.t = 0; Audio.play('crash', 0.7); Cam.shake = Math.max(Cam.shake || 0, 0.7); notify('💫 Il s\'est planté dans le mur ! Frappe-le !', '#ffd400'); } else { S.mode = 'recover'; S.t = 0; } }
     } else if (S.mode === 'stun') { B.vx = B.vz = 0; B.h += Math.sin(S.t * 9) * 0.03; if (S.t > (rage ? 1.8 : 2.4)) { S.mode = 'walk'; S.special = rnd(4, 6) * (rage ? 0.7 : 1); S.cd = 0.6; } }
     else if (S.mode === 'recover') { B.vx = B.vz = 0; if (S.t > 0.9) { S.mode = 'walk'; S.special = rnd(4.5, 6.5) * (rage ? 0.7 : 1); S.cd = 0.5; } }
     else if (S.mode === 'jump') { // phase 2+ : il saute et écrase le sol (cercle rouge)
       B.vx = B.vz = 0; ground(S.ring, B.x, B.z); const T = rage ? 0.85 : 1.05; S.ring.material.opacity = 0.3 + 0.35 * Math.abs(Math.sin(S.t * 12)); B.yOff = Math.sin(Math.min(1, S.t / T) * Math.PI) * 1.6;
-      if (S.t > T) { B.yOff = 0; scene.remove(S.ring); S.ring = null; Audio.play('explosion', 0.5); Cam.shake = Math.max(Cam.shake || 0, 0.9); Particles.sparks && Particles.sparks(B.x, GROUND_Y + 0.2, B.z, 8); if (d < 4.4) this.hitPlayer(B, rage ? 18 : 15, true); for (const q of S.allies) if (Math.hypot(q.x - B.x, q.z - B.z) < 4.4) { q.x += (q.x - B.x) * 0.4; q.z += (q.z - B.z) * 0.4; } S.mode = 'recover'; S.t = 0.2; }
+      if (S.t > T) { B.yOff = 0; scene.remove(S.ring); S.ring = null; Audio.play('explosion', 0.5); Cam.shake = Math.max(Cam.shake || 0, 0.9); Particles.sparks && Particles.sparks(B.x, GROUND_Y + 0.2, B.z, 8); if (d < 4.4) this.hitPlayer(B, rage ? 18 : 15, true); for (const q of S.allies) if (q && !q.removed && Math.hypot(q.x - B.x, q.z - B.z) < 4.4) this.hitT(B, q, 0, true); S.mode = 'recover'; S.t = 0.2; }
     }
     if (!rage && S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.05) Subs.say([SAY('chefdx', pick(['C\'est tout ?', 'Le −4 t\'a pas suffi ?', 'Viens là, le gamin !']), { dur: 1.6 })]);
     Missions.objective('Bats El Muchacho !' + (up.length ? ' · ' + up.length + ' costard' + (up.length > 1 ? 's' : '') + ' en renfort' : ''));
