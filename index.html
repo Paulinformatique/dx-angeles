@@ -13998,21 +13998,22 @@ const KujGlow = {
   g: null, lights: [], t: 0,
   build() {
     if (this.g) return; const c = ll2w(KUJ.lat, KUJ.lon); const g = new THREE.Group(); g.position.set(c.x, GROUND_Y, c.z); scene.add(g); this.g = g;
-    const tex = canvasTex(256, 256, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,190,90,0.95)'); gr.addColorStop(0.35, 'rgba(255,110,30,0.55)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }, false);
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
-    this.halo = new THREE.Sprite(mat); this.halo.scale.set(420, 260, 1); this.halo.position.y = 70; g.add(this.halo);
-    this.core = new THREE.Sprite(mat.clone()); this.core.scale.set(160, 120, 1); this.core.position.y = 25; g.add(this.core);
-    // des colonnes de fumée sombres
-    const smoke = new THREE.MeshBasicMaterial({ color: 0x1a1210, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
-    this.smoke = []; for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(14 + i * 3, 4, 140, 10, 1, true), smoke); s.position.set((i - 2) * 30, 85, (i % 2) * 24 - 12); g.add(s); this.smoke.push(s); }
-    const L = new THREE.PointLight(0xff6a20, 0, 900, 1.2); L.position.set(0, 60, 0); g.add(L); this.lights.push(L);
+    const tex = canvasTex(256, 256, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,190,90,0.75)'); gr.addColorStop(0.3, 'rgba(255,110,30,0.35)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }, false);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, opacity: 0.35 });
+    this.halo = new THREE.Sprite(mat); this.halo.scale.set(200, 110, 1); this.halo.position.y = 40; g.add(this.halo);
+    // les foyers (bâtiments en feu) + la fumée noire qui monte
+    this.fires = []; for (let i = 0; i < 7; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.scale.set(28, 34, 1); s.position.set(Math.sin(i * 2.6) * 45, 10, Math.cos(i * 1.9) * 40); g.add(s); this.fires.push(s); }
+    const cv = canvasTex(128, 128, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(30,22,20,0.85)'); gr.addColorStop(1, 'rgba(30,22,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }, false);
+    this.smoke = []; for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cv, transparent: true, depthWrite: false, opacity: 0.7 })); const k = 45 + i * 9; s.scale.set(k, k, 1); s.position.set(Math.sin(i * 2.1) * 25, 25 + i * 14, Math.cos(i * 1.7) * 20); g.add(s); this.smoke.push(s); }
+    const L = new THREE.PointLight(0xff6a20, 0, 280, 2); L.position.set(0, 40, 0); g.add(L); this.lights.push(L);
     g.visible = false;
   },
-  on(v) { this.build(); this.g.visible = v; for (const L of this.lights) L.intensity = v ? 260 : 0; },
+  on(v) { this.build(); this.g.visible = v; for (const L of this.lights) L.intensity = v ? 80 : 0; },
   tick(dt) {
     const D = KujD(); const want = !!(D && D.ph >= 23 && D.ph < 30 && !G.set && !G.inside); if (!this.g && !want) return; this.build(); if (this.g.visible !== want) this.on(want); if (!want) return;
-    this.t += dt; const f = 1 + Math.sin(this.t * 7) * 0.08 + Math.sin(this.t * 13.3) * 0.05; this.core.scale.set(160 * f, 120 * f, 1); this.lights[0].intensity = 240 * f;
-    this.smoke.forEach((s, i) => { s.rotation.y += dt * (0.05 + i * 0.01); s.scale.x = s.scale.z = 1 + Math.sin(this.t * 0.6 + i) * 0.08; });
+    this.t += dt; const f = 1 + Math.sin(this.t * 7) * 0.08 + Math.sin(this.t * 13.3) * 0.05; this.lights[0].intensity = 80 * f;
+    this.fires.forEach((s, i) => { const k = 1 + Math.sin(this.t * (6 + i) + i) * 0.15; s.scale.set(28 * k, 34 * k, 1); });
+    this.smoke.forEach((s, i) => { s.position.y = 25 + ((i * 14 + this.t * 6) % 126); s.material.opacity = 0.7 * (1 - (s.position.y - 25) / 140); });
   },
 };
 
@@ -14027,7 +14028,7 @@ const KujBoom = {
     if (!G.set && !G.inside && !player.vehicle) {
       const c = KujGlow.g.position, px = player.x, pz = player.z, h = Math.atan2(c.x - px, c.z - pz), bx = px - Math.sin(h) * 6, bz = pz - Math.cos(h) * 6;
       player.vx = player.vz = 0; player.h = h;
-      setTimeout(() => { try { Cutscene.play([{ from: [bx, 3, bz], to: [bx - Math.sin(h) * 4, 34, bz - Math.cos(h) * 4], look: [c.x, 55, c.z], dur: 5.5 }], { x: 0, z: 0 }, () => { }); } catch (e) { } }, 250);
+      setTimeout(() => { try { Cutscene.play([{ from: [bx, 55, bz], to: [bx - Math.sin(h) * 10, 75, bz - Math.cos(h) * 10], look: [c.x, 35, c.z], dur: 5.5 }], { x: 0, z: 0 }, () => { }); } catch (e) { } }, 250);
     }
     setTimeout(() => HUD.big('BOOM', G.inside ? 'Les vitres tremblent. Dehors, le ciel est orange…' : 'Une lueur orange monte au-dessus de Venice…', 3.6, '#ff8a2a'), 900);
     setTimeout(() => { Phone.text('Josephsson', 'Viens. Viens vite.'); notify('📱 Josephsson : Viens. Viens vite.', '#ff2d55'); }, 4200);
