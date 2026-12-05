@@ -14053,7 +14053,7 @@ const KujArrive = {
       const j0 = side(9, -6); S.jo = c3npc(j0.x, j0.z, JO_LOOK, h); S.joTo = side(1.4, 0.6);
       const v0 = side(-2.5, 9); S.vip = c3npc(v0.x, v0.z, VIPER_L(), h + Math.PI); const g0 = side(-4.2, 10.5); S.garde = c3npc(g0.x, g0.z, VIPER_L(), h + Math.PI);
     };
-    const wide = () => { const c = S.c, h = S.h; return { from: [player.x - Math.sin(h) * 5 + Math.cos(h) * 3, 7, player.z - Math.cos(h) * 5 - Math.sin(h) * 3], to: [player.x - Math.sin(h) * 3, 9, player.z - Math.cos(h) * 3], look: [c.x, 14, c.z], dur: 99 }; };
+    const wide = () => { const c = S.c, h = S.h; return { from: [player.x - Math.sin(h) * 14, 22, player.z - Math.cos(h) * 14], to: [player.x - Math.sin(h) * 10, 24, player.z - Math.cos(h) * 10], look: [c.x, 10, c.z], dur: 99 }; };
     const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
     return {
       title: 'La nuit de Kujota', kind: 'story', lock: true, noCrime: true, steps: [
