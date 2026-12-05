@@ -12241,7 +12241,7 @@ const Poker = {
     this.on = true; this.P = players.map(p => Object.assign({ cards: [], bet: 0, total: 0, folded: false, allIn: false, out: false, last: '' }, p));
     this.o = o; this.hand = 0; this.dealer = -1; this.result = null; this.wait = 0.8; this.phase = 'next'; this.buildUI(); this.render();
   },
-  stop() { this.on = false; if (this.ui) this.ui.style.display = 'none'; G.freeze = false; },
+  stop() { this.on = false; document.body.classList.remove('pk-on'); if (this.ui) this.ui.style.display = 'none'; G.freeze = false; },
   blinds() { const L = [[10, 20], [20, 40], [40, 80], [75, 150], [125, 250], [200, 400], [400, 800]]; return L[Math.min(L.length - 1, Math.floor((this.hand - 1) / 5))]; },
   alive() { return this.P.filter(p => !p.out); },
   nextSeat(i, f = p => !p.out) { const n = this.P.length; for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (f(this.P[j])) return j; } return -1; },
@@ -12336,7 +12336,18 @@ const Poker = {
     if (toCall >= p.stack * 0.6 && eq < 0.5 - per.t * 0.1) return this.act(p, 'fold');
     return this.act(p, 'call');
   },
+  // chaque étiquette suit la tête de son joueur à l'écran (sinon les noms ne tombent pas sur les bons persos)
+  place() {
+    const el = this.ui; if (!el || !this.on || typeof camera === 'undefined') return; const v = new THREE.Vector3();
+    for (const d of el.querySelectorAll('.seat[data-i]')) {
+      const p = this.P[+d.dataset.i]; if (!p || p.human) continue; const q = p.ped; if (!q || !q.model || !q.model.root) continue;
+      const r = q.model.root.position; v.set(r.x, r.y + 2.05, r.z); camera.updateMatrixWorld(); v.project(camera);
+      if (v.z > 1) continue; const x = Math.max(9, Math.min(91, (v.x + 1) * 50)), y = Math.max(9, Math.min(72, (1 - v.y) * 50));
+      d.style.left = x + '%'; d.style.top = y + '%'; d.style.transform = 'translate(-50%,-100%)';
+    }
+  },
   update(dt) {
+    if (this.on) { this._pl = (this._pl || 0) + dt; if (this._pl > 0.25) { this._pl = 0; try { this.place(); } catch (e) { } } }
     if (!this.on) return; if ((this.wait -= dt) > 0) return;
     if (this.phase === 'next') return this.newHand();
     if (this.phase === 'show') { this.phase = 'next'; this.wait = 0.4; return; }
@@ -12352,6 +12363,8 @@ const Poker = {
   buildUI() {
     if (this.ui) { this.ui.style.display = 'block'; return; }
     const css = document.createElement('style'); css.textContent = `
+#poker #pkme{left:50%;top:auto;bottom:calc(var(--pkb,74px) + 8px);transform:translateX(-50%);padding:6px 12px;border-color:rgba(255,210,63,.55)}
+body.pk-on #hud,body.pk-on #touchui,body.pk-on #weapon,body.pk-on #crosshair{display:none!important}
 #poker{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:system-ui;color:#fff}
 #poker .tbl{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(330px,52vh);border-radius:50%/48%;background:radial-gradient(ellipse at center,rgba(20,110,60,.55),rgba(8,50,28,.55));border:6px solid rgba(90,50,20,.75);box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #poker .seat{position:absolute;transform:translate(-50%,-50%);min-width:118px;padding:6px 8px;border-radius:12px;background:rgba(10,10,16,.82);border:2px solid rgba(255,255,255,.18);text-align:center;font-size:12px;pointer-events:none}
@@ -12387,12 +12400,12 @@ const Poker = {
     this.P.forEach((p, i) => {
       const [x, y] = pos[i] || [50, 50], show = p.human || p.show || (this.phase === 'won' || this.phase === 'lost');
       const cards = p.cards.length && !p.out ? `<div class="cards">${p.cards.map(c => this.card(c, !show)).join('')}</div>` : '';
-      h += `<div class="seat ${this.turn === i && this.phase === 'bet' ? 'turn' : ''} ${p.out ? 'out' : p.folded ? 'fold' : ''}" style="left:${x}%;top:${y}%">${this.dealer === i ? '<div class="bt">D</div>' : ''}<b>${p.name}</b><div class="st">${p.stack} $${p.bet ? ' · mise ' + p.bet : ''}</div><div class="la">${p.last || ''}</div>${p.human ? '' : cards}</div>`;
+      h += `<div data-i="${i}" class="seat ${this.turn === i && this.phase === 'bet' ? 'turn' : ''} ${p.out ? 'out' : p.folded ? 'fold' : ''}" style="${p.human ? '' : `left:${x}%;top:${y}%`}"${p.human ? ' id="pkme"' : ''}>${this.dealer === i ? '<div class="bt">D</div>' : ''}<b>${p.name}</b><div class="st">${p.stack} $${p.bet ? ' · mise ' + p.bet : ''}</div><div class="la">${p.last || ''}</div>${p.human ? `<div class="cards big">${p.cards.map(c => this.card(c)).join('')}</div>` : cards}</div>`;
     });
     const me = this.P.find(p => p.human);
     h += `<div class="mid"><div class="cards big">${(this.board || []).map(c => this.card(c)).join('')}${'<div class="cd" style="opacity:.15"></div>'.repeat(5 - (this.board || []).length)}</div><div class="pot">Pot : ${this.pot()} $</div></div>`;
     h += `<div class="log">${this.log.map(t => '<div>' + t + '</div>').join('')}</div>`;
-    let bar = `<div class="cards big">${me.cards.map(c => this.card(c)).join('')}</div>`;
+    let bar = '';
     if (this.phase === 'bet' && this.P[this.turn] === me) {
       const toCall = this.curBet - me.bet, minTo = Math.min(me.bet + me.stack, this.curBet + this.minRaise), maxTo = me.bet + me.stack;
       if (this.raiseVal == null || this.raiseVal < minTo || this.raiseVal > maxTo) this.raiseVal = minTo;
@@ -12405,7 +12418,8 @@ const Poker = {
     h += `<div class="bar">${bar}</div>`;
     if (this.phase === 'won') h += `<div class="end"><h2>🏆 TU AS GAGNÉ LA PARTIE</h2><p>Tous les jetons sont à toi.</p><button data-pk="end" style="padding:10px 20px;border-radius:10px;border:0;background:#ffd23f;font-weight:900;cursor:pointer">Continuer</button></div>`;
     if (this.phase === 'lost') h += `<div class="end"><h2 style="color:#ff6b6b">À SEC</h2><p>${this.o.loseText || 'Tu as perdu tous tes jetons.'}</p><button data-pk="retry" style="padding:10px 20px;border-radius:10px;border:0;background:#ffd23f;font-weight:900;cursor:pointer">${this.o.retryText || 'Rejouer'}</button></div>`;
-    el.innerHTML = h;
+    el.innerHTML = h; document.body.classList.add('pk-on'); this.place();
+    const br = el.querySelector('.bar'); if (br) el.style.setProperty('--pkb', (br.offsetHeight + 10) + 'px');
   },
   click(a) {
     const me = this.P.find(p => p.human);
