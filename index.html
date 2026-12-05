@@ -13838,6 +13838,36 @@ STEPS.vfight = {
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 18) { const msg = D.ph === 18 ? '(Josephsson) Devant Ink Kujota. Je t\'attends.' : 'Les Vipers veulent voir Guido. Seul, sans flingue.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">La bande</div><div class="psms">${msg}</div></div>`, () => { }); } return _po.call(this, view); }; }
 { const _wu = Weather._update; Weather._update = function (dt) { const r = _wu.call(this, dt); if (Depot.root && Depot.root.visible && this.pts) this.pts.visible = false; return r; }; }
 Object.assign(window.__game, { VipMission, Depot, RoadPath });
+// ==== 34_datalog.js ====
+// =====================================================================
+//  DATA LOG plus fiable : les serveurs publics (MQTT) effacent parfois leurs
+//  messages gardés → un joueur « disparaissait » de la liste.
+//  Maintenant : on écoute les deux serveurs en même temps et on garde en mémoire
+//  (sur cet appareil) tous les joueurs déjà vus. Un joueur ne disparaît plus.
+// =====================================================================
+{
+  const KEY = 'dxa-dlog-cache';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const keep = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { } };
+  const merge = (list, r) => { const o = list[r.id]; if (!o || (r.last || 0) >= (o.last || 0) || (r.play || 0) > (o.play || 0)) list[r.id] = Object.assign({}, o || {}, r, { play: Math.max(r.play || 0, (o && o.play) || 0), sess: Math.max(r.sess || 0, (o && o.sess) || 0), first: Math.min(r.first || Infinity, (o && o.first) || Infinity) }); };
+  DataLog.list = Object.assign(load(), DataLog.list || {});
+  DataLog.open = async function () {
+    this.render(true);
+    const lib = await Cloud.mqtt().catch(() => null);
+    if (lib) {
+      this.subs = this.subs || [];
+      Cloud.BROKERS.forEach((u, i) => {
+        const old = this.subs[i]; if (old && (old.connected || old.reconnecting)) return; if (old) { try { old.end(true); } catch (e) { } }
+        const c = lib.connect(u, { reconnectPeriod: 5000, connectTimeout: 8000, clientId: 'sda_' + Math.random().toString(36).slice(2, 10) });
+        c.on('connect', () => c.subscribe(Presence.BASE + '+', { qos: 1 }));
+        c.on('message', (t, p) => { try { const r = JSON.parse(new TextDecoder().decode(p)); if (r && r.id) { merge(this.list, r); keep(this.list); } } catch (e) { } if ($('dlog')) this.render(); });
+        this.subs[i] = c;
+      });
+      this.sub = this.subs[0];
+    }
+    clearInterval(this.iv); this.iv = setInterval(() => { if ($('panel').classList.contains('hidden') || !$('dlog')) { clearInterval(this.iv); return; } this.render(); }, 3000);
+  };
+}
 </script>
 </body>
 </html>
