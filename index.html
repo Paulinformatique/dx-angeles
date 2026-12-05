@@ -13982,6 +13982,77 @@ const LoyerTrig = { t: 0, tick(dt) {
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 20 && D.ph <= 22) { const msg = D.ph === 20 ? 'Réunion à la planque. Histoire d\'argent.' : D.ph === 21 ? '30 000 chacun. Ramène ta part à la planque.' : 'Loyer payé. Repos.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Guido</div><div class="psms"><b>Guido :</b> ${msg}</div></div>`, () => { }); } return _po.call(this, view); }; }
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { LoyerTrig.tick(dt); } catch (e) { if (!Loyer.err) { Loyer.err = true; console.error('loyer', e); } } }; }
 Object.assign(window.__game, { Loyer, LoyerTrig });
+// ==== 36_kujota.js ====
+// =====================================================================
+//  LA NUIT DE KUJOTA — étape 1 : le BOOM
+//  ph 22 : deux jours de jeu après le loyer, en pleine nuit : BOOM.
+//          L'écran tremble, une lueur orange monte au-dessus de Venice.
+//          SMS de Josephsson : « Viens. Viens vite. »                    → ph 23
+//  ph 23 : fonce à Kujota (la suite se construit étape par étape)
+// =====================================================================
+const KujD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const KUJ = { lat: 33.9868, lon: -118.4722 };
+
+// la lueur de l'incendie, visible de loin (au-dessus de Kujota)
+const KujGlow = {
+  g: null, lights: [], t: 0,
+  build() {
+    if (this.g) return; const c = ll2w(KUJ.lat, KUJ.lon); const g = new THREE.Group(); g.position.set(c.x, GROUND_Y, c.z); scene.add(g); this.g = g;
+    const tex = canvasTex(256, 256, (x, w, h) => { const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,190,90,0.95)'); gr.addColorStop(0.35, 'rgba(255,110,30,0.55)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }, false);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+    this.halo = new THREE.Sprite(mat); this.halo.scale.set(420, 260, 1); this.halo.position.y = 70; g.add(this.halo);
+    this.core = new THREE.Sprite(mat.clone()); this.core.scale.set(160, 120, 1); this.core.position.y = 25; g.add(this.core);
+    // des colonnes de fumée sombres
+    const smoke = new THREE.MeshBasicMaterial({ color: 0x1a1210, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
+    this.smoke = []; for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(14 + i * 3, 4, 140, 10, 1, true), smoke); s.position.set((i - 2) * 30, 85, (i % 2) * 24 - 12); g.add(s); this.smoke.push(s); }
+    const L = new THREE.PointLight(0xff6a20, 0, 900, 1.2); L.position.set(0, 60, 0); g.add(L); this.lights.push(L);
+    g.visible = false;
+  },
+  on(v) { this.build(); this.g.visible = v; for (const L of this.lights) L.intensity = v ? 260 : 0; },
+  tick(dt) {
+    const D = KujD(); const want = !!(D && D.ph >= 23 && D.ph < 30 && !G.set && !G.inside); if (!this.g && !want) return; this.build(); if (this.g.visible !== want) this.on(want); if (!want) return;
+    this.t += dt; const f = 1 + Math.sin(this.t * 7) * 0.08 + Math.sin(this.t * 13.3) * 0.05; this.core.scale.set(160 * f, 120 * f, 1); this.lights[0].intensity = 240 * f;
+    this.smoke.forEach((s, i) => { s.rotation.y += dt * (0.05 + i * 0.01); s.scale.x = s.scale.z = 1 + Math.sin(this.t * 0.6 + i) * 0.08; });
+  },
+};
+
+const KujBoom = {
+  fire() {
+    const D = KujD(); if (!D) return; D.ph = 23; D.boomAt = Math.floor(gameDays); persist();
+    Audio.play('explosion', 1); setTimeout(() => Audio.play('explosion', 0.7), 350); setTimeout(() => Audio.play('crash', 0.5), 700);
+    Cam.shake = Math.max(Cam.shake || 0, 1.6); let n = 0; const iv = setInterval(() => { Cam.shake = Math.max(Cam.shake || 0, 1.2 - n * 0.08); if (++n > 14) clearInterval(iv); }, 100);
+    const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;z-index:44;pointer-events:none;background:radial-gradient(ellipse at 50% 60%,rgba(255,170,80,.75),rgba(255,80,20,.35) 45%,rgba(0,0,0,0) 75%);transition:opacity 2.4s'; document.body.appendChild(fl); requestAnimationFrame(() => setTimeout(() => { fl.style.opacity = 0; }, 120)); setTimeout(() => fl.remove(), 2700);
+    KujGlow.on(!G.set && !G.inside);
+    setTimeout(() => HUD.big('BOOM', G.inside ? 'Les vitres tremblent. Dehors, le ciel est orange…' : 'Une lueur orange monte au-dessus de Venice…', 3.6, '#ff8a2a'), 900);
+    setTimeout(() => { Phone.text('Josephsson', 'Viens. Viens vite.'); notify('📱 Josephsson : Viens. Viens vite.', '#ff2d55'); }, 4200);
+    setTimeout(() => { Phone.text('Josephsson', 'Kujota brûle. Le QG des Vipers. Tout.'); }, 9000);
+  },
+};
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 22) {
+    const left = (D.boomDay || 0) - Math.floor(gameDays), night = timeOfDay >= 22 || timeOfDay < 4;
+    Story.setObj(left > 0 ? 'Le loyer est payé. Profite du calme… (' + left + ' jour' + (left > 1 ? 's' : '') + ')' : 'Le loyer est payé. Profite du calme…');
+    if (left <= 0 && night && !G.set && !Missions.active && !Cutscene.active) KujBoom.fire();
+    return;
+  }
+  if (D.ph === 23) {
+    const c = ll2w(KUJ.lat, KUJ.lon), d = Math.hypot(player.x - c.x, player.z - c.z);
+    Story.setObj('<b>Kujota brûle.</b> Fonce rejoindre Josephsson ! (' + Math.round(d) + ' m)', c);
+    if (d < 70 && !D.kujArr) { D.kujArr = true; persist(); HUD.big('LA NUIT DE KUJOTA', 'À suivre… (la suite arrive bientôt)', 4.5, '#ff8a2a'); }
+    return;
+  }
+  return _gl(dt, D);
+}; }
+// dormir ne saute pas la nuit du BOOM : si c'est le bon jour, on te réveille en pleine nuit
+{ const _hs = House.sleep; House.sleep = function () {
+  const D = KujD(); const r = _hs.apply(this, arguments);
+  if (D && D.ph === 22 && Math.floor(gameDays) + 1 >= (D.boomDay || 1e9)) setTimeout(() => { if (D.ph === 22 && Math.floor(gameDays) >= D.boomDay) { timeOfDay = 2.5; KujBoom.fire(); } }, 4200);
+  return r;
+}; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { KujGlow.tick(dt); } catch (e) { if (!KujGlow.err) { KujGlow.err = true; console.error('kujota', e); } } }; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph === 23) return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Josephsson</div><div class="psms"><b>Josephsson :</b> Viens. Viens vite.</div></div>`, () => { }); return _po.call(this, view); }; }
+Object.assign(window.__game, { KujBoom, KujGlow });
 </script>
 </body>
 </html>
