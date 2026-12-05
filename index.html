@@ -12736,7 +12736,7 @@ const PacoHome = {
   },
   def() {
     const q = this.q;
-    return { title: 'Paco', kind: 'story', lock: true, noCrime: true, steps: [
+    return { title: 'Paco', kind: 'story', silent: true, lock: true, noCrime: true, steps: [
       { type: 'fn', fn: () => { player.anim = null; player.lock = null; face(q, player.x, player.z); face(player, q.x, q.z); } },
       { type: 'c3cine', beats: () => [
         { shot: () => C3.two(q, player, { d: 2.4 }), min: 1, lines: [SAY('paco', 'Le zig ! Je t\'attendais.'), SAY('paco', 'J\'ai pas fermé l\'œil. Ce que Kowalski a balancé…')] },
@@ -13119,7 +13119,7 @@ STEPS.c3sewer = {
 const MeetMission = {
   def() {
     return {
-      title: 'La réunion', kind: 'story', lock: true, noCrime: true, allowIn: false, steps: [
+      title: 'La réunion', kind: 'story', silent: true, lock: true, noCrime: true, allowIn: false, steps: [
         { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.anim = null; player.lock = null; try { if (Combat.drawn) c3toggleGun(); } catch (e) { } } },
         { type: 'c3cine', beats: () => Meet.beats() },
         { type: 'c3sewer' },
@@ -13421,7 +13421,7 @@ const Rebel = {
   clear() { const E = this.E || {}; for (const k of ['guido', 'paco', 'ra', 'thor', 'jo']) if (E[k] && !E[k].removed) E[k].remove(); this.E = null; this.hands = []; this.C = null; },
   def() {
     return {
-      title: 'La rébellion', kind: 'story', lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
+      title: 'La rébellion', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
       onComplete: () => { const D = Ch2.D; D.ph = 15; persist(); Room.fade(() => { this.clear(); Planque.spawnCrew(); }); setTimeout(() => HUD.big('L\'APPARTEMENT DE LOUCA', 'Le DX surveille l\'immeuble. Trouve le carnet.', 5, '#ff2d55'), 1600); },
       onFail: () => { Cine.kill(); this.clear(); },
     };
@@ -13559,7 +13559,7 @@ const Carnet = {
   clear() { const E = this.E || {}; for (const k of ['guido', 'paco', 'ra', 'jo']) if (E[k] && !E[k].removed) E[k].remove(); this.E = null; },
   def() {
     return {
-      title: 'Le carnet', kind: 'story', lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
+      title: 'Le carnet', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
       onComplete: () => { const D = Ch2.D; D.ph = 17; D.thorDead = true; persist(); Room.fade(() => { this.clear(); Planque.spawnCrew(); }); setTimeout(() => HUD.big('THORFUN EST MORT', 'Kujota ne brûlera pas.', 5, '#ff2d55'), 1600); },
       onFail: () => { Cine.kill(); this.clear(); },
     };
@@ -13923,7 +13923,7 @@ const Loyer = {
   },
   def(kind) {
     return {
-      title: kind === 'pay' ? 'Le loyer' : 'Trente mille', kind: 'story', lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => kind === 'pay' ? this.pay() : this.intro() }],
+      title: kind === 'pay' ? 'Le loyer' : 'Trente mille', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => kind === 'pay' ? this.pay() : this.intro() }],
       onComplete: () => {
         const D = Ch2.D;
         if (kind === 'pay') { D.ph = 22; D.boomDay = Math.floor(gameDays) + 2; persist(); setTimeout(() => HUD.big('LE LOYER EST PAYÉ', 'Deux jours de calme… peut-être.', 4.5, '#ffd23f'), 1600); }
@@ -14010,6 +14010,10 @@ const KujGlow = {
   on(v) { this.build(); this.g.visible = v; for (const L of this.lights) L.intensity = v ? 80 : 0; },
   tick(dt) {
     const D = KujD(); const want = !!(D && D.ph >= 23 && D.ph < 30 && !G.set && !G.inside); if (!this.g && !want) return; this.build(); if (this.g.visible !== want) this.on(want); if (!want) return;
+    // dans le feu : 1 PV toutes les 5 s · pas de police à Kujota cette nuit
+    this.ft = (this.ft || 0) + dt; this.pt = (this.pt || 0) + dt;
+    if (this.ft >= 5) { this.ft = 0; const gp = this.g.position; for (const f of this.fires) { if (Math.hypot(player.x - (gp.x + f.position.x), player.z - (gp.z + f.position.z)) < 11) { try { hurtPlayer(1, 'feu'); } catch (e) { player.hp -= 1; } notifyOnce('kujfire', '🔥 Tu es dans le feu ! (−1 PV toutes les 5 s)', 6); break; } } }
+    if (this.pt >= 1) { this.pt = 0; const gp = this.g.position; if (Wanted.stars && Math.hypot(player.x - gp.x, player.z - gp.z) < 450) { try { clearWanted(); } catch (e) { } notifyOnce('kujcops', 'Cette nuit, la police n\'ose pas entrer dans Kujota.', 10); } }
     this.t += dt; const f = 1 + Math.sin(this.t * 7) * 0.08 + Math.sin(this.t * 13.3) * 0.05; this.lights[0].intensity = 80 * f;
     this.fires.forEach((s, i) => { const k = 1 + Math.sin(this.t * (6 + i) + i) * 0.15; s.scale.set(28 * k, 34 * k, 1); });
     this.smoke.forEach((s, i) => { s.position.y = 25 + ((i * 14 + this.t * 6) % 126); s.material.opacity = 0.7 * (1 - (s.position.y - 25) / 140); });
@@ -14056,7 +14060,7 @@ const KujArrive = {
     const wide = () => { const c = S.c, h = S.h; return { from: [player.x - Math.sin(h) * 14, 22, player.z - Math.cos(h) * 14], to: [player.x - Math.sin(h) * 10, 24, player.z - Math.cos(h) * 10], look: [c.x, 10, c.z], dur: 99 }; };
     const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
     return {
-      title: 'La nuit de Kujota', kind: 'story', lock: true, noCrime: true, steps: [
+      title: 'La nuit de Kujota', kind: 'story', silent: true, lock: true, noCrime: true, steps: [
         { type: 'c3cine', beats: () => [
           { shot: () => { setup(); return wide(); }, min: 4, lines: [L('', '<i>Kujota. Le QG des Vipers est en flammes. Deux, trois immeubles autour brûlent aussi.</i>', { dur: 3.2 }), L('', '<i>Des sirènes au loin. Elles n\'approchent pas.</i>', { dur: 2.2 })] },
           { shot: () => C3.two(player, S.jo, { d: 3, h: 1.6, lh: 1.4 }), min: 2.6, tick: (dt) => { if (S.joTo && S.jo.moveTo(S.joTo.x, S.joTo.z, 5, dt) < 0.4) { S.jo.vx = S.jo.vz = 0; face(S.jo, player.x, player.z); S.joTo = null; } }, lines: [L('', '<i>Josephsson arrive en courant, le visage noir de suie.</i>', { dur: 2.4 })] },
@@ -14099,6 +14103,8 @@ const KujArrive = {
 }; }
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { KujGlow.tick(dt); } catch (e) { if (!KujGlow.err) { KujGlow.err = true; console.error('kujota', e); } } }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph === 23) return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Josephsson</div><div class="psms"><b>Josephsson :</b> Viens. Viens vite.</div></div>`, () => { }); return _po.call(this, view); }; }
+// les missions purement « histoire » au milieu d'un arc n'affichent pas « MISSION RÉUSSIE »
+{ const _c = Missions.complete; Missions.complete = function () { const A = this.active; if (A && A.def && A.def.silent) { this.cleanup(); if (A.def.id) { save.story.done[A.def.id] = true; persist(); } A.def.onComplete && A.def.onComplete(A); return; } return _c.apply(this, arguments); }; }
 Object.assign(window.__game, { KujBoom, KujGlow, KujArrive });
 </script>
 </body>
