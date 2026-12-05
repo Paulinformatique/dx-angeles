@@ -14009,14 +14009,18 @@ const KujGlow = {
   },
   on(v) { this.build(); this.g.visible = v; for (const L of this.lights) L.intensity = v ? 80 : 0; },
   tick(dt) {
-    const D = KujD(); const want = !!(D && D.ph >= 23 && D.ph < 30 && !G.set && !G.inside); if (!this.g && !want) return; this.build(); if (this.g.visible !== want) this.on(want); if (!want) return;
+    const D = KujD();
+    // le feu : plein pot (ph 23-24), les pompiers passent (ph 25 : ça baisse), éteint après El Muchacho (ph ≥ 27)
+    if (D && D.ph >= 27 && !D.fireOut) { this.outT = (this.outT || 0) + dt; if (this.outT > 25) { D.fireOut = true; persist(); } }
+    const K = !D ? 0 : D.ph >= 27 ? (D.fireOut ? 0 : Math.max(0, 1 - (this.outT || 0) / 25) * 0.6) : D.ph >= 25 ? 0.6 : 1; this.K = K;
+    const want = !!(D && D.ph >= 23 && K > 0.01 && !G.set && !G.inside); if (!this.g && !want) return; this.build(); if (this.g.visible !== want) this.on(want); if (!want) return;
     // dans le feu : 1 PV toutes les 5 s · pas de police à Kujota cette nuit
     this.ft = (this.ft || 0) + dt; this.pt = (this.pt || 0) + dt;
-    if (this.ft >= 5) { this.ft = 0; const gp = this.g.position; for (const f of this.fires) { if (Math.hypot(player.x - (gp.x + f.position.x), player.z - (gp.z + f.position.z)) < 11) { try { hurtPlayer(1, 'feu'); } catch (e) { player.hp -= 1; } notifyOnce('kujfire', '🔥 Tu es dans le feu ! (−1 PV toutes les 5 s)', 6); break; } } }
+    if (this.ft >= 5 && K > 0.3) { this.ft = 0; const gp = this.g.position; for (const f of this.fires) { if (Math.hypot(player.x - (gp.x + f.position.x), player.z - (gp.z + f.position.z)) < 11) { try { hurtPlayer(1, 'feu'); } catch (e) { player.hp -= 1; } notifyOnce('kujfire', '🔥 Tu es dans le feu ! (−1 PV toutes les 5 s)', 6); break; } } }
     if (this.pt >= 1) { this.pt = 0; const gp = this.g.position; if (Wanted.stars && Math.hypot(player.x - gp.x, player.z - gp.z) < 450) { try { clearWanted(); } catch (e) { } notifyOnce('kujcops', 'Cette nuit, la police n\'ose pas entrer dans Kujota.', 10); } }
-    this.t += dt; const f = 1 + Math.sin(this.t * 7) * 0.08 + Math.sin(this.t * 13.3) * 0.05; this.lights[0].intensity = 80 * f;
-    this.fires.forEach((s, i) => { const k = 1 + Math.sin(this.t * (6 + i) + i) * 0.15; s.scale.set(28 * k, 34 * k, 1); });
-    this.smoke.forEach((s, i) => { s.position.y = 25 + ((i * 14 + this.t * 6) % 126); s.material.opacity = 0.7 * (1 - (s.position.y - 25) / 140); });
+    this.t += dt; const f = 1 + Math.sin(this.t * 7) * 0.08 + Math.sin(this.t * 13.3) * 0.05; this.lights[0].intensity = 80 * f * K; this.halo.material.opacity = 0.35 * K;
+    this.fires.forEach((s, i) => { const k = (1 + Math.sin(this.t * (6 + i) + i) * 0.15) * (0.25 + 0.75 * K) * (K < 0.05 ? 0 : 1); s.scale.set(28 * k, 34 * k, 1); });
+    this.smoke.forEach((s, i) => { s.position.y = 25 + ((i * 14 + this.t * 6) % 126); s.material.opacity = 0.7 * (0.3 + 0.7 * K) * (1 - (s.position.y - 25) / 140); });
   },
 };
 
@@ -14043,6 +14047,35 @@ const KujBoom = {
     setTimeout(() => { Phone.text('Josephsson', 'Kujota brûle. Le QG des Vipers. Tout.'); }, 9000);
   },
 };
+
+// un point dans la rue, à découvert, que le joueur VOIT (pas derrière un immeuble)
+function kujSpot(r0, r1) {
+  let best = null;
+  for (let t = 0; t < 40; t++) { const w = walkSpot(player.x, player.z, r0, r1 + t); if (!w) continue; const f = losFrac(player.x, player.z, w.x, w.z); if (f >= 0.999) return w; if (!best || f > best.f) best = { x: w.x, z: w.z, f }; }
+  if (best && best.f > 0.3) { const k = best.f * 0.85; return { x: player.x + (best.x - player.x) * k, z: player.z + (best.z - player.z) * k }; }
+  return null;
+}
+function kujAround(C, i) {
+  for (let t = 0; t < 12; t++) { const a = i * 2.4 + t * 0.9, r = i ? 1.6 + (i % 3) * 0.9 + t * 0.3 : 0; const p = { x: C.x + Math.sin(a) * r, z: C.z + Math.cos(a) * r }; if (!collideCircle({ x: p.x, z: p.z }, 0.45, true) && los(C.x, C.z, p.x, p.z) && !(House.insideBuilding && House.insideBuilding(p.x, p.z))) return p; }
+  return { x: C.x, z: C.z };
+}
+// les PNJ qui se battent contournent les murs au lieu de pousser dedans
+{ const _mt = Ped.prototype.moveTo; Ped.prototype.moveTo = function (tx, tz, sp, dt) {
+  if (!(this.nav || this.state === 'fight') || this.inCar) return _mt.call(this, tx, tz, sp, dt);
+  const d = Math.hypot(tx - this.x, tz - this.z); if (d < 1.6) { this._nv && (this._nv.wp = null); return _mt.call(this, tx, tz, sp, dt); }
+  const N = this._nv || (this._nv = { t: 0, wp: null, side: 0 });
+  if ((N.t -= dt) <= 0) {
+    N.t = 0.3;
+    if (los(this.x, this.z, tx, tz)) { N.wp = null; N.side = 0; }
+    else {
+      const a0 = Math.atan2(tx - this.x, tz - this.z); N.wp = null;
+      const sides = N.side ? [N.side, -N.side] : ((this.x * 7 + this.z * 3) % 2 > 1 ? [1, -1] : [-1, 1]);
+      out: for (let k = 1; k <= 7; k++) for (const sg of sides) { const a = a0 + sg * k * 0.42, px = this.x + Math.sin(a) * 3.2, pz = this.z + Math.cos(a) * 3.2; if (losFrac(this.x, this.z, px, pz) >= 0.999 && !collideCircle({ x: px, z: pz }, 0.4, true)) { N.wp = { x: this.x + Math.sin(a) * 2.6, z: this.z + Math.cos(a) * 2.6 }; N.side = sg; break out; } }
+    }
+  }
+  if (N.wp) { if (_mt.call(this, N.wp.x, N.wp.z, sp, dt) < 0.5) N.t = 0; return d; }
+  return _mt.call(this, tx, tz, sp, dt);
+}; }
 
 // ---------- étape 2 : l'arrivée à Kujota ----------
 const KujArrive = {
@@ -14102,7 +14135,8 @@ STEPS.kwave = {
   },
   spawn(S) {
     const n = [4, 5, 6][S.wave], f = 22 + S.wave * 18; S.dx = [];
-    for (let i = 0; i < n; i++) { const p = S.near((i - (n - 1) / 2) * 2.4, f + (i % 2) * 2); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 85 + S.wave * 15; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i % 3 === 0 ? null : S.allies[i % S.allies.length]; S.dx.push(q); }
+    const C0 = kujSpot(f - 6, f + 14) || S.near(0, f);
+    for (let i = 0; i < n; i++) { const p = kujAround(C0, i); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 85 + S.wave * 15; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i % 3 === 0 ? null : S.allies[i % S.allies.length]; S.dx.push(q); }
     Audio.play('blip', 0.5); HUD.big('VAGUE ' + (S.wave + 1) + ' / 3', ['Les costards rouges bloquent la rue', 'Ils arrivent de partout', 'La dernière barricade'][S.wave], 2.4, '#ff2d55');
     Subs.say([SAY(S.wave === 1 ? 'viperP' : 'josephy', [ 'Là-bas ! Ils bloquent le carrefour !', 'Encore eux ! Tenez bon !', 'La dernière ! Après, les pompiers passent !'][S.wave], { dur: 2.2 })]);
   },
@@ -14150,7 +14184,206 @@ STEPS.kwave = {
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph === 23) return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Josephsson</div><div class="psms"><b>Josephsson :</b> Viens. Viens vite.</div></div>`, () => { }); return _po.call(this, view); }; }
 // les missions purement « histoire » au milieu d'un arc n'affichent pas « MISSION RÉUSSIE »
 { const _c = Missions.complete; Missions.complete = function () { const A = this.active; if (A && A.def && A.def.silent) { this.cleanup(); if (A.def.id) { save.story.done[A.def.id] = true; persist(); } A.def.onComplete && A.def.onComplete(A); return; } return _c.apply(this, arguments); }; }
+// cette nuit-là, le chef des Vipers ne te file pas de petits boulots
+{ const _gm = Gangs.mission.bind(Gangs); Gangs.mission = function (g) {
+  const D = KujD(); if (D && D.ph >= 23 && D.ph < 27) { notify(g.id === 'vipers' ? '« Pas maintenant ! Kujota brûle, mes gars sont encore dedans ! »' : '« Pas ce soir, mec. T\'as pas vu le ciel ? Tout Kujota crame. »', '#ff8a2a'); return; }
+  return _gm(g);
+}; }
 Object.assign(window.__game, { KujBoom, KujGlow, KujArrive, KujStreets });
+// ==== 37_muchacho.js ====
+// =====================================================================
+//  LA NUIT DE KUJOTA — étape 4 : EL MUCHACHO (boss) → FIN DU CHAPITRE 2
+//  ph 25 : rues dégagées → va au QG des Vipers en flammes : El Muchacho sort du feu (anim)
+//          combat de boss (3 phases) → il tombe à genoux, la façade en feu s'effondre sur lui (anim)
+//          → MISSION RÉUSSIE → FIN DU CHAPITRE 2                                   → ph 27
+// =====================================================================
+const MuchBoss = {
+  S: null,
+  bar(on) {
+    let el = document.getElementById('bossbar');
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'bossbar'; el.innerHTML = '<b>EL MUCHACHO</b><div class="bb"><i></i><u></u></div>'; document.body.appendChild(el); }
+    if (!document.getElementById('bossbarcss')) { const st = document.createElement('style'); st.id = 'bossbarcss'; st.textContent = '#bossbar{position:fixed;top:max(54px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(78vw,440px);z-index:30;pointer-events:none;text-align:center;font-family:system-ui,sans-serif}#bossbar b{display:block;color:#fff;font:900 15px system-ui;letter-spacing:4px;text-shadow:0 2px 6px #000;margin-bottom:4px}#bossbar .bb{position:relative;height:12px;background:rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.75);border-radius:7px;overflow:hidden}#bossbar .bb i,#bossbar .bb u{position:absolute;left:0;top:0;bottom:0;width:100%}#bossbar .bb u{background:#ffd2a0;transition:width .8s .25s}#bossbar .bb i{background:linear-gradient(#ff4a3d,#b3121c);transition:width .12s}#bossbar.rage .bb i{background:linear-gradient(#ffae2a,#ff2d00)}'; document.head.appendChild(st); }
+    return el;
+  },
+  setBar(k, rage) { const el = this.bar(true); el.querySelector('i').style.width = (k * 100) + '%'; el.querySelector('u').style.width = (k * 100) + '%'; el.classList.toggle('rage', !!rage); },
+  ring(r, col = 0xff2020) { const m = new THREE.Mesh(THREE.RingGeometry ? new THREE.RingGeometry(r * 0.86, r, 40) : new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; scene.add(m); return m; },
+  lane(len) { const g = new THREE.PlaneGeometry(1.5, len); g.translate(0, len / 2, 0); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; const o = new THREE.Group(); o.add(m); scene.add(o); return o; },
+  // un gros foyer local (la façade du QG qui s'effondre)
+  blaze(x, z) {
+    const tex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h * 0.6, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,230,140,1)'); gr.addColorStop(0.35, 'rgba(255,120,30,0.8)'); gr.addColorStop(1, 'rgba(255,40,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+    const grp = new THREE.Group(); grp.position.set(x, GROUND_Y, z); scene.add(grp); const sp = [];
+    for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.position.set(rnd(-1.2, 1.2), 1 + i * 0.5, rnd(-1.2, 1.2)); s.scale.set(3, 4, 1); grp.add(s); sp.push(s); }
+    const L = new THREE.PointLight(0xff7a20, 60, 30, 2); L.position.y = 2; grp.add(L);
+    let t = 0; const iv = setInterval(() => { t += 0.05; const k = Math.max(0, 1 - t / 14); sp.forEach((s, i) => { const f = (1 + Math.sin(t * 9 + i) * 0.2) * (0.3 + k); s.scale.set(3 * f, 4.4 * f, 1); }); L.intensity = 60 * k; if (t > 14) { clearInterval(iv); scene.remove(grp); } }, 50);
+    return grp;
+  },
+  clear() {
+    const S = this.S || {}; this.bar(false);
+    for (const m of [S.ring, S.laneM]) if (m) scene.remove(m);
+    for (const q of [S.B, ...(S.guards || [])]) if (q && !q.removed) q.remove();
+    this.S = null;
+  },
+  allies() {
+    const K = KujStreets.S || {}, S = this.S; const c0 = ll2w(KUJ.lat, KUJ.lon), h = Math.atan2(c0.x - player.x, c0.z - player.z);
+    const near = (k, f) => kujAround({ x: player.x + Math.sin(h) * f + Math.cos(h) * k, z: player.z + Math.cos(h) * f - Math.sin(h) * k }, 0);
+    const take = (q, look, k, f) => { if (q && !q.removed && Math.hypot(q.x - player.x, q.z - player.z) < 25) return q; if (q && !q.removed) q.remove(); const p = near(k, f); return c3npc(p.x, p.z, look, h); };
+    S.jo = take(K.jo, JO_LOOK, 1.6, -1.2); S.vip = take(K.vip, VIPER_L(), -1.8, -0.8); S.garde = take(K.garde, VIPER_L(), -3.2, -1.6);
+    if (KujStreets.S) { KujStreets.S.jo = S.jo; KujStreets.S.vip = S.vip; KujStreets.S.garde = S.garde; KujStreets.S.allies = [S.jo, S.vip, S.garde]; KujStreets.S.dx = []; }
+    else KujStreets.S = { jo: S.jo, vip: S.vip, garde: S.garde, allies: [S.jo, S.vip, S.garde], dx: [] };
+    S.allies = [S.jo, S.vip, S.garde]; for (const q of S.allies) { q.state = 'scripted'; q.nav = true; q.vf = { cd: rnd(0.2, 0.8) }; }
+  },
+  spawnBoss() {
+    const S = this.S, c0 = ll2w(KUJ.lat, KUJ.lon), h = Math.atan2(c0.x - player.x, c0.z - player.z), want = 13;
+    const tx = player.x + Math.sin(h) * want, tz = player.z + Math.cos(h) * want, f = losFrac(player.x, player.z, tx, tz), dd = Math.max(6, want * f - 1.2);
+    const p = kujAround({ x: player.x + Math.sin(h) * dd, z: player.z + Math.cos(h) * dd }, 0);
+    const B = new Ped(p.x, p.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, CHEF_LOOK) });
+    B.keep = true; B.hp = B.hp0 = 1150; B.noKill = true; B.nav = true; B.bossFoe = true; B.h = h + Math.PI; B.getUp = function () { this.state = 'scripted'; };
+    B.knock = function (t, vx = 0, vz = 0) { this.x += vx * 0.06; this.z += vz * 0.06; this.flinchT = 0.12; }; // trop lourd pour tomber
+    const _d = B.damage.bind(B); B.damage = function (n, fx, fz, cause, by) { if (MuchBoss.S && !MuchBoss.S.fight) return; if (cause === 'gun') n *= 0.35; else if (cause === 'explosion') n *= 0.3; else if (cause === 'car') n *= 0.25; else if (n > 40) n *= 0.6; if (MuchBoss.S && MuchBoss.S.mode === 'stun') n *= 1.5; _d(n, fx, fz, cause, by); };
+    S.B = B; S.h = h; return B;
+  },
+  def() {
+    const D = Ch2.D, again = !!D.muchSeen; const S = this.S = { guards: [], fight: false }, L = SAY;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.6 }, o));
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+      this.allies(); const B = this.spawnBoss(); player.h = S.h; for (const q of S.allies) face(q, B.x, B.z);
+    };
+    const wide = () => { const B = S.B, h = S.h; return { from: [player.x - Math.sin(h) * 7 + Math.cos(h) * 3, 4.5, player.z - Math.cos(h) * 7 - Math.sin(h) * 3], to: [player.x - Math.sin(h) * 5 + Math.cos(h) * 2, 4, player.z - Math.cos(h) * 5 - Math.sin(h) * 2], look: [B.x, 1.6, B.z], dur: 99 }; };
+    const walkIn = (dt) => { const B = S.B; if (!B || B.removed) return; const d = Math.hypot(B.x - player.x, B.z - player.z); if (d > 6.5) B.moveTo(player.x, player.z, 1.5, dt); else { B.vx = B.vz = 0; face(B, player.x, player.z); } };
+    const intro = again ? [
+      { shot: () => { setup(); return wide(); }, min: 1.6, tick: walkIn, lines: [L('chefdx', 'Encore toi ? T\'aimes ça, prendre des coups.', { dur: 2.2 })] },
+    ] : [
+      { shot: () => { setup(); return wide(); }, min: 3.4, tick: walkIn, lines: [L('', '<i>Dans la fumée, une silhouette énorme sort du QG en flammes. Tranquille. Elle sifflote.</i>', { dur: 3.4 })] },
+      { shot: () => on(S.B, { side: 0.4, d: 2.2, h: 1.9, lh: 1.8 }), min: 1, tick: walkIn, lines: [L('chefdx', 'Tiens, tiens… Le gamin du −4. Et ses petits serpents.')] },
+      { shot: () => on(S.vip, { side: -0.35 }), min: 1, act: () => face(S.vip, S.B.x, S.B.z), lines: [L('viperP', 'Toi… T\'as brûlé mes gars dans leur sommeil !')] },
+      { shot: () => on(S.B, { side: -0.4, d: 2, h: 1.9, lh: 1.8 }), min: 1, act: () => { S.B.vx = S.B.vz = 0; face(S.B, S.vip.x, S.vip.z); }, lines: [L('chefdx', 'Comme les Canaleros. Une tartine.'), L('', '<i>Il siffle. Comme ce soir-là.</i>', { dur: 2 })] },
+      { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => face(S.jo, S.B.x, S.B.z), lines: [L('josephy', 'Cette fois, tu te replies pas.')] },
+      { shot: () => on(S.B, { side: 0.3, d: 1.9, h: 1.9, lh: 1.85 }), min: 1, act: () => face(S.B, player.x, player.z), lines: [L('chefdx', 'Me replier ? Ce soir, c\'est moi qui finis le boulot.'), L('chefdx', 'Et je commence par toi, le gamin.')] },
+      { shot: () => C3.two(player, S.B, { d: 3.2, h: 1.7, lh: 1.6 }), min: 1, act: () => face(player, S.B.x, S.B.z), lines: [L('heros', 'Viens.')] },
+    ];
+    return {
+      title: 'El Muchacho', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'c3cine', beats: () => intro },
+        { type: 'kboss' },
+        { type: 'c3cine', beats: () => this.deathBeats() },
+        { type: 'reward', money: 5000 },
+      ],
+      onComplete: () => this.done(),
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+  deathBeats() {
+    const S = this.S, B = S.B, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.6 }, o));
+    const back = () => { const a = Math.atan2(B.x - player.x, B.z - player.z); return { x: B.x + Math.sin(a) * 3.2, z: B.z + Math.cos(a) * 3.2 }; };
+    return [
+      { shot: () => { this.bar(false); for (const g of S.guards) if (!g.removed) { g.state = 'knocked'; g.knockT = 9999; } B.vx = B.vz = 0; B.state = 'knocked'; B.knockT = 9999; B.sitUp = true; for (const q of S.allies) { q.vx = q.vz = 0; face(q, B.x, B.z); } face(player, B.x, B.z); return on(B, { side: 0.4, d: 2.1, h: 1.2, lh: 0.9 }); }, min: 1, lines: [L('', '<i>El Muchacho tombe à genoux. Il crache du sang… et il rigole.</i>', { dur: 2.6 }), L('chefdx', 'Heh… Pas mal, le gamin. Pas mal.')] },
+      { shot: () => on(B, { side: -0.3, d: 1.5, h: 1.15, lh: 0.95 }), min: 1, lines: [L('chefdx', 'Tu crois que t\'as gagné ? Kaimaxus… vous l\'aurez jamais.'), L('chefdx', 'Jamais.')] },
+      { shot: () => { B.state = 'scripted'; B.sitUp = false; S.to = back(); return C3.two(player, B, { d: 3.4, h: 1.7, lh: 1.5 }); }, min: 2.4, tick: (dt) => { if (S.to && B.moveTo(S.to.x, S.to.z, 1.1, dt) > 0.3) { B.h = Math.atan2(player.x - B.x, player.z - B.z); } else if (S.to) { B.vx = B.vz = 0; } }, lines: [L('', '<i>Il se relève en titubant, recule vers les flammes…</i>', { dur: 2.2 }), L('chefdx', 'Le feu… il obéit qu\'à m—', { dur: 1.6 })] },
+      { shot: () => { const c = { x: B.x, z: B.z }; Audio.play('explosion', 1); setTimeout(() => Audio.play('crash', 0.8), 200); Cam.shake = Math.max(Cam.shake || 0, 1.4); this.blaze(c.x, c.z); const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;z-index:44;pointer-events:none;background:rgba(255,160,60,.7);transition:opacity 1.6s'; document.body.appendChild(fl); requestAnimationFrame(() => setTimeout(() => { fl.style.opacity = 0; }, 80)); setTimeout(() => fl.remove(), 1800); setTimeout(() => { if (!B.removed) B.remove(); }, 250); const h = Math.atan2(c.x - player.x, c.z - player.z); return { from: [player.x - Math.sin(h) * 4 + Math.cos(h) * 1.5, 2.6, player.z - Math.cos(h) * 4 - Math.sin(h) * 1.5], to: [player.x - Math.sin(h) * 5.5 + Math.cos(h) * 2, 3.2, player.z - Math.cos(h) * 5.5 - Math.sin(h) * 2], look: [c.x, 2, c.z], dur: 99 }; }, min: 3.2, lines: [L('', '<i>CRAAAC. La façade en feu du QG s\'effondre sur lui.</i>', { dur: 3 })] },
+      { shot: () => on(S.vip, { side: -0.35 }), min: 1.6, lines: [L('viperP', '… Pour mes gars.', { dur: 2.2 })] },
+      { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => face(S.jo, player.x, player.z), lines: [L('josephy', 'C\'est fini. Pour cette nuit.'), L('', '<i>Au loin, les sirènes des pompiers approchent enfin.</i>', { dur: 2.6 })] },
+    ];
+  },
+  done() {
+    const D = Ch2.D; D.ph = 27; D.chap2 = true; persist(); KujGlow.outT = 0;
+    try { Rep.add(1500, 'El Muchacho'); } catch (e) { }
+    const S = this.S || {}; for (const g of S.guards || []) if (!g.removed) g.remove(); this.bar(false);
+    const st = save.stats || {};
+    setTimeout(() => ChapterCard.show({
+      n: 2, title: 'FAIRE SES PREUVES', cash: 5000, rep: 1500,
+      crew: ['enzo', 'josephy', 'raph', 'paco'],
+      stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['El Muchacho', 'BOSS ÉLIMINÉ'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
+      next: 'Chapitre 3 — Les cendres',
+      teaser: 'Kujota fume encore. Les Vipers ont tout perdu… et ils te doivent la vie.',
+      after: () => { try { KujStreets.clear(); } catch (e) { } this.S = null; },
+    }), 4200);
+  },
+};
+
+STEPS.kboss = {
+  start(s, c) {
+    const S = MuchBoss.S, B = S.B; S.fight = true; S.mode = 'walk'; S.t = 0; S.cd = 1.2; S.special = 4.5; S.phase = 1; S.hitCd = 0;
+    B.state = 'scripted'; MuchBoss.setBar(1); HUD.big('EL MUCHACHO', 'Esquive ses charges (Espace) · Frappe-le quand il est sonné', 3.2, '#ff2d55');
+    Missions.objective('Bats <b>El Muchacho</b> !');
+  },
+  guards(S, n) {
+    const C0 = kujSpot(9, 18) || { x: S.B.x, z: S.B.z };
+    for (let i = 0; i < n; i++) { const p = kujAround(C0, i); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 110; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i === 0 ? null : S.allies[i % S.allies.length]; S.guards.push(q); }
+  },
+  hitPlayer(B, n, knock) {
+    if (player.dead || player.vehicle) return false; if (player.dodgeT > 0) { notifyOnce('mdodge', '💨 Esquivé !', 2); return false; }
+    const g = player.guard && !knock ? 0.35 : 1; hurtPlayer(n * g, 'El Muchacho'); Audio.play(g < 1 ? 'bump' : 'punch', 0.9);
+    if (knock) { const a = Math.atan2(player.x - B.x, player.z - B.z); player.x += Math.sin(a) * 1.6; player.z += Math.cos(a) * 1.6; collideCircle(player, 0.32); player.knockT = 1.0; Cam.shake = Math.max(Cam.shake || 0, 0.8); }
+    return true;
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = MuchBoss.S; if (!S) return true; if (Cine.on) return false; const B = S.B; if (!B || B.removed) return true;
+    const k = B.hp / B.hp0, d = Math.hypot(player.x - B.x, player.z - B.z), rage = S.phase === 3;
+    MuchBoss.setBar(Math.max(0, (B.hp - 1) / (B.hp0 - 1)), rage);
+    if (B.hp <= 1.5) { S.fight = false; S.mode = 'down'; for (const m of [S.ring, S.laneM]) if (m) scene.remove(m); S.ring = S.laneM = null; B.yOff = 0; return true; }
+    // les phases
+    if (S.phase === 1 && k < 0.65) { S.phase = 2; this.guards(S, 3); Subs.say([SAY('chefdx', 'Les gars ! Sortez-moi ce gamin !', { dur: 2.2 })]); HUD.big('PHASE 2', 'Il appelle ses costards rouges', 2, '#ff2d55'); }
+    if (S.phase === 2 && k < 0.3) { S.phase = 3; this.guards(S, 2); Subs.say([SAY('chefdx', 'Tu sais combien j\'en ai brûlé, des comme toi ?!', { dur: 2.6 })]); HUD.big('IL EST ENRAGÉ', 'Il frappe plus fort et plus vite', 2, '#ff8a2a'); Cam.shake = Math.max(Cam.shake || 0, 0.6); }
+    // ses costards
+    const up = S.guards.filter(g => !g.removed && !g.vBeaten);
+    for (const g of S.guards) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    // Jo et les Vipers : ils s'occupent des costards ; sinon ils encerclent le gros et cognent quand il est sonné
+    for (const j of S.allies) {
+      if (!j || j.removed) continue;
+      if (up.length) { const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0]; const dj = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (dj < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.7, 1.05); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(8, 13), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); } } continue; }
+      const i = S.allies.indexOf(j), a = Math.atan2(player.x - B.x, player.z - B.z) + Math.PI + (i - 1) * 0.9, r = S.mode === 'stun' ? 1.1 : 4.5;
+      const dj = j.moveTo(B.x + Math.sin(a) * r, B.z + Math.cos(a) * r, 4.6, dt); if (dj < 0.5) { j.vx = j.vz = 0; face(j, B.x, B.z); }
+      if (S.mode === 'stun' && Math.hypot(j.x - B.x, j.z - B.z) < 1.5 && (j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.6, 0.9); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; face(j, B.x, B.z); B.hp = Math.max(2, B.hp - rnd(6, 10)); Audio.play('punch', 0.5); }
+    }
+    if (Subs.idle && Math.random() < dt * 0.06) Subs.say([SAY(Math.random() < 0.5 ? 'josephy' : 'viperP', pick(['Esquive ses charges !', 'Quand il se plante dans un mur, on le défonce !', 'Il fatigue ! Continue !', 'Attention, il va sauter !']), { dur: 1.8 })]);
+    // le boss
+    B.state = 'scripted'; S.t += dt; S.cd -= dt; S.special -= dt; const sp = rage ? 4.7 : 3.7;
+    const ground = (m, x, z) => { m.position.set(x, GROUND_Y + 0.06, z); };
+    if (S.mode === 'walk') {
+      if (player.dead) { B.vx = B.vz = 0; return false; }
+      if (d > 1.5) B.moveTo(player.x, player.z, sp, dt); else { B.vx = B.vz = 0; face(B, player.x, player.z); }
+      if (d < 1.8 && S.cd <= 0) { S.mode = 'punch'; S.t = 0; S.combo = S.phase >= 2 ? 2 : 1; B.punch = 0.001; B.punchSide = 0; S.hitDone = false; }
+      else if (S.special <= 0 && d > 3.5 && d < 18 && los(B.x, B.z, player.x, player.z)) { S.mode = 'tel'; S.t = 0; S.dir = Math.atan2(player.x - B.x, player.z - B.z); S.laneM = MuchBoss.lane(13); Subs.say([SAY('chefdx', pick(['RAAAAH !', 'Bouge pas !', 'Je vais t\'écraser !']), { dur: 1.2 })]); }
+      else if (S.special <= 0 && S.phase >= 2 && d <= 3.5) { S.mode = 'jump'; S.t = 0; S.ring = MuchBoss.ring(4.4); }
+    } else if (S.mode === 'punch') {
+      B.vx = B.vz = 0; face(B, player.x, player.z);
+      if (!S.hitDone && S.t > 0.38) { S.hitDone = true; if (d < 2.0) this.hitPlayer(B, rage ? rnd(13, 17) : rnd(10, 14), false); }
+      if (S.t > 0.7) { if (--S.combo > 0) { S.t = 0; S.hitDone = false; B.punch = 0.001; B.punchSide = 1; } else { S.mode = 'walk'; S.cd = rage ? rnd(0.5, 0.9) : rnd(0.9, 1.4); } }
+    } else if (S.mode === 'tel') { // il prépare sa charge : couloir rouge au sol
+      B.vx = B.vz = 0; S.dir = lerpAngle(S.dir, Math.atan2(player.x - B.x, player.z - B.z), Math.min(1, dt * 3)); B.h = S.dir; ground(S.laneM, B.x, B.z); S.laneM.rotation.y = S.dir; S.laneM.children[0].material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(S.t * 14));
+      if (S.t > (rage ? 0.7 : 0.95)) { scene.remove(S.laneM); S.laneM = null; S.mode = 'charge'; S.t = 0; S.hitDone = false; Audio.play('bump', 0.6); }
+    } else if (S.mode === 'charge') {
+      const fx = Math.sin(S.dir), fz = Math.cos(S.dir), v = rage ? 15 : 13; B.h = S.dir; B.moving = true; B.vx = fx * v; B.vz = fz * v; B.speed = v;
+      if (!S.hitDone && d < 1.4) { S.hitDone = true; this.hitPlayer(B, rage ? 24 : 20, true); }
+      const wall = collideCircle({ x: B.x + fx * 0.9, z: B.z + fz * 0.9 }, 0.45, true);
+      if (wall || S.t > 1.0) { B.vx = B.vz = 0; if (wall) { S.mode = 'stun'; S.t = 0; Audio.play('crash', 0.7); Cam.shake = Math.max(Cam.shake || 0, 0.7); notify('💫 Il s\'est planté dans le mur ! Frappe-le !', '#ffd400'); } else { S.mode = 'recover'; S.t = 0; } }
+    } else if (S.mode === 'stun') { B.vx = B.vz = 0; B.h += Math.sin(S.t * 9) * 0.03; if (S.t > (rage ? 1.8 : 2.4)) { S.mode = 'walk'; S.special = rnd(4, 6) * (rage ? 0.7 : 1); S.cd = 0.6; } }
+    else if (S.mode === 'recover') { B.vx = B.vz = 0; if (S.t > 0.9) { S.mode = 'walk'; S.special = rnd(4.5, 6.5) * (rage ? 0.7 : 1); S.cd = 0.5; } }
+    else if (S.mode === 'jump') { // phase 2+ : il saute et écrase le sol (cercle rouge)
+      B.vx = B.vz = 0; ground(S.ring, B.x, B.z); const T = rage ? 0.85 : 1.05; S.ring.material.opacity = 0.3 + 0.35 * Math.abs(Math.sin(S.t * 12)); B.yOff = Math.sin(Math.min(1, S.t / T) * Math.PI) * 1.6;
+      if (S.t > T) { B.yOff = 0; scene.remove(S.ring); S.ring = null; Audio.play('explosion', 0.5); Cam.shake = Math.max(Cam.shake || 0, 0.9); Particles.sparks && Particles.sparks(B.x, GROUND_Y + 0.2, B.z, 8); if (d < 4.4) this.hitPlayer(B, rage ? 18 : 15, true); for (const q of S.allies) if (Math.hypot(q.x - B.x, q.z - B.z) < 4.4) { q.x += (q.x - B.x) * 0.4; q.z += (q.z - B.z) * 0.4; } S.mode = 'recover'; S.t = 0.2; }
+    }
+    if (!rage && S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.05) Subs.say([SAY('chefdx', pick(['C\'est tout ?', 'Le −4 t\'a pas suffi ?', 'Viens là, le gamin !']), { dur: 1.6 })]);
+    Missions.objective('Bats <b>El Muchacho</b> !' + (up.length ? ' · ' + up.length + ' costard' + (up.length > 1 ? 's' : '') + ' en renfort' : ''));
+    return false;
+  },
+};
+// l'esquive marche aussi contre le boss (qui n'est pas « en bagarre » au sens des PNJ)
+{ const _h = Combat.hostiles.bind(Combat); Combat.hostiles = function (r) { const o = _h(r); for (const p of peds) if (p.bossFoe && !p.dead && !p.removed && !o.includes(p) && Math.hypot(p.x - player.x, p.z - player.z) < r) o.push(p); return o; }; }
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 25) {
+    const c = ll2w(KUJ.lat, KUJ.lon), d = Math.hypot(player.x - c.x, player.z - c.z);
+    Story.setObj('<b>La nuit de Kujota</b> : trouve <b>El Muchacho</b> — il est au QG des Vipers en flammes (' + Math.round(d) + ' m)', c);
+    if (d < 32 && !Missions.active && !Cutscene.active && !G.set && !G.inside && !player.dead) { try { if (Wanted.stars) clearWanted(); } catch (e) { } Missions.start(MuchBoss.def()); D.muchSeen = true; persist(); }
+    return;
+  }
+  if (D.ph === 27) { Story.setObj('<b>Chapitre 2 terminé.</b> Kujota fume encore… La suite arrive bientôt.'); return; }
+  return _gl(dt, D);
+}; }
+Object.assign(window.__game, { MuchBoss });
 </script>
 </body>
 </html>
