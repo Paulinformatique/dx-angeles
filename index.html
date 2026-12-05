@@ -13917,9 +13917,8 @@ const Loyer = {
       { shot: () => S(e().paco, { side: 0.3 }), min: 1, lines: [L('paco', '31 500 au Royal Club ! Un dentiste de Malibu. Il croyait savoir bluffer, hahaha !')] },
       { shot: () => S(E.ra, { side: -0.3 }), min: 1, lines: [L('raph', '30 000 pile. Quarante nuits de taxi. J\'ai plus de dos, et le van sent la vodka.')] },
       { shot: () => S(E.jo, { side: 0.3 }), min: 1, lines: [L('', '<i>Josephsson pose son enveloppe. Ses phalanges sont bandées.</i>', { dur: 2.4 }), L('josephy', 'Six combats. Six KO.')] },
-      { shot: () => S(E.guido, { side: -0.35 }), min: 1, lines: [L('', '<i>Guido range les liasses dans un sac noir, sans compter.</i>', { dur: 2.4 }), L('enzo', 'Bien. Le loyer est payé. Vous avez assuré.')] },
+      { shot: () => S(E.guido, { side: -0.35 }), min: 1, lines: [L('', '<i>Guido range les liasses dans un sac noir.</i>', { dur: 2.2 }), L('enzo', 'Bien. Le loyer est payé. Vous avez assuré.')] },
       { shot: () => S(E.guido, { side: 0.35, d: 1.3 }), min: 1, lines: [L('enzo', 'Reposez-vous. Les Vipers et Kujota… ça va pas rester calme longtemps.')] },
-      { shot: () => C3.on(pl, { d: 1.6, side: -0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', '120 000 balles de loyer… pour un sous-sol.', { think: true })] },
     ];
   },
   def(kind) {
@@ -14018,18 +14017,23 @@ const KujGlow = {
 };
 
 const KujBoom = {
+  // 🎬 anim courte : la caméra monte au-dessus des toits et regarde Kujota brûler
+  shot(delay) {
+    const D = KujD(); if (D) { D.boomSeen = true; persist(); }
+    if (G.set || G.inside) return; KujGlow.on(true);
+    const c = KujGlow.g.position, px = player.x, pz = player.z, h = Math.atan2(c.x - px, c.z - pz), bx = px - Math.sin(h) * 6, bz = pz - Math.cos(h) * 6;
+    player.vx = player.vz = 0; player.h = h;
+    setTimeout(() => { try { Cutscene.play([{ from: [bx, 55, bz], to: [bx - Math.sin(h) * 10, 75, bz - Math.cos(h) * 10], look: [c.x, 35, c.z], dur: 5.5 }], { x: 0, z: 0 }, () => { }); } catch (e) { } }, delay || 0);
+  },
   fire() {
     const D = KujD(); if (!D) return; D.ph = 23; D.boomAt = Math.floor(gameDays); persist();
     Audio.play('explosion', 1); setTimeout(() => Audio.play('explosion', 0.7), 350); setTimeout(() => Audio.play('crash', 0.5), 700);
     Cam.shake = Math.max(Cam.shake || 0, 1.6); let n = 0; const iv = setInterval(() => { Cam.shake = Math.max(Cam.shake || 0, 1.2 - n * 0.08); if (++n > 14) clearInterval(iv); }, 100);
     const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;z-index:44;pointer-events:none;background:radial-gradient(ellipse at 50% 60%,rgba(255,170,80,.75),rgba(255,80,20,.35) 45%,rgba(0,0,0,0) 75%);transition:opacity 2.4s'; document.body.appendChild(fl); requestAnimationFrame(() => setTimeout(() => { fl.style.opacity = 0; }, 120)); setTimeout(() => fl.remove(), 2700);
     KujGlow.on(!G.set && !G.inside);
-    // 🎬 anim courte : la caméra monte au-dessus des toits et regarde Kujota brûler
-    if (!G.set && !G.inside && !player.vehicle) {
-      const c = KujGlow.g.position, px = player.x, pz = player.z, h = Math.atan2(c.x - px, c.z - pz), bx = px - Math.sin(h) * 6, bz = pz - Math.cos(h) * 6;
-      player.vx = player.vz = 0; player.h = h;
-      setTimeout(() => { try { Cutscene.play([{ from: [bx, 55, bz], to: [bx - Math.sin(h) * 10, 75, bz - Math.cos(h) * 10], look: [c.x, 35, c.z], dur: 5.5 }], { x: 0, z: 0 }, () => { }); } catch (e) { } }, 250);
-    }
+    if (!G.set && !G.inside && !player.vehicle) KujBoom.shot(250);
+    // tu dormais : l'explosion te réveille, tu sors de chez toi et tu vois le ciel brûler
+    else if (G.inside && typeof Indoor !== 'undefined' && Indoor && Indoor.goOut) setTimeout(() => { try { Indoor.goOut(); } catch (e) { } setTimeout(() => { KujGlow.on(true); KujBoom.shot(0); }, 1400); }, 2600);
     setTimeout(() => HUD.big('BOOM', G.inside ? 'Les vitres tremblent. Dehors, le ciel est orange…' : 'Une lueur orange monte au-dessus de Venice…', 3.6, '#ff8a2a'), 900);
     setTimeout(() => { Phone.text('Josephsson', 'Viens. Viens vite.'); notify('📱 Josephsson : Viens. Viens vite.', '#ff2d55'); }, 4200);
     setTimeout(() => { Phone.text('Josephsson', 'Kujota brûle. Le QG des Vipers. Tout.'); }, 9000);
@@ -14046,6 +14050,7 @@ const KujBoom = {
   if (D.ph === 23) {
     const c = ll2w(KUJ.lat, KUJ.lon), d = Math.hypot(player.x - c.x, player.z - c.z);
     Story.setObj('<b>Kujota brûle.</b> Fonce rejoindre Josephsson ! (' + Math.round(d) + ' m)', c);
+    if (!D.boomSeen && !G.inside && !G.set && !Missions.active && !Cutscene.active && !player.vehicle && d > 120) { KujBoom.shot(300); setTimeout(() => HUD.big('KUJOTA BRÛLE', 'Josephsson : « Viens. Viens vite. »', 3.6, '#ff8a2a'), 600); }
     if (d < 70 && !D.kujArr) { D.kujArr = true; persist(); HUD.big('LA NUIT DE KUJOTA', 'À suivre… (la suite arrive bientôt)', 4.5, '#ff8a2a'); }
     return;
   }
