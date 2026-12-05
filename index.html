@@ -13871,6 +13871,117 @@ Object.assign(window.__game, { VipMission, Depot, RoadPath });
     clearInterval(this.iv); this.iv = setInterval(() => { if ($('panel').classList.contains('hidden') || !$('dlog')) { clearInterval(this.iv); return; } this.render(); }, 3000);
   };
 }
+// ==== 35_loyer.js ====
+// =====================================================================
+//  LE « LOYER » : 30 000 $ CHACUN
+//  ph 19 → SMS de Guido : réunion à la planque                       → ph 20
+//  ph 20 : à la planque : Guido demande 30 000 $ à chacun « pour le loyer »
+//          (Paco : poker · Raphasson : taxi · Josephsson : combats de rue · toi : vols pour le receleur) → ph 21
+//  ph 21 : réunis tes 30 000 $ ; la bande t'envoie ses progrès ; tu paies Guido à la planque → ph 22
+//  ph 22 : deux jours plus tard… (la nuit de Kujota, à venir)
+// =====================================================================
+const LoyerD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const LOYER = 30000;
+
+const Loyer = {
+  E: null,
+  setup(where) {
+    const B = Planque.BO, E = this.E = {}, C = { x: B.x + 2.4, z: B.z - 1.2 }; this.C = C;
+    Planque.clearCrew(); timeOfDay = Math.max(timeOfDay, 20) % 24;
+    const mk = (x, z, look) => { const q = c3npc(B.x + x, B.z + z, look, 0); face(q, C.x, C.z); return q; };
+    E.guido = mk(2.4, -2.5, ENZO_LOOK); E.paco = mk(1.1, -1.9, PACO_L); E.ra = mk(3.7, -1.9, RAPH_L); E.jo = mk(1.0, -0.4, JO_LOOK);
+    player.x = B.x + 3.6; player.z = B.z - 0.3; player.vx = player.vz = 0; face(player, C.x, C.z); Cam.init = false;
+  },
+  clear() { const E = this.E || {}; for (const k of ['guido', 'paco', 'ra', 'jo']) if (E[k] && !E[k].removed) E[k].remove(); this.E = null; },
+  S(q, o) { return C3.on(q, Object.assign({ d: 1.5, h: 1.65, lh: 1.55 }, o)); },
+  intro() {
+    const L = SAY, pl = player; let E = {}; const e = () => (E = this.E), S = this.S.bind(this);
+    return [
+      { shot: () => ({ from: [Planque.BO.x - 3.5, 2.2, Planque.BO.z + 3.5], to: [Planque.BO.x - 3.2, 2.1, Planque.BO.z + 3.1], look: [Planque.BO.x + 2.4, 1.0, Planque.BO.z - 1.2], dur: 99 }), min: 3.4, act: () => Room.fade(() => this.setup()), lines: [L('', '<i>La planque. Guido a l\'air fatigué. Il y a une enveloppe sur la table.</i>', { dur: 3 })] },
+      { shot: () => S(e().guido, { side: -0.35 }), min: 1, lines: [L('enzo', 'Les gars. On a un problème. Un vrai problème de grands.'), L('enzo', 'Le propriétaire de la Mueblería veut son loyer. Et il pose pas de questions… tant qu\'on paye.')] },
+      { shot: () => S(E.guido, { side: 0.35, d: 1.3 }), min: 1, lines: [L('enzo', 'Il me faut 30 000 dollars. Chacun.', { dur: 2.6 })] },
+      { shot: () => S(E.ra, { side: -0.3 }), min: 1, lines: [L('raph', 'TRENTE MILLE ?! Chacun ?! C\'est un bunker ou un palace ?!')] },
+      { shot: () => S(E.guido, { side: -0.3 }), min: 1, lines: [L('enzo', 'C\'est le prix du silence, Raphasson. Ici, personne nous trouve. On paye, on reste en vie.')] },
+      { shot: () => S(E.paco, { side: 0.3 }), min: 1, lines: [L('paco', 'Pfff… Bon. Moi je me fais ça au poker. Le Royal Club, j\'y ai mes habitudes.'), L('paco', 'Et cette fois, pas de sept-deux.')] },
+      { shot: () => S(E.ra, { side: 0.3 }), min: 1, lines: [L('raph', 'Moi je ressors le van. Je fais le taxi. De nuit, les touristes bourrés, ça paye bien.')] },
+      { shot: () => S(E.jo, { side: -0.3 }), min: 1, lines: [L('josephy', '…Il y a des combats de rue à Muscle Beach. Le samedi. Ça paye cash.'), L('paco', 'Toi ? Te battre pour du fric ? T\'es sûr, petit ?'), L('josephy', 'Je suis sûr.')] },
+      { shot: () => S(E.guido, { side: 0.35 }), min: 1, lines: [L('enzo', 'Et toi, le zig ?')] },
+      { shot: () => C3.on(pl, { d: 1.6, side: -0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Moi ? Des voitures. Le receleur de Palmline Customs prend tout ce qui roule.')] },
+      { shot: () => S(E.guido, { side: -0.35 }), min: 1, lines: [L('enzo', 'Parfait. Quand t\'as tes 30 000, tu me les ramènes ici.'), L('enzo', 'Et pas un mot sur cette planque. À personne.')] },
+    ];
+  },
+  pay() {
+    const L = SAY, pl = player; let E = {}; const e = () => (E = this.E), S = this.S.bind(this);
+    return [
+      { shot: () => ({ from: [Planque.BO.x - 3.5, 2.2, Planque.BO.z + 3.5], to: [Planque.BO.x - 3.2, 2.1, Planque.BO.z + 3.1], look: [Planque.BO.x + 2.4, 1.0, Planque.BO.z - 1.2], dur: 99 }), min: 3, act: () => Room.fade(() => { money(-LOYER, 'loyer'); this.setup(); }), lines: [L('', '<i>Tu poses ta liasse sur la table. 30 000 dollars.</i>', { dur: 2.6 })] },
+      { shot: () => S(e().paco, { side: 0.3 }), min: 1, lines: [L('paco', '31 500 au Royal Club ! Un dentiste de Malibu. Il croyait savoir bluffer, hahaha !')] },
+      { shot: () => S(E.ra, { side: -0.3 }), min: 1, lines: [L('raph', '30 000 pile. Quarante nuits de taxi. J\'ai plus de dos, et le van sent la vodka.')] },
+      { shot: () => S(E.jo, { side: 0.3 }), min: 1, lines: [L('', '<i>Josephsson pose son enveloppe. Ses phalanges sont bandées.</i>', { dur: 2.4 }), L('josephy', 'Six combats. Six KO.')] },
+      { shot: () => S(E.guido, { side: -0.35 }), min: 1, lines: [L('', '<i>Guido range les liasses dans un sac noir, sans compter.</i>', { dur: 2.4 }), L('enzo', 'Bien. Le loyer est payé. Vous avez assuré.')] },
+      { shot: () => S(E.guido, { side: 0.35, d: 1.3 }), min: 1, lines: [L('enzo', 'Reposez-vous. Les Vipers et Kujota… ça va pas rester calme longtemps.')] },
+      { shot: () => C3.on(pl, { d: 1.6, side: -0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', '120 000 balles de loyer… pour un sous-sol.', { think: true })] },
+    ];
+  },
+  def(kind) {
+    return {
+      title: kind === 'pay' ? 'Le loyer' : 'Trente mille', kind: 'story', lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => kind === 'pay' ? this.pay() : this.intro() }],
+      onComplete: () => {
+        const D = Ch2.D;
+        if (kind === 'pay') { D.ph = 22; D.boomDay = Math.floor(gameDays) + 2; persist(); setTimeout(() => HUD.big('LE LOYER EST PAYÉ', 'Deux jours de calme… peut-être.', 4.5, '#ffd23f'), 1600); }
+        else { D.ph = 21; D.loyerT = 0; D.loyerMsg = 0; persist(); setTimeout(() => HUD.big('30 000 $', 'Vole des voitures pour le receleur (Palmline Customs)', 5, '#ffd23f'), 1600); }
+        Room.fade(() => { this.clear(); Planque.spawnCrew(); });
+      },
+      onFail: () => { Cine.kill(); this.clear(); },
+    };
+  },
+};
+
+// les nouvelles de la bande pendant que tu réunis ta part
+const LOYER_SMS = [
+  ['Paco', 'Premier soir au Royal Club : +8 000. Le dentiste revient demain, hahaha.'],
+  ['Raphasson', 'Nuit de taxi. Un type a vomi dans le van. +900. Je vais pleurer.'],
+  ['Josephsson', 'Premier combat à Muscle Beach. KO au 2e round. +5 000.'],
+  ['Paco', 'Mauvaise soirée. -3 000. Faut que j\'arrête de suivre avec des petites paires.'],
+  ['Raphasson', 'Trois mariages, deux enterrements de vie de garçon. +4 000. Ça remonte.'],
+  ['Josephsson', 'Trois combats. Trois KO. Ils m\'appellent « le silencieux », maintenant.'],
+  ['Paco', 'Le dentiste est revenu. Il est reparti à pied. +12 000 !'],
+  ['Raphasson', 'J\'y suis presque. Le van, par contre, il est mort deux fois.'],
+];
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 19) {
+    D.w19 = (D.w19 || 0) + dt; Story.setObj('Les Vipers attendent Guido… (Guido va écrire)');
+    if (D.w19 > 45 && !Planque.where && !G.set) { D.ph = 20; persist(); Phone.text('Guido', 'Réunion à la planque. Dès que tu peux. Une histoire d\'argent.'); setTimeout(() => notify('📱 Guido : réunion à la planque', '#ff2d55'), 1500); }
+    return;
+  }
+  if (D.ph === 20) { const p = Mueble.door || ll2w(PLACES.mueble.lat, PLACES.mueble.lon); Story.setObj('<b>Réunion à la planque</b> (Mueblería Ocean, porte du fond)', p); return; }
+  if (D.ph === 21) {
+    const have = save.money || 0, ok = have >= LOYER, p = ok ? (Mueble.door || ll2w(PLACES.mueble.lat, PLACES.mueble.lon)) : (PLACES.shop.pos || ll2w(PLACES.shop.lat, PLACES.shop.lon));
+    Story.setObj(ok ? 'Tu as tes <b>30 000 $</b> : apporte-les à Guido, à la planque' : 'Réunis <b>30 000 $</b> pour le loyer (' + fmtMoney(have) + ' / 30 000 $)<br><small style="opacity:.8">Vole des voitures et revends-les au receleur de Palmline Customs</small>', p);
+    D.loyerT = (D.loyerT || 0) + dt; if (D.loyerT > 75 && (D.loyerMsg || 0) < LOYER_SMS.length && !Missions.active) { D.loyerT = 0; const [f, t] = LOYER_SMS[D.loyerMsg]; D.loyerMsg = (D.loyerMsg || 0) + 1; persist(); Phone.text(f, t); }
+    return;
+  }
+  if (D.ph === 22) { const left = (D.boomDay || 0) - Math.floor(gameDays); Story.setObj(left > 0 ? 'Le loyer est payé. Profite du calme… (' + left + ' jour' + (left > 1 ? 's' : '') + ')' : 'À suivre… (la nuit de Kujota)'); return; }
+  if (D.ph > 22) { Story.setObj('À suivre…'); return; }
+  return _gl(dt, D);
+}; }
+// à la planque : la réunion de l'argent, puis le paiement
+const LoyerTrig = { t: 0, tick(dt) {
+  if ((this.t -= dt) > 0) return; this.t = 0.5; const D = LoyerD(); if (!D || Missions.active || Cine.on || Cutscene.active || G.ui) return;
+  if (Planque.where !== 'bunker') return;
+  if (D.ph === 20) { player.vx = player.vz = 0; Missions.start(Loyer.def('intro')); }
+} };
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  const D = LoyerD();
+  if (D && D.ph === 21 && Planque.where === 'bunker' && !Missions.active && Math.hypot(player.x - (Planque.BO.x + 2.4), player.z - (Planque.BO.z - 1.2)) < 2.6) {
+    if ((save.money || 0) >= LOYER) return { label: '💰 Poser tes 30 000 $ sur la table (le loyer)', fn: () => Missions.start(Loyer.def('pay')) };
+    return { label: '💰 Le loyer : il te manque ' + fmtMoney(LOYER - (save.money || 0)), fn: () => notify('Il te faut 30 000 $. Le receleur de Palmline Customs rachète les voitures volées.', '#ffd36b') };
+  }
+  return _nb();
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 20 && D.ph <= 22) { const msg = D.ph === 20 ? 'Réunion à la planque. Histoire d\'argent.' : D.ph === 21 ? '30 000 chacun. Ramène ta part à la planque.' : 'Loyer payé. Repos.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Guido</div><div class="psms"><b>Guido :</b> ${msg}</div></div>`, () => { }); } return _po.call(this, view); }; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { LoyerTrig.tick(dt); } catch (e) { if (!Loyer.err) { Loyer.err = true; console.error('loyer', e); } } }; }
+Object.assign(window.__game, { Loyer, LoyerTrig });
 </script>
 </body>
 </html>
