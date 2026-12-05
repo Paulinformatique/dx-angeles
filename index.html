@@ -13596,6 +13596,248 @@ const LoucaTrig = { t: 0, tick(dt) {
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => Rebel.tick(), () => LoucaExt.update(dt), () => LoucaTrig.tick(dt)]) try { f(); } catch (e) { if (!Rebel.err) { Rebel.err = true; console.error('louca', e); } } }; }
 { const _wu = Weather._update; Weather._update = function (dt) { const r = _wu.call(this, dt); if (LoucaApt.on && this.pts) this.pts.visible = false; return r; }; }
 Object.assign(window.__game, { Rebel, LoucaExt, LoucaApt, Carnet, LoucaTrig });
+// ==== 33_vipers.js ====
+// =====================================================================
+//  LES BIDONS DE KUJOTA (avec Josephsson)
+//  ph 17 → SMS de Josephsson : un costard rouge du −4 traîne à Kujota   → ph 18
+//  ph 18 : RDV devant Ink Kujota → filature → l'entrepôt aux bidons d'essence
+//          → les Vipers vous prennent pour les incendiaires → El Muchacho et ses DX
+//          débarquent → baston aux côtés des Vipers (El Muchacho s'enfuit)   → ph 19
+// =====================================================================
+PLACES.depot = { name: 'Entrepôt (Kujota)', lat: 33.9884, lon: -118.4752, icon: '⛽', color: '#ff2d55', noRing: true };
+const VipD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const VIPER_L = () => Object.assign({ female: false }, GANG_LOOK.vipers());
+
+// ---------- un chemin par les routes (pour la filature) ----------
+const RoadPath = {
+  find(from, to, maxR = 700) {
+    const nodes = new Map(), key = n => n.x.toFixed(1) + ',' + n.z.toFixed(1), add = (a, b, w) => { const ka = key(a); if (!nodes.has(ka)) nodes.set(ka, { p: a, nb: [] }); nodes.get(ka).nb.push({ k: key(b), w }); };
+    const cx = (from.x + to.x) / 2, cz = (from.z + to.z) / 2;
+    for (const e of World.edges || []) { if (!e.a || !e.b) continue; if (Math.hypot((e.a.x + e.b.x) / 2 - cx, (e.a.z + e.b.z) / 2 - cz) > maxR) continue; const w = e.len || Math.hypot(e.b.x - e.a.x, e.b.z - e.a.z); add(e.a, e.b, w); add(e.b, e.a, w); }
+    if (!nodes.size) return null; let ks = null, kt = null, bs = 1e9, bt = 1e9;
+    for (const [k, n] of nodes) { const ds = Math.hypot(n.p.x - from.x, n.p.z - from.z), dt = Math.hypot(n.p.x - to.x, n.p.z - to.z); if (ds < bs) { bs = ds; ks = k; } if (dt < bt) { bt = dt; kt = k; } }
+    const dist = new Map([[ks, 0]]), prev = new Map(), open = [ks], done = new Set();
+    while (open.length) { open.sort((a, b) => dist.get(a) - dist.get(b)); const k = open.shift(); if (done.has(k)) continue; done.add(k); if (k === kt) break; for (const { k: k2, w } of nodes.get(k).nb) { const d = dist.get(k) + w; if (d < (dist.has(k2) ? dist.get(k2) : 1e12)) { dist.set(k2, d); prev.set(k2, k); open.push(k2); } } }
+    if (!prev.has(kt) && ks !== kt) return null; const out = []; let k = kt; while (k) { out.unshift({ x: nodes.get(k).p.x, z: nodes.get(k).p.z }); k = prev.get(k); } out.push({ x: to.x, z: to.z }); return out;
+  },
+};
+
+// ---------- l'entrepôt (hors carte) ----------
+const Depot = {
+  O: { x: 56000, z: 0 }, built: false, lights: [],
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  build() {
+    if (this.built) return; this.built = true; const O = this.O;
+    const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    add(new THREE.PlaneGeometry(22, 16), M('#4a4743', 0.9)).rotation.x = -Math.PI / 2;
+    const wl = M('#7d756a', 0.95, 0.1); add(new THREE.BoxGeometry(22, 6, 0.3), wl, 0, 3, -8); add(new THREE.BoxGeometry(0.3, 6, 16), wl, -11, 3, 0); add(new THREE.BoxGeometry(0.3, 6, 16), wl, 11, 3, 0);
+    add(new THREE.BoxGeometry(8, 6, 0.3), wl, -7, 3, 8); add(new THREE.BoxGeometry(8, 6, 0.3), wl, 7, 3, 8); add(new THREE.BoxGeometry(6, 1.8, 0.3), M('#6a645c', 0.6, 0.4), 0, 5.1, 8);
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.2, 0.3, 16), M('#3a3a3a', 0.5, 0.6), -9 + i * 3.6, 5.9, 0);
+    // étagères + bidons rouges + fûts
+    const can = M('#c0392b', 0.45, 0.3), cap = M('#222222', 0.5, 0.5), shelf = M('#2f3a44', 0.6, 0.5);
+    for (const sx of [-8.2, 8.2]) for (let k = 0; k < 3; k++) { const z = -5.5 + k * 4; add(new THREE.BoxGeometry(1.2, 0.08, 3.2), shelf, sx, 0.9, z); add(new THREE.BoxGeometry(1.2, 0.08, 3.2), shelf, sx, 1.9, z); for (const px of [-0.55, 0.55]) for (const pz of [-1.5, 1.5]) add(new THREE.BoxGeometry(0.06, 2.2, 0.06), shelf, sx + px, 1.1, z + pz);
+      for (let r = 0; r < 2; r++) for (let j = 0; j < 6; j++) { add(new THREE.BoxGeometry(0.32, 0.42, 0.18), can, sx + (j % 2 ? 0.2 : -0.2), 1.15 + r * 1.0, z - 1.2 + Math.floor(j / 2) * 1.0); } }
+    for (let i = 0; i < 40; i++) { const x = -6 + (i % 10) * 1.3, z = -6.8 + Math.floor(i / 10) * 0.55; add(new THREE.BoxGeometry(0.32, 0.42, 0.18), can, x + Math.random() * 0.2, 0.21, z); }
+    for (let i = 0; i < 6; i++) { const b = add(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 14), M(['#1f6f8b', '#c0392b', '#2c3e50'][i % 3], 0.5, 0.4), -4 + i * 1.6, 0.5, -3.6); b.castShadow = true; }
+    const hz = add(new THREE.PlaneGeometry(2.2, 0.6), new THREE.MeshBasicMaterial({ map: Room.texText('⚠ INFLAMMABLE', { color: '#111111', bg: '#ffd23f', size: 64, w: 512, h: 128 }) }), 0, 3.2, -7.84); hz.castShadow = false;
+    for (const [a, b, c, d] of [[-11, -8, 11, -8], [-11, -8, -11, 8], [11, -8, 11, 8], [-11, 8, -3, 8], [3, 8, 11, 8]]) thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.4);
+    for (const x of [-4.1, 4.1]) addPost(O.x + x, O.z - 3.6, 0.45, 'pillar');
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.5); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); };
+    L(0xfff0d0, -5, 5.4, -2, 16, 14); L(0xfff0d0, 5, 5.4, -2, 16, 14); L(0x9fb4ff, 0, 4, 9, 10, 12);
+  },
+  show(on) { this.build(); this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
+};
+
+// ---------- la mission ----------
+const VipMission = {
+  S: null,
+  clear() {
+    const S = this.S || {}; for (const q of [S.jo, S.scout, S.muchacho, S.muchacho2, ...(S.vip || []), ...(S.dx || [])]) if (q && !q.removed) q.remove(); if (S.street) scene.remove(S.street);
+    if (Depot.built && Depot.root.visible) Depot.show(false); this.S = null;
+  },
+  joFollow(dt) {
+    const S = this.S; if (!S || !S.jo || S.jo.removed || !S.follow) return; const j = S.jo, d = Math.hypot(player.x - j.x, player.z - j.z);
+    if (player.vehicle) { j.model.root.visible = false; j.x = player.x; j.z = player.z; return; } j.model.root.visible = true;
+    if (d > 30) { const a = player.h + Math.PI; j.x = player.x + Math.sin(a) * 2; j.z = player.z + Math.cos(a) * 2; }
+    if (d > 2.4) j.moveTo(player.x - Math.sin(player.h) * 1.6, player.z - Math.cos(player.h) * 1.6, d > 6 ? 5 : 3, dt); else { j.vx = j.vz = 0; }
+  },
+  def() {
+    const S = this.S = {}; const L = SAY;
+    return {
+      title: 'Les bidons de Kujota', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'fn', fn: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.anim = null; player.lock = null; } },
+        { type: 'c3cine', beats: () => this.intro() },
+        { type: 'vtail' },
+        { type: 'c3cine', beats: () => this.inside() },
+        { type: 'vfight' },
+        { type: 'c3cine', beats: () => this.outro() },
+        { type: 'c3cine', beats: () => this.call() },
+        { type: 'reward', money: 2000 },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 19; persist(); try { Rep.add(700, 'Kujota'); } catch (e) { } Room.fade(() => { this.clear(); const d = this.exit || player; player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; G.set = false; }); setTimeout(() => HUD.big('LES VIPERS', 'Ils ne vous aiment pas… mais ils vous croient.', 5, '#2ecc71'), 1600); },
+      onFail: () => { Cine.kill(); this.cool = true; const back = this.exit; this.clear(); G.set = false; if (back) Room.fade(() => { player.x = back.x; player.z = back.z; player.y = GROUND_Y; Cam.init = false; }); },
+    };
+  },
+  intro() {
+    const S = this.S, L = SAY, pl = player;
+    const setup = () => {
+      const a = player.h; S.jo = c3npc(player.x + Math.sin(a + 1.2) * 1.6, player.z + Math.cos(a + 1.2) * 1.6, JO_LOOK, a); face(S.jo, player.x, player.z);
+      const to = ll2w(PLACES.depot.lat, PLACES.depot.lon); S.path = RoadPath.find({ x: player.x, z: player.z }, to) || [to];
+      // le costard part à ~22 m devant toi, sur le chemin
+      let acc = 0, p0 = null, prev = { x: player.x, z: player.z }; S.pi = 1;
+      for (let i = 0; i < S.path.length; i++) { const q = S.path[i], L = Math.hypot(q.x - prev.x, q.z - prev.z); if (acc + L >= 22) { const k = (22 - acc) / L; p0 = { x: prev.x + (q.x - prev.x) * k, z: prev.z + (q.z - prev.z) * k }; S.pi = i; break; } acc += L; prev = q; }
+      if (!p0) { p0 = S.path[S.path.length - 1]; S.pi = S.path.length - 1; }
+      S.scout = new Ped(p0.x, p0.z, { kind: 'gang', state: 'scripted', look: DXM_LOOK() }); S.scout.keep = true; S.scout.hp = S.scout.hp0 = 99999; S.scout.noKill = true; try { RedSuit.apply(S.scout); } catch (e) { }
+      this.exit = { x: player.x, z: player.z }; face(S.jo, S.scout.x, S.scout.z); face(player, S.scout.x, S.scout.z);
+    };
+    return [
+      { shot: () => C3.on(player, { d: 2.4, side: 0.5, h: 1.7, lh: 1.5 }), min: 1.2, act: setup, lines: [L('', '<i>Kujota. Devant Ink Kujota. Josephsson t\'attend, capuche sur la tête.</i>', { dur: 2.8 })] },
+      { shot: () => C3.on(S.jo, { d: 1.5, side: -0.35, h: 1.65, lh: 1.55 }), min: 1, lines: [L('josephy', 'Le zig. Regarde, de l\'autre côté de la rue. Discret.')] },
+      { shot: () => C3.on(S.scout, { d: 3.2, side: 0.4, h: 1.8, lh: 1.5 }), min: 2.6, lines: [L('', '<i>Un costard rouge. Il marche tranquillement, téléphone à la main.</i>', { dur: 2.6 })] },
+      { shot: () => C3.on(S.jo, { d: 1.4, side: 0.3, h: 1.65, lh: 1.55 }), min: 1, lines: [L('josephy', 'Lui, il était au −4. Je l\'oublierai jamais, sa gueule.'), L('josephy', 'Qu\'est-ce qu\'un DX fout à Kujota, en plein territoire Viper ?')] },
+      { shot: () => C3.two(pl, S.jo, { d: 2.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On le suit. Pas trop près.'), L('josephy', 'Pas trop loin non plus. Vas-y, je te colle.')] },
+    ];
+  },
+  inside() {
+    const S = this.S, L = SAY, pl = player, O = Depot.O, w = Depot.w.bind(Depot);
+    const setup = () => {
+      if (S.scout && !S.scout.removed) S.scout.remove(); S.scout = null; S.follow = false;
+      Depot.show(true); timeOfDay = Math.max(timeOfDay, 19.5) % 24;
+      const p = w(-1, 5.5); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.model.root.visible = true;
+      const j = w(1, 5.8); S.jo.x = j.x; S.jo.z = j.z; S.jo.h = Math.PI; S.jo.model.root.visible = true; Cam.init = false;
+    };
+    const vipIn = () => {
+      S.vip = []; const spots = [[-2.5, 7.4], [-0.8, 7.8], [0.9, 7.8], [2.6, 7.4]];
+      for (const [x, z] of spots) { const q = c3npc(O.x + x, O.z + z, VIPER_L(), Math.PI); face(q, pl.x, pl.z); q.aiming = true; S.vip.push(q); }
+      S.boss = c3npc(O.x, O.z + 6.6, VIPER_L(), Math.PI); face(S.boss, pl.x, pl.z); S.vip.push(S.boss);
+      face(pl, S.boss.x, S.boss.z); face(S.jo, S.boss.x, S.boss.z);
+    };
+    const dxIn = () => {
+      S.dx = []; for (let i = 0; i < 8; i++) { const x = -3.2 + (i % 4) * 2.1, z = 10.5 + Math.floor(i / 4) * 1.6; const q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 95; q.noKill = true; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; q.h = Math.PI; try { RedSuit.apply(q); } catch (e) { } S.dx.push(q); }
+      S.muchacho = c3npc(O.x, O.z + 9.4, CHEF_LOOK, Math.PI); face(S.muchacho, O.x, O.z);
+    };
+    return [
+      { shot: () => ({ from: [O.x + 4, 2.2, O.z + 6.5], to: [O.x + 3.6, 2.1, O.z + 6.0], look: [O.x - 1, 0.8, O.z - 4], dur: 99 }), min: 3.6, act: () => Room.fade(setup), lines: [L('', '<i>Un vieil entrepôt près de Muscle Beach. Le DX est entré par derrière. Vous, par devant.</i>', { dur: 3.4 })] },
+      { shot: () => ({ from: [O.x - 6.5, 1.4, O.z - 1.5], to: [O.x - 6.8, 1.3, O.z - 2.4], look: [O.x - 8.2, 1.2, O.z - 5.5], dur: 99 }), min: 3, lines: [L('', '<i>Des bidons. Des dizaines. Des centaines.</i>', { dur: 2.6 })] },
+      { shot: () => C3.on(S.jo, { d: 1.4, side: -0.3, h: 1.65, lh: 1.55 }), min: 1, lines: [L('josephy', '…De l\'essence. Partout.'), L('josephy', 'Ils vont vraiment le faire. Ils vont vraiment brûler Kujota.')] },
+      { shot: () => C3.on(pl, { d: 1.6, side: 0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Y en a assez pour cramer la moitié de Venice.')] },
+      { shot: () => ({ from: [O.x - 2.5, 1.8, O.z + 2], to: [O.x - 2.3, 1.75, O.z + 2.4], look: [O.x, 1.2, O.z + 7.4], dur: 99 }), min: 2.2, act: vipIn, lines: [L('', '<i>CLAC. Des lampes torches. Des flingues braqués sur vous.</i>', { dur: 2.2 })] },
+      { shot: () => C3.on(S.boss, { d: 1.8, side: 0.35, h: 1.7, lh: 1.6 }), min: 1, lines: [L('viperP', 'Les mains en l\'air ! …Attends.'), L('viperP', 'Encore VOUS ?! Les toutous du poker ! Les chiens du DX !'), L('viperP', 'C\'est donc vous ! C\'est VOUS qui voulez brûler Kujota !')] },
+      { shot: () => C3.on(S.jo, { d: 1.4, side: 0.3, h: 1.65, lh: 1.55 }), min: 1, lines: [L('josephy', 'Si on voulait brûler ton quartier, on serait pas venus à deux, idiot.')] },
+      { shot: () => C3.on(S.boss, { d: 1.6, side: -0.35, h: 1.7, lh: 1.6 }), min: 1, lines: [L('viperP', 'Tu m\'as traité de quoi, là ?!')] },
+      { shot: () => ({ from: [O.x + 1.5, 1.6, O.z - 2], to: [O.x + 1.3, 1.55, O.z - 1.6], look: [O.x, 1.2, O.z + 9], dur: 99 }), min: 3, act: dxIn, lines: [L('', '<i>Des moteurs. Des portières. Le grand rideau de fer s\'ouvre.</i>', { dur: 2.8 })] },
+      { shot: () => C3.on(S.muchacho, { d: 2.4, side: 0.4, h: 1.8, lh: 1.7 }), min: 1, lines: [L('chefdx', 'Tiens tiens. Les rats de Guido… ET les serpents de Kujota.'), L('chefdx', 'Deux nuisibles pour le prix d\'un. Chargez les bidons. Et pas de témoins.')] },
+      { shot: () => C3.two(S.boss, S.jo, { d: 2.6, h: 1.6, lh: 1.5 }), min: 1, lines: [L('viperP', '…Ok. Ok ! Vous êtes pas avec eux !'), L('josephy', 'On te l\'avait dit. Maintenant, CASSE-LEUR LA GUEULE !')] },
+    ];
+  },
+  // dehors : El Muchacho appelle Kaimaxus
+  call() {
+    const S = this.S, L = SAY, O = Depot.O; let M = null;
+    const setup = () => {
+      if (!S.street) { const g = new THREE.Group(); g.position.set(O.x, GROUND_Y, O.z); scene.add(g); S.street = g;
+        const ap = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.95 })); ap.rotation.x = -Math.PI / 2; ap.position.set(0, 0.005, 16); g.add(ap);
+        const car = new THREE.Group(); car.position.set(3.2, 0, 13.5); car.rotation.y = 0.3; g.add(car); const Mt = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.6 });
+        const b = new THREE.Mesh(new THREE.BoxGeometry(2, 0.75, 4.6), Mt(0x3a0a12)); b.position.y = 0.62; car.add(b); const t = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 2.3), Mt(0x0b0b0f)); t.position.set(0, 1.25, -0.2); car.add(t);
+        for (const [wx, wz] of [[-0.95, 1.5], [0.95, 1.5], [-0.95, -1.5], [0.95, -1.5]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12), Mt(0x111111)); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.36, wz); car.add(w); }
+        const lamp = new THREE.PointLight(0xffc880, 22, 16, 1.4); lamp.position.set(0.5, 4.5, 12); g.add(lamp); }
+      S.street.visible = true;
+      M = S.muchacho2 = c3npc(O.x + 1.6, O.z + 12.6, CHEF_LOOK, 0); face(M, O.x + 3.2, O.z + 13.5); M.model.root.visible = true;
+      if (M.model && M.model.holder) { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.012), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x3a6aff, emissiveIntensity: 0.8 })); ph.position.set(0, -0.1, 0.05); M.model.holder.add(ph); }
+    };
+    const wide = () => ({ from: [O.x - 4.5, 1.6, O.z + 17.5], to: [O.x - 4.2, 1.55, O.z + 17.1], look: [O.x + 2, 1.2, O.z + 12.8], dur: 99 });
+    const on = o => C3.on(M || S.muchacho2, Object.assign({ d: 1.6, h: 1.85, lh: 1.75 }, o));
+    return [
+      { shot: wide, min: 3.4, act: () => Room.fade(setup), lines: [L('', '<i>Dehors. El Muchacho, seul contre sa voiture. Il sort son téléphone.</i>', { dur: 3 })] },
+      { shot: () => on({ side: -0.35 }), min: 1, lines: [L('chefdx', 'Boss. C\'est moi.'), L('chefdx', 'Les Vipers ont mis la main sur les bidons. Et les rats de Guido étaient avec eux. Le gamin aussi.')] },
+      { shot: () => on({ side: 0.3, d: 1.2, push: 0.15 }), min: 1, lines: [L('kaimax', '…Les Vipers savent, donc.', { dur: 2.4 })] },
+      { shot: () => on({ side: -0.3 }), min: 1, lines: [L('chefdx', 'Ils savent. Ils vont s\'organiser avec Guido.'), L('chefdx', 'Il faut éliminer les Vipers. Vite. Très vite. Avant qu\'ils deviennent un problème.')] },
+      { shot: () => on({ side: 0.3, d: 1.2, push: 0.15 }), min: 1, lines: [L('kaimax', 'Alors fais-le. Tous. Le chef, ses lieutenants, leurs planques.'), L('kaimax', 'Et Kujota brûlera quand même. Avec ou sans bidons.')] },
+      { shot: () => on({ side: -0.35, d: 1.4 }), min: 1, lines: [L('chefdx', 'Bien, boss. Ce sera rapide.', { dur: 2.2 })] },
+      { shot: wide, min: 3, act: () => { const g = S.muchacho2; if (g) g.punch = 0.001; Audio.play('punch', 0.7); }, lines: [L('', '<i>Il raccroche, frappe le capot de sa voiture… et démarre dans la nuit.</i>', { dur: 3 })] },
+    ];
+  },
+  outro() {
+    const S = this.S, L = SAY, pl = player;
+    return [
+      { shot: () => C3.on(S.boss, { d: 1.7, side: 0.35, h: 1.7, lh: 1.6 }), min: 1, act: () => { for (const q of S.dx || []) if (!q.removed) q.remove(); S.dx = []; for (const q of S.vip) { q.state = 'scripted'; q.vx = q.vz = 0; face(q, pl.x, pl.z); } S.jo.state = 'scripted'; face(S.jo, S.boss.x, S.boss.z); face(pl, S.boss.x, S.boss.z); }, lines: [L('viperP', '…Ok. Vous êtes pas avec eux. J\'avais compris.'), L('viperP', 'Mais je vous fais pas confiance pour autant.')] },
+      { shot: () => C3.on(S.jo, { d: 1.4, side: -0.3, h: 1.65, lh: 1.55 }), min: 1, lines: [L('josephy', 'On s\'en fout de ta confiance. Ce qu\'on veut, c\'est que Kujota brûle pas.')] },
+      { shot: () => C3.on(S.boss, { d: 1.6, side: -0.35, h: 1.7, lh: 1.6 }), min: 1, lines: [L('viperP', 'Les bidons, on les garde. Ils brûleront rien du tout.'), L('viperP', 'Et le gros… El Muchacho. Il reviendra. Avec plus de monde.')] },
+      { shot: () => C3.two(pl, S.boss, { d: 2.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Alors on sera là aussi.'), L('viperP', '…Dis à ton Guido de passer me voir. Seul. Sans flingue.')] },
+      { shot: () => C3.on(S.jo, { d: 1.3, side: 0.3, h: 1.65, lh: 1.55 }), min: 1, lines: [L('josephy', '(tout bas) Pas mal, le zig. Pour Thorfun.', { dur: 2.4 })] },
+    ];
+  },
+};
+
+// filature
+STEPS.vtail = {
+  start(s, c) { const S = VipMission.S; S.follow = true; S.far = 0; S.close = 0; S.scout.state = 'scripted'; c.done = false; Missions.objective('Suis le costard rouge. Pas trop près, pas trop loin.'); },
+  update(s, c, dt = 1 / 60) {
+    const S = VipMission.S; if (!S || !S.scout) return true; const q = S.scout; VipMission.joFollow(dt);
+    const p = S.path[S.pi]; if (!p) return true;
+    const dd = Math.hypot(p.x - q.x, p.z - q.z); if (dd < 1.2) { S.pi++; if (S.pi >= S.path.length) return true; }
+    else { const st = Math.min(dd, 2.0 * dt); q.x += (p.x - q.x) / dd * st; q.z += (p.z - q.z) / dd * st; q.h = Math.atan2(p.x - q.x, p.z - q.z); q.vx = (p.x - q.x) / dd * 2.0; q.vz = (p.z - q.z) / dd * 2.0; }
+    const d = Math.hypot(player.x - q.x, player.z - q.z);
+    if (d > 55) { S.far += dt; Missions.objective('⚠ Il s\'éloigne ! Rapproche-toi (' + Math.round(d) + ' m)'); if (S.far > 6) { Missions.fail('Tu l\'as perdu de vue.'); return false; } } else S.far = Math.max(0, S.far - dt);
+    if (d < 5 && !player.vehicle) { S.close += dt; Missions.objective('⚠ Trop près ! Il va te repérer !'); if (S.close > 2.5) { c3bubble(q, 'Hé, toi !', '#ff2d55', 2); Missions.fail('Il t\'a repéré.'); return false; } } else S.close = Math.max(0, S.close - dt * 0.5);
+    if (d >= 5 && d <= 55) Missions.objective('Suis le costard rouge (' + Math.round(d) + ' m)');
+    if (Math.random() < dt * 0.05 && Subs.idle) Subs.say([SAY('josephy', pick(['Doucement…', 'Il se retourne pas. Bien.', 'Il va où, comme ça ?', 'Reste dans les ombres.']), { dur: 1.8 })]);
+    return false;
+  },
+};
+// la baston dans l'entrepôt
+const ALLY_V = { josephy: [11, 16], viper: [8, 12] };
+STEPS.vfight = {
+  start(s, c) {
+    const S = VipMission.S; c.done = false; S.beaten = 0; S.hero = false; S.flee = false;
+    const allies = S.allies = [S.jo, ...S.vip]; allies.forEach(q => { q.vf = { cd: rnd(0.2, 0.8), key: q === S.jo ? 'josephy' : 'viper' }; q.state = 'scripted'; q.aiming = false; });
+    S.dx.forEach((g, i) => { g.state = 'fight'; g.t = 0; g.fightTgt = i % 3 === 0 ? null : allies[i % allies.length]; });
+    Missions.objective('Repousse les DX avec les Vipers !'); HUD.big('BASTON !', 'Avec les Vipers et Josephsson', 2.2, '#2ecc71');
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = VipMission.S; if (!S) return true; if (Cine.on) return false;
+    const up = S.dx.filter(g => !g.removed && !g.vBeaten);
+    for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } S.beaten++; continue; } if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; if (g.fightTgt && (g.fightTgt.removed)) g.fightTgt = null; }
+    // les alliés cognent pour de vrai
+    for (const j of S.allies) {
+      if (j.removed || !up.length) continue; const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
+      const d = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (d >= 1.15) continue; j.vx = j.vz = 0; face(j, tgt.x, tgt.z);
+      if ((j.vf.cd -= dt) <= 0) { const R = ALLY_V[j.vf.key]; j.vf.cd = rnd(0.6, 0.95); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(R[0], R[1]), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); if (Math.random() < 0.15) tgt.knock(rnd(1, 1.8), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2); }
+    }
+    // le moment de Josephsson
+    if (!S.hero && S.beaten >= 3) { S.hero = true; const v = S.vip[1], g = up.find(x => x.fightTgt === v) || up[0]; if (g) { g.knock(2.5, (g.x - S.jo.x) * 3, (g.z - S.jo.z) * 3); g.damage(40, S.jo.x, S.jo.z, 'punch', false); } Subs.say([SAY('', '<i>Josephsson plaque un DX qui allait planter un Viper dans le dos.</i>', { dur: 2.6 }), SAY('viperP', '…Merci, le DX.', { dur: 1.8 }), SAY('josephy', 'Je suis plus DX. Cogne.', { dur: 1.8 })]); }
+    // El Muchacho ne se bat pas : il donne des ordres, puis il se replie (il ne meurt pas)
+    const M = S.muchacho; if (M && !M.removed) { face(M, player.x, player.z); if (!S.flee && Math.random() < dt * 0.12 && Subs.idle) Subs.say([SAY('chefdx', pick(['Plus vite ! Écrasez-les !', 'Vous êtes payés pour quoi, bande d\'incapables ?!', 'Le gamin. Je le veux à genoux.']), { dur: 2 })]); }
+    if (!S.flee && S.beaten >= 5) {
+      S.flee = true; Subs.say([SAY('chefdx', 'Tch… Repliez-vous ! Laissez les bidons !', { dur: 2.2 }), SAY('chefdx', 'Toi, le gamin. Profite. La prochaine fois, Kujota brûlera avec toi dedans.', { dur: 3.4 })]);
+      for (const g of up) { g.state = 'scripted'; g.fleeOut = true; }
+      setTimeout(() => { if (M && !M.removed) M.fleeOut = true; }, 3200);
+    }
+    if (S.flee) { const out = Depot.w(0, 14); for (const g of [...up, M]) { if (!g || g.removed || !g.fleeOut) continue; const d = g.moveTo(out.x, out.z, 5, dt); if (d < 1.5) { g.model.root.visible = false; g.gone = true; } } }
+    if (S.flee && (!M || M.gone) && up.every(g => g.gone)) return true;
+    return false;
+  },
+};
+
+// ---------- l'histoire ----------
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 17) {
+    D.w17 = (D.w17 || 0) + dt; Story.setObj('Pour Thorfun. Pour Morau… (Josephsson va écrire)');
+    if (D.w17 > 40 && !Planque.where && !G.set) { D.ph = 18; persist(); Phone.text('Josephsson', 'Le zig. J\'ai vu un des costards rouges du −4 à Kujota. Rejoins-moi devant Ink Kujota, le tatoueur. Viens seul.'); setTimeout(() => notify('📱 Josephsson : RDV devant Ink Kujota', '#2ecc71'), 1500); }
+    return;
+  }
+  if (D.ph === 18) {
+    const p = placePos('tattoo') || ll2w(PLACES.tattoo.lat, PLACES.tattoo.lon); Story.setObj(VipMission.cool ? 'Josephsson t\'attend toujours devant Ink Kujota<br><small style="opacity:.8">Éloigne-toi un peu puis reviens pour réessayer</small>' : 'Rejoins <b>Josephsson</b> devant Ink Kujota (Kujota)', p);
+    const dp = p ? Math.hypot(player.x - p.x, player.z - p.z) : 1e9; if (VipMission.cool && dp > 25) VipMission.cool = false; if (p && !VipMission.cool && !G.inside && !G.set && !Missions.active && dp < 12 && !(player.vehicle && player.vehicle.speed > 3)) { player.vx = player.vz = 0; try { if (Wanted.stars) clearWanted(); } catch (e) { } Missions.start(VipMission.def()); }
+    return;
+  }
+  if (D.ph >= 19) { Story.setObj('À suivre… (les Vipers attendent Guido)'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 18) { const msg = D.ph === 18 ? '(Josephsson) Devant Ink Kujota. Je t\'attends.' : 'Les Vipers veulent voir Guido. Seul, sans flingue.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">La bande</div><div class="psms">${msg}</div></div>`, () => { }); } return _po.call(this, view); }; }
+{ const _wu = Weather._update; Weather._update = function (dt) { const r = _wu.call(this, dt); if (Depot.root && Depot.root.visible && this.pts) this.pts.visible = false; return r; }; }
+Object.assign(window.__game, { VipMission, Depot, RoadPath });
 </script>
 </body>
 </html>
