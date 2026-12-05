@@ -10353,7 +10353,7 @@ const Ch2 = {
         const ne = nearestEdge(P.x, P.z, e => e.drive, 120), c0 = ne ? { x: ne.px, z: ne.pz } : { x: P.x + 25, z: P.z };
         const v = spawnParkedCar('suv', c0, [14, 30], MODEL_BY_ID.t3 && CustomCars.t3 ? 't3' : null) || new Vehicle('suv', c0.x, c0.z, 0, { kind: 'parked', model: null }); v.keep = true; v.locked = false; v.owned = true; v.lent = true; v.fuel = 1;
         S.van = v; Missions.active.vehicles.van = v; v.mission = { id: 'van', must: false }; S.thieves = [];
-        for (let i = 0; i < 3; i++) { const w = safeWalk(v.x, v.z, 2.5, 6) || { x: v.x + 3 + i, z: v.z + 2 }; const g = new Ped(w.x, w.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal()) }); g.keep = true; g.hp = g.hp0 = 62; g.dmgK = 0.75; g.noKill = true; face(g, v.x, v.z); S.thieves.push(g); }
+        for (let i = 0; i < 3; i++) { const w = safeWalk(v.x, v.z, 2.5, 6) || { x: v.x + 3 + i, z: v.z + 2 }; const g = new Ped(w.x, w.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, GANG_LOOK.canal(), { skin3d: 'thiefa' }) }); g.keep = true; g.hp = g.hp0 = 62; g.dmgK = 0.75; g.noKill = true; face(g, v.x, v.z); S.thieves.push(g); }
       } },
       { type: 'say', lines: [SAY('thor', 'Chut ! …Tu vois la camionnette là-bas ? Ces mecs piquent la marchandise de Guido.'), SAY('thor', 'Le plan : on y va, on leur explique la vie… et on ramène la camionnette au parking.'), SAY('heros', 'C\'est ça, ton plan ?'), SAY('thor', 'C\'est un très bon plan.')] },
       { type: 'goto', dyn: () => S.van, radius: 10, onFoot: true, text: 'Approche-toi de la camionnette des voleurs (Thorfun te suit)' },
@@ -11154,13 +11154,13 @@ Object.assign(STORY.characters, {
   maton: { name: 'Un maton', color: '#7fb2ff' },
 });
 // nouveaux skins : Morau (ninja), Hill Tim (policier → aussi les matons), Risotto
-Object.assign(SKINS_LATER, { morau: 1.80, hill: 1.88, risotto: 1.9 });
-CREDITS.push(['Ninja (raw scan) · Morau', 'Colin.Greenall', 'CC BY 4.0'], ['PoliceMan · Hill Tim et les matons', 'klrxyz', 'CC BY 4.0'], ['Risotto Nero', 'Cyrone', 'CC BY 4.0']);
+Object.assign(SKINS_LATER, { morau: 1.80, hill: 1.88, risotto: 1.9, cowboy: 1.92, thiefa: 1.8 });
+CREDITS.push(['Ninja (raw scan) · Morau', 'Colin.Greenall', 'CC BY 4.0'], ['PoliceMan · Hill Tim et les matons', 'klrxyz', 'CC BY 4.0'], ['Risotto Nero', 'Cyrone', 'CC BY 4.0'], ['Rugged Outlaw Cowboy · Hill Tim', 'Galaxy Abundant', 'CC BY 4.0'], ['Thief armor · les voleurs', 'fly4xy', 'CC BY 4.0']);
 const MORAU_LOOK = { skin3d: 'morau', female: false, shirt: '#15161a', pants: '#15161a', hairStyle: 'short', hair: '#1a1310' };
-const HILL_LOOK = { skin3d: 'hill', female: false, shirt: '#1d2a4a', pants: '#14182a', hairStyle: 'short' };
+const HILL_LOOK = { skin3d: 'cowboy', female: false, shirt: '#6b4a2a', pants: '#3a2a1c', hairStyle: 'hat' };
 const RISOTTO_LOOK = { skin3d: 'risotto', female: false, shirt: '#1a1a1a', pants: '#dddddd', hairStyle: 'long', hair: '#e8e8e8' };
 const MATON_LOOK = () => ({ skin3d: 'hill', female: false, shirt: '#1d2a4a', pants: '#14182a', hairStyle: pick(['short', 'bald', 'cap']), capColor: '#14182a' });
-const DXM_LOOK = () => ({ skin3d: 'gang', female: false, shirt: '#0a0a0a', pants: '#0a0a0a', hairStyle: 'hat', tint: '#050505', tintK: 0.55 });
+const DXM_LOOK = () => ({ skin3d: 'gang', female: false, shirt: '#b3122a', pants: '#1a0508', hairStyle: 'hat', tint: '#c4102c', tintK: 0.62 });
 const PACO_L = { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true };
 const RAPH_L = { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' };
 const THOR_L = { skin3d: 'thor', female: false, shirt: '#7a1f1f', pants: '#333333', hairStyle: 'short' };
@@ -11180,6 +11180,21 @@ const C3 = {
   // plan fixe dans un décor : coordonnées locales au point O
   at(O, from, to, look, extra = {}) { const f = p => [O.x + p[0], p[1], O.z + p[2]]; return Object.assign({ from: f(from), to: f(to || from), look: f(look), dur: 99 }, extra); },
 };
+// pose « mains sur la tête » (choqué) : on oriente les bras après l'animation
+function c3handsHead(q) {
+  const m = q.model; if (!m || !m.model || !THREE.Quaternion.prototype.setFromUnitVectors) return;
+  if (!m._b) { m._b = {}; m.model.traverse(b => { if (b.isBone) { const k = b.name.replace(/^mixamorig:?/, ''); m._b[k] = b; } }); }
+  const B = m._b; if (!B.LeftArm || !B.LeftForeArm || !B.LeftHand || !B.RightArm || !B.Head) return;
+  m.root.updateMatrixWorld(true); const V = () => new THREE.Vector3();
+  const fw = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)), rt = new THREE.Vector3(Math.cos(q.h), 0, -Math.sin(q.h)), up = new THREE.Vector3(0, 1, 0);
+  const aim = (b, c, dir) => { b.updateWorldMatrix(true, true); const p0 = b.getWorldPosition(V()), p1 = c.getWorldPosition(V()); const cur = p1.sub(p0).normalize(), want = dir.clone().normalize(); const qd = new THREE.Quaternion().setFromUnitVectors(cur, want); const wq = b.getWorldQuaternion(new THREE.Quaternion()); const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()); b.quaternion.copy(pq.invert().multiply(qd.multiply(wq))); b.updateWorldMatrix(false, true); };
+  const head = B.Head.getWorldPosition(V());
+  for (const [side, s] of [['Left', 1], ['Right', -1]]) {
+    const A = B[side + 'Arm'], F = B[side + 'ForeArm'], H = B[side + 'Hand']; if (!A || !F || !H) continue;
+    const pA = A.getWorldPosition(V()), elbow = head.clone().add(rt.clone().multiplyScalar(s * 0.34)).add(up.clone().multiplyScalar(0.06)).add(fw.clone().multiplyScalar(0.06)), hand = head.clone().add(rt.clone().multiplyScalar(s * 0.07)).add(up.clone().multiplyScalar(0.13));
+    aim(A, F, elbow.sub(pA)); const pF = F.getWorldPosition(V()); aim(F, H, hand.sub(pF));
+  }
+}
 // petite bulle au-dessus d'un perso (prisonniers, cris)
 function c3bubble(q, txt, col = '#ffffff', t = 2.6) { if (!q || !q.model || q.removed) return; if (q._bub) { q.model.root.remove(q._bub); q._bub = null; } const sp = tagSprite(txt, col); sp.scale.set(2.6, 0.65, 1); sp.position.y = 2.25; q.model.root.add(sp); q._bub = sp; setTimeout(() => { if (q._bub === sp && q.model) { q.model.root.remove(sp); q._bub = null; } }, t * 1000); }
 
@@ -11760,10 +11775,10 @@ Object.assign(Raid, {
     for (const g of E) face(g, player.x, player.z);
     Cine.run([
       { shot: C3.at(O, [0, 2.4, 9], [0, 2, 6.5], [0, 1.3, -6]), min: 3, lines: [SAY('', '<i>Niveau −4. Les Abysses. Pas de cellules. Juste des caisses… et quatre hommes en costard noir.</i>', { dur: 3.4 })] },
-      { shot: () => C3.on(S.jo, { d: 1.6, side: -0.3 }), min: 1, lines: [SAY('josephy', '…Attends. Ces costards. Ce tatouage sur la main…'), SAY('josephy', 'C\'est des gars du DX.')] },
+      { shot: () => C3.on(S.jo, { d: 1.8, side: -0.3, lh: 1.55 }), min: 1.5, act: () => { S.jo.postFx = () => c3handsHead(S.jo); }, lines: [SAY('josephy', '…Attends. Ces costards rouges. Ce tatouage sur la main…'), SAY('josephy', 'Wsh… mais non. Non, les gars… C\'est des DX. C\'est NOUS, ça.')] },
       { shot: () => C3.on(E[0], { d: 1.9, side: 0.4 }), min: 1, lines: [SAY('dxm', 'Tiens. Les petits chiens de Guido.'), SAY('dxm', 'On nous avait dit que quelqu\'un viendrait. Personne repart d\'ici.')] },
-      { shot: () => C3.two(S.jo, player, { d: 2.2, sg: -1 }), min: 1, act: () => face(S.jo, player.x, player.z), lines: [SAY('josephy', 'Le zig. T\'as la même rage que moi, là ?'), SAY('heros', 'Ouais. On les plie.')] },
-    ], () => { this.aggro = true; this.boost = true; HUD.big('🔥 DÉCHAÎNÉS', 'Toi et Josephsson tapez plus fort… mais eux aussi sont costauds', 3, '#ff6b3d'); Missions.objective('Niveau −4 : mets les costards K.O.'); });
+      { shot: () => C3.two(S.jo, player, { d: 2.2, sg: -1 }), min: 1, act: () => { S.jo.postFx = null; face(S.jo, player.x, player.z); }, lines: [SAY('josephy', 'Le zig. T\'as la même rage que moi, là ?'), SAY('heros', 'Ouais. On les plie.')] },
+    ], () => { S.jo.postFx = null; this.aggro = true; this.boost = true; HUD.big('🔥 DÉCHAÎNÉS', 'Toi et Josephsson tapez plus fort… mais eux aussi sont costauds', 3, '#ff6b3d'); Missions.objective('Niveau −4 : mets les costards K.O.'); });
   },
   cineKey() {
     const S = this.S, O = PrisonSet.O[4];
@@ -11814,9 +11829,9 @@ const C3Fin = {
       R.place(S.paco, 'garden', -1.6, -13.6, 0); R.place(S.thor, 'garden', 1.9, -14, 0); player.x = O.x - 0.9; player.z = O.z - 15.4; player.h = 0; player.vx = player.vz = 0; Cam.init = false; R.vis();
       F.hill = c3npc(O.x - 9.5, O.z - 4, HILL_LOOK, 0); face(F.hill, O.x, O.z - 9.2); F.hill.c3area = 'garden'; this.keep(F.hill);
       // chapeau de shérif + étoile
-      if (F.hill.model) { const hb = new THREE.Group(); const br = new THREE.MeshStandardMaterial({ color: 0x6b4a24, roughness: 0.8 }); const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 18), br); hb.add(rim); const top = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.16, 14), br); top.position.y = 0.09; hb.add(top); hb.position.y = 1.93; F.hill.model.root.add(hb); const st = new THREE.Mesh(new THREE.CircleGeometry(0.06, 5), new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.9, roughness: 0.2 })); st.position.set(0.1, 1.42, 0.17); F.hill.model.root.add(st); }
+      if (F.hill.model) { const st = new THREE.Mesh(new THREE.CircleGeometry(0.065, 5), new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.9, roughness: 0.2, emissive: 0x4a3500, emissiveIntensity: 0.6, side: THREE.DoubleSide })); st.position.set(0.11, 1.45, 0.2); F.hill.model.root.add(st); }
       F.ris = c3npc(O.x - 15.7, O.z - 3, RISOTTO_LOOK, Math.PI / 2); F.ris.yOff = 8; F.ris.c3area = 'garden'; if (F.ris.model) F.ris.model.root.visible = false; F.ris.hideM = true; F.ris.postFx = () => { if (F.ris.hideM && F.ris.model) F.ris.model.root.visible = false; }; this.keep(F.ris);
-      if (!F.rimL) { F.rimL = new THREE.PointLight(0xbfd4ff, 0, 14, 1.6); F.rimL.position.set(O.x - 13.5, GROUND_Y + 10, O.z - 3); scene.add(F.rimL); this.keep(F.rimL); F.gateL = new THREE.PointLight(0xffd59a, 0, 22, 1.6); F.gateL.position.set(O.x, GROUND_Y + 5.5, O.z + 15); scene.add(F.gateL); this.keep(F.gateL); }
+      if (!F.rimL) { F.rimL = new THREE.PointLight(0x7f94c8, 0, 10, 1.8); F.rimL.position.set(O.x - 13.5, GROUND_Y + 10, O.z - 3); scene.add(F.rimL); this.keep(F.rimL); F.gateL = new THREE.PointLight(0xffd59a, 0, 22, 1.6); F.gateL.position.set(O.x, GROUND_Y + 5.5, O.z + 15); scene.add(F.gateL); this.keep(F.gateL); }
       F.walk = true;
     };
     const rope = new THREE.MeshStandardMaterial({ color: 0xb08850, roughness: 0.9 }), zap = new THREE.MeshBasicMaterial({ color: 0xbff4ff, toneMapped: false });
@@ -11834,7 +11849,7 @@ const C3Fin = {
       { shot: () => C3.on(S.guido, { d: 1.5, side: -0.3, lh: 1.55 }), min: 1, act: () => face(S.guido, F.hill.x, F.hill.z), lines: [SAY('enzo', 'Hill Tim… Le shérif du Gouffre.'), SAY('enzo', 'Trente ans de service. Jamais perdu un prisonnier. Jamais raté un lasso.'), SAY('enzo', 'Cette corde-là, personne l\'a jamais cassée. On est finis.')] },
       { shot: () => C3.on(S.thor, { d: 1.4, side: 0.3 }), min: 1, lines: [SAY('thor', 'Finis ?! Pour une fois que j\'étais à l\'heure…')] },
       { shot: () => C3.on(F.hill, { d: 2.6, side: -0.6, h: 1.3, lh: 1.5 }), min: 1, lines: [SAY('hill', 'Allez, les gars ! Venez ramasser le colis !', { dur: 2 })] },
-      { shot: C3.at(O, [-11, 1.4, -1], [-11.5, 1.6, -1.5], [-15.7, 9.6, -3]), min: 2.6, act: () => { F.ris.hideM = false; if (F.ris.model) F.ris.model.root.visible = true; if (F.rimL) F.rimL.intensity = 40; }, lines: [SAY('', '<i>En haut du mur, une silhouette en manteau noir. Elle ne dit rien.</i>', { dur: 2.6 })] },
+      { shot: C3.at(O, [-11, 1.4, -1], [-11.5, 1.6, -1.5], [-15.7, 9.6, -3]), min: 2.6, act: () => { F.ris.hideM = false; if (F.ris.model) F.ris.model.root.visible = true; if (F.rimL) F.rimL.intensity = 9; }, lines: [SAY('', '<i>En haut du mur, une silhouette en manteau noir. Elle ne dit rien.</i>', { dur: 2.6 })] },
       { shot: C3.at(O, [-6.5, 2.2, 0.5], [-6.8, 2.3, 0.2], [-12.5, 4, -3.5]), min: 2.6, act: () => { F.ris.punch = 0.3; F.wire = this.keep(c3rope(A.root, [-15.5, 9.4, -3], [-9.5, 1.3, -4], 0.03, zap)); Audio.play('crash', 0.4); },
         tick: (dt, t) => { F.wire.visible = Math.sin(t * 60) > -0.4; if (Math.random() < dt * 25) Particles.sparks(O.x - 9.5 + rnd(-0.3, 0.3), GROUND_Y + 0.6 + rnd(0, 1.4), O.z - 4 + rnd(-0.3, 0.3), 3); if (F.hill.model) F.hill.model.root.rotation.z = Math.sin(t * 50) * 0.08; Cam.shake = 0.05; },
         lines: [SAY('', '<i>ZZZT ! Un fil électrique s\'enroule autour de Hill Tim.</i>', { dur: 2.4 }), SAY('hill', 'GHHHAAAAA— ?!', { dur: 1.6 })] },
@@ -11899,7 +11914,7 @@ const C3Fin = {
       { shot: () => C3.on(E.morau, { d: 1.5, h: 1.0, lh: 0.85, side: 0.3 }), min: 1, tick: () => this.laugh(), lines: [L('morau', 'Cinq ans au fond… Et vous êtes venus me chercher.'), L('morau', 'Merci, les gars. Vraiment.')] },
       { shot: () => C3.two(pl, E.jo, { d: 2.2, h: 1.0, lh: 0.8 }), min: 3, tick: () => this.laugh(), lines: [L('', '<i>Toi et Josephsson, vous ne dites rien. Vos bières sont encore pleines.</i>', { dur: 3 })] },
       { shot: () => C3.on(E.paco, { d: 1.5, h: 1.05, lh: 0.85 }), min: 1, tick: () => this.laugh(), lines: [L('paco', 'Bah alors, les jeunes ? Qu\'est-ce que vous avez ?'), L('paco', 'On vient de sortir Morau du Gouffre ! On devrait faire la fête, là !')] },
-      { shot: () => C3.on(E.jo, { d: 1.5, h: 1.05, lh: 0.85, side: -0.3 }), min: 1, act: () => { E.laugh = false; }, lines: [L('josephy', '…Au −4. Ceux qui avaient la clé de Morau.'), L('josephy', 'C\'était pas des matons. C\'étaient des gars du DX. Des costards du clan.')] },
+      { shot: () => C3.on(E.jo, { d: 1.5, h: 1.05, lh: 0.85, side: -0.3 }), min: 1, act: () => { E.laugh = false; }, lines: [L('josephy', '…Au −4. Ceux qui avaient la clé de Morau.'), L('josephy', 'C\'était pas des matons. C\'étaient des gars du DX. Des costards rouges du clan.')] },
       { shot: () => ({ from: [P.O.x - 3.8, 1.5, P.O.z + 2.4], to: [P.O.x - 3.4, 1.45, P.O.z + 2], look: [P.O.x - 0.3, 0.7, P.O.z - 1.5], dur: 99 }), min: 3, lines: [L('', '<i>Silence. Même Thorfun repose sa bière.</i>', { dur: 2.8 })] },
       { shot: () => C3.on(E.guido, { d: 1.6, side: -0.35, h: 1.05, lh: 0.9 }), min: 1, lines: [L('enzo', 'Des DX. Tu es sûr de ce que tu dis ?')] },
       { shot: () => C3.on(E.jo, { d: 1.5, side: 0.3, h: 1.05, lh: 0.85 }), min: 1, lines: [L('josephy', 'Le scorpion tatoué sur la main. Comme le tien, Guido.')] },
@@ -12133,8 +12148,6 @@ const Gouffre = {
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => Cine.update(dt), () => PrisonExt.update(dt), () => PrisonExt.anim(dt), () => PrisonSet.update(dt), () => GunHold.update(), () => C3Fin.laugh()]) try { f(); } catch (e) { if (!PrisonSet.err) { PrisonSet.err = true; console.error('gouffre', e); } } }; }
 Object.assign(window.__game, { Raid, PrisonSet, PrisonExt, Gouffre, Cine, C3Fin, C3Brief });
 
-// dormir chez soi après le Gouffre : la nuit passe, la suite arrivera par mission
-{ const _hs = House.sleep; House.sleep = function () { const D = (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null; const r = _hs.call(this); if (D && D.ph === 6) { D.ph = 7; persist(); setTimeout(() => { HUD.big('UNE NUIT AGITÉE', 'Guido t\'enverra une mission quand il aura du boulot', 4.5, '#ff2d55'); }, 2500); } return r; }; }
 
 // un coup de feu fait toujours réagir : il recule, s'arrête de tirer, et peut tomber
 { const _pg = Ped.prototype.damage; Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) {
@@ -12149,6 +12162,572 @@ Object.assign(window.__game, { Raid, PrisonSet, PrisonExt, Gouffre, Cine, C3Fin,
 // au −4 : toi et Josephsson tapez plus fort (×1,5), et tu encaisses un peu mieux
 { const _pd = Ped.prototype.damage; Ped.prototype.damage = function (n, fx, fz, cause, byPlayer) { if (byPlayer && Raid.on && Raid.boost) n *= 1.5; return _pd.call(this, n, fx, fz, cause, byPlayer); }; }
 { const _hp = hurtPlayer; hurtPlayer = function (n, cause) { if (Raid.on && Raid.boost) n *= 0.8; return _hp(n, cause); }; }
+// pas de pluie sous terre (égouts, niveaux du Gouffre, planque des canaux)
+{ const _wu = Weather._update; Weather._update = function (dt) { const r = _wu.call(this, dt); const under = (PrisonSet.cur && PrisonSet.cur !== 'garden') || (typeof DrainSet !== 'undefined' && DrainSet.root && DrainSet.root.visible); if (under && this.pts) this.pts.visible = false; return r; }; }
+// ==== 29_poker.js ====
+// =====================================================================
+//  LE ROYAL CLUB — POKER (Texas Hold'em, sans limite)
+//  Moteur : blinds qui montent, relances, tapis, pots annexes, abattage.
+//  IA : chacun estime ses chances (simulation) et joue selon son caractère.
+//  Mission : Paco t'emmène jouer contre un ex-flic ripou, un Viper et un King.
+//  Il faut gagner la partie (tout le monde à sec) pour que le flic parle.
+// =====================================================================
+Object.assign(STORY.characters, { kowal: { name: 'Kowalski', color: '#9fb4d8', hidden: true }, viperP: { name: 'Le Viper', color: '#2ecc71' }, kingP: { name: 'Le King', color: '#b072d6' } });
+PLACES.poker = { name: 'Le Royal Club (poker)', lat: 34.0026, lon: -118.4846, icon: '♠', color: '#ffd23f', noRing: true };
+const COP_LOOK = { skin3d: 'hill', female: false, shirt: '#2a2f3a', pants: '#1c1f26', hairStyle: 'short' };
+
+// ---------- cartes & évaluation des mains ----------
+const PK = {
+  SUITS: ['♠', '♥', '♦', '♣'], RN: { 11: 'V', 12: 'D', 13: 'R', 14: 'A' },
+  HAND: ['Carte haute', 'Paire', 'Double paire', 'Brelan', 'Quinte', 'Couleur', 'Full', 'Carré', 'Quinte flush'],
+  deck() { const d = []; for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) d.push({ r, s }); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; },
+  name(c) { return (PK.RN[c.r] || c.r) + PK.SUITS[c.s]; },
+  // note d'une main de 5 cartes (plus grand = meilleur)
+  rank5(c) {
+    const rs = c.map(x => x.r).sort((a, b) => b - a), fl = c.every(x => x.s === c[0].s);
+    const cnt = {}; for (const r of rs) cnt[r] = (cnt[r] || 0) + 1;
+    const g = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
+    const uniq = [...new Set(rs)]; let st = 0;
+    if (uniq.length === 5) { if (uniq[0] - uniq[4] === 4) st = uniq[0]; else if (uniq[0] === 14 && uniq[1] === 5) st = 5; }
+    let cat, k;
+    if (st && fl) { cat = 8; k = [st]; } else if (cnt[g[0]] === 4) { cat = 7; k = g; } else if (cnt[g[0]] === 3 && cnt[g[1]] === 2) { cat = 6; k = g; }
+    else if (fl) { cat = 5; k = rs; } else if (st) { cat = 4; k = [st]; } else if (cnt[g[0]] === 3) { cat = 3; k = g; } else if (cnt[g[0]] === 2 && cnt[g[1]] === 2) { cat = 2; k = g; }
+    else if (cnt[g[0]] === 2) { cat = 1; k = g; } else { cat = 0; k = rs; }
+    let v = cat; for (let i = 0; i < 5; i++) v = v * 15 + (k[i] || 0); return v;
+  },
+  best(cards) { let b = -1; const n = cards.length; for (let a = 0; a < n; a++) for (let b2 = a + 1; b2 < n; b2++) { const h = cards.filter((_, i) => i !== a && i !== b2); if (h.length !== 5) continue; const v = PK.rank5(h); if (v > b) b = v; } if (n === 5) b = PK.rank5(cards); if (n === 6) { for (let a = 0; a < 6; a++) { const v = PK.rank5(cards.filter((_, i) => i !== a)); if (v > b) b = v; } } return b; },
+  cat(v) { return Math.floor(v / 759375); },
+  // chances de gagner (simulation)
+  equity(hole, board, nOpp, it = 140) {
+    if (nOpp <= 0) return 1; const known = [...hole, ...board], rest = []; for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) if (!known.some(c => c.r === r && c.s === s)) rest.push({ r, s });
+    let win = 0;
+    for (let t = 0; t < it; t++) {
+      for (let i = rest.length - 1; i > rest.length - 1 - (nOpp * 2 + 5 - board.length) && i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      let k = rest.length - 1; const bd = board.slice(); while (bd.length < 5) bd.push(rest[k--]);
+      const me = PK.best([...hole, ...bd]); let best = 0, tie = 0;
+      for (let o = 0; o < nOpp; o++) { const v = PK.best([rest[k--], rest[k--], ...bd]); if (v > best) { best = v; tie = 0; } else if (v === best) tie++; }
+      if (me > best) win += 1; else if (me === best) win += 1 / (tie + 2);
+    }
+    return win / it;
+  },
+};
+
+// ---------- la table ----------
+const Poker = {
+  on: false, P: [], ui: null, log: [],
+  // persos : { name, key, stack, persona, human, ped }
+  start(players, o = {}) {
+    this.on = true; this.P = players.map(p => Object.assign({ cards: [], bet: 0, total: 0, folded: false, allIn: false, out: false, last: '' }, p));
+    this.o = o; this.hand = 0; this.dealer = -1; this.result = null; this.wait = 0.8; this.phase = 'next'; this.buildUI(); this.render();
+  },
+  stop() { this.on = false; if (this.ui) this.ui.style.display = 'none'; G.freeze = false; },
+  blinds() { const L = [[10, 20], [20, 40], [40, 80], [75, 150], [125, 250], [200, 400], [400, 800]]; return L[Math.min(L.length - 1, Math.floor((this.hand - 1) / 5))]; },
+  alive() { return this.P.filter(p => !p.out); },
+  nextSeat(i, f = p => !p.out) { const n = this.P.length; for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (f(this.P[j])) return j; } return -1; },
+  newHand() {
+    for (const p of this.P) if (!p.out && p.stack <= 0) { p.out = true; p.last = 'éliminé'; this.o.onBust && this.o.onBust(p); }
+    const al = this.alive(); const me = this.P.find(p => p.human);
+    if (me.out) { this.phase = 'lost'; this.render(); this.o.onLose && this.o.onLose(); return; }
+    if (al.length === 1) { this.phase = 'won'; this.render(); this.o.onWin && this.o.onWin(); return; }
+    this.hand++; const [sb, bb] = this.blinds(); this.sb = sb; this.bb = bb;
+    this.dealer = this.nextSeat(this.dealer);
+    this.board = []; this.deck = PK.deck(); this.result = null;
+    for (const p of this.P) { p.cards = []; p.bet = 0; p.total = 0; p.folded = p.out; p.allIn = false; p.acted = false; p.last = p.out ? 'éliminé' : ''; p.show = false; }
+    if (this.o.rig) this.o.rig(this);
+    if (this.alive().length === 1) { this.phase = 'won'; this.render(); this.o.onWin && this.o.onWin(); return; }
+    for (const p of this.P) if (!p.out && !p.cards.length) p.cards = [this.deck.pop(), this.deck.pop()];
+    const headsUp = al.length === 2; const sbS = headsUp ? this.dealer : this.nextSeat(this.dealer), bbS = this.nextSeat(sbS);
+    this.post(this.P[sbS], sb, 'petite blind'); this.post(this.P[bbS], bb, 'grosse blind');
+    this.curBet = bb; this.minRaise = bb; this.street = 0; this.turn = this.nextSeat(bbS, p => !p.out && !p.folded && !p.allIn);
+    this.addLog('— Main ' + this.hand + ' · blinds ' + sb + '/' + bb + ' —');
+    this.phase = 'bet'; this.wait = 0.6; this.render(); this.o.onHand && this.o.onHand(this);
+  },
+  post(p, n, what) { const a = Math.min(p.stack, n); p.stack -= a; p.bet += a; p.total += a; if (!p.stack) p.allIn = true; p.last = what; },
+  pot() { return this.P.reduce((a, p) => a + p.total, 0); },
+  inHand() { return this.P.filter(p => !p.out && !p.folded); },
+  canAct(p) { return !p.out && !p.folded && !p.allIn; },
+  needs(p) { return this.canAct(p) && (!p.acted || p.bet < this.curBet); },
+  act(p, a, amount) {
+    const toCall = this.curBet - p.bet;
+    if (a === 'fold') { p.folded = true; p.last = 'se couche'; }
+    else if (a === 'check' && toCall <= 0) { p.last = 'parole'; }
+    else if (a === 'call' || (a === 'check' && toCall > 0)) { const c = Math.min(toCall, p.stack); p.stack -= c; p.bet += c; p.total += c; if (!p.stack) p.allIn = true; p.last = p.allIn ? 'TAPIS (' + p.bet + ')' : 'suit ' + c; }
+    else if (a === 'raise' || a === 'allin') {
+      let to = a === 'allin' ? p.bet + p.stack : Math.max(amount, this.curBet + this.minRaise); to = Math.min(to, p.bet + p.stack);
+      const add = to - p.bet; p.stack -= add; p.bet = to; p.total += add; if (!p.stack) p.allIn = true;
+      if (to > this.curBet) { const inc = to - this.curBet; if (inc >= this.minRaise) this.minRaise = inc; this.curBet = to; for (const q of this.P) if (q !== p) q.acted = false; }
+      p.last = p.allIn ? 'TAPIS (' + to + ')' : 'relance à ' + to;
+    }
+    p.acted = true; this.addLog(p.name + ' : ' + p.last); this.o.onAct && this.o.onAct(p, a);
+    Audio.play(a === 'fold' ? 'pick' : a === 'check' ? 'blip' : 'cash', 0.35);
+    this.advance(p);
+  },
+  advance(p) {
+    if (this.inHand().length === 1) return this.finish();
+    const nxt = this.nextSeat(this.P.indexOf(p), q => this.needs(q));
+    if (nxt >= 0) { this.turn = nxt; this.wait = 0.5; this.render(); return; }
+    // fin du tour d'enchères
+    for (const q of this.P) { q.bet = 0; q.acted = false; } this.curBet = 0; this.minRaise = this.bb;
+    if (this.street >= 3) return this.finish();
+    this.street++; if (this.street === 1) { this.deck.pop(); this.board.push(this.deck.pop(), this.deck.pop(), this.deck.pop()); } else { this.deck.pop(); this.board.push(this.deck.pop()); }
+    this.addLog(['', 'Flop', 'Turn', 'River'][this.street] + ' : ' + this.board.map(PK.name).join(' '));
+    const act = this.inHand().filter(q => !q.allIn);
+    if (act.length <= 1) { this.turn = -1; this.wait = 1.1; this.phase = 'run'; this.render(); return; } // plus personne ne peut miser : on déroule
+    this.turn = this.nextSeat(this.dealer, q => this.canAct(q)); this.wait = 0.9; this.render();
+  },
+  finish() {
+    const live = this.inHand(); this.turn = -1;
+    while (live.length > 1 && this.board.length < 5) { this.deck.pop(); this.board.push(this.deck.pop()); }
+    const res = []; const tot = this.P.map(p => p.total);
+    if (live.length === 1) { const w = live[0], a = this.pot(); w.stack += a; res.push({ w: [w], a }); w.last = 'remporte ' + a; }
+    else {
+      for (const p of live) { p.score = PK.best([...p.cards, ...this.board]); p.show = true; }
+      const levels = [...new Set(live.map(p => p.total))].sort((a, b) => a - b); let prev = 0;
+      for (const L of levels) {
+        let amt = 0; for (let i = 0; i < this.P.length; i++) amt += Math.max(0, Math.min(tot[i], L) - prev);
+        const elig = live.filter(p => p.total >= L); const top = Math.max(...elig.map(p => p.score)); const ws = elig.filter(p => p.score === top);
+        const share = Math.floor(amt / ws.length); ws.forEach((w, i) => w.stack += share + (i === 0 ? amt - share * ws.length : 0));
+        if (amt) res.push({ w: ws, a: amt, h: PK.HAND[PK.cat(top)] }); prev = L;
+      }
+      for (const r of res) for (const w of r.w) w.last = 'gagne ' + r.a + (r.h ? ' (' + r.h + ')' : '');
+    }
+    for (const r of res) this.addLog('🏆 ' + r.w.map(w => w.name).join(' & ') + ' remporte ' + r.a + (r.h ? ' — ' + r.h : ''));
+    this.result = res; this.phase = 'show'; this.wait = live.length > 1 ? 3.6 : 1.8; this.render();
+    if (res.some(r => r.w.some(w => w.human))) Audio.play('cash', 0.8);
+    this.o.onShow && this.o.onShow(this, res);
+  },
+  // ---------- l'IA ----------
+  ai(p) {
+    const toCall = this.curBet - p.bet, pot = this.pot(), opp = this.inHand().length - 1;
+    const per = p.persona || { t: 0.5, a: 0.5, b: 0.2 };
+    if (p.forceAllIn && p.forceAllIn(this)) return this.act(p, 'allin');
+    const eq = PK.equity(p.cards, this.board, opp, this.board.length ? 160 : 110);
+    const odds = toCall > 0 ? toCall / (pot + toCall) : 0, R = Math.random();
+    const raiseTo = k => Math.round((this.curBet + Math.max(this.minRaise, pot * k)) / 5) * 5;
+    const strong = 0.5 + 0.35 / Math.max(1, opp) - per.a * 0.08;
+    if (toCall <= 0) {
+      if (eq > strong && R < 0.55 + per.a * 0.35) { const to = raiseTo(rnd(0.45, 0.9)); return this.act(p, to >= p.bet + p.stack * 0.85 ? 'allin' : 'raise', to); }
+      if (R < per.b * 0.18) return this.act(p, 'raise', raiseTo(0.5));
+      return this.act(p, 'check');
+    }
+    if (eq + per.b * 0.05 < odds * (1 + per.t * 0.5) + 0.03 && !(R < per.b * 0.06)) return this.act(p, 'fold');
+    if (eq > strong + 0.12 && R < 0.4 + per.a * 0.45) { const to = raiseTo(rnd(0.6, 1.1)); return this.act(p, to >= p.bet + p.stack * 0.8 ? 'allin' : 'raise', to); }
+    if (toCall >= p.stack * 0.6 && eq < 0.5 - per.t * 0.1) return this.act(p, 'fold');
+    return this.act(p, 'call');
+  },
+  update(dt) {
+    if (!this.on) return; if ((this.wait -= dt) > 0) return;
+    if (this.phase === 'next') return this.newHand();
+    if (this.phase === 'show') { this.phase = 'next'; this.wait = 0.4; return; }
+    if (this.phase === 'run') { if (this.board.length < 5) { this.deck.pop(); this.board.push(this.deck.pop()); this.addLog('… ' + this.board.map(PK.name).join(' ')); this.wait = 1.1; this.render(); return; } return this.finish(); }
+    if (this.phase !== 'bet') return;
+    const p = this.P[this.turn]; if (!p) return;
+    if (!this.needs(p)) return this.advance(p);
+    if (p.human) { this.wait = 0.25; return; } // on attend tes boutons
+    this.ai(p); this.wait = rnd(0.7, 1.3);
+  },
+  addLog(t) { this.log.push(t); if (this.log.length > 7) this.log.shift(); },
+  // ---------- l'interface ----------
+  buildUI() {
+    if (this.ui) { this.ui.style.display = 'block'; return; }
+    const css = document.createElement('style'); css.textContent = `
+#poker{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:system-ui;color:#fff}
+#poker .tbl{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(330px,52vh);border-radius:50%/48%;background:radial-gradient(ellipse at center,rgba(20,110,60,.55),rgba(8,50,28,.55));border:6px solid rgba(90,50,20,.75);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#poker .seat{position:absolute;transform:translate(-50%,-50%);min-width:118px;padding:6px 8px;border-radius:12px;background:rgba(10,10,16,.82);border:2px solid rgba(255,255,255,.18);text-align:center;font-size:12px;pointer-events:none}
+#poker .seat.turn{border-color:#ffd23f;box-shadow:0 0 14px #ffd23f}
+#poker .seat.out{opacity:.4}#poker .seat.fold{opacity:.6}
+#poker .seat b{font-size:13px;display:block}#poker .seat .st{color:#8dffae;font-weight:800}#poker .seat .la{color:#ffd36b;font-size:11px;min-height:14px}
+#poker .seat .bt{position:absolute;right:-10px;top:-10px;width:22px;height:22px;border-radius:50%;background:#fff;color:#111;font:900 11px system-ui;display:flex;align-items:center;justify-content:center}
+#poker .cards{display:flex;gap:4px;justify-content:center;margin-top:4px}
+#poker .cd{width:30px;height:42px;border-radius:5px;background:#fafafa;color:#111;font:900 13px system-ui;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+#poker .cd.r{color:#d0121b}#poker .cd.bk{background:repeating-linear-gradient(45deg,#8b1a2a,#8b1a2a 4px,#a8253a 4px,#a8253a 8px);border:2px solid #fff}
+#poker .big .cd{width:46px;height:64px;font-size:18px}
+#poker .mid{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center}
+#poker .pot{font:900 18px system-ui;color:#ffd23f;text-shadow:0 2px 4px #000;margin-top:6px}
+#poker .bar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;padding:10px 12px;border-radius:14px;background:rgba(8,8,14,.85);width:min(760px,96vw)}
+#poker .bar button{pointer-events:auto;padding:10px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:#1d2330;color:#fff;font:800 14px system-ui;cursor:pointer}
+#poker .bar button:hover{background:#2b3446}#poker .bar button.f{background:#5a1a1a}#poker .bar button.ai{background:#7a5a00}
+#poker .bar input{width:150px}
+#poker .log{position:absolute;left:10px;top:70px;width:min(300px,40vw);font-size:11px;line-height:1.45;background:rgba(0,0,0,.55);padding:8px 10px;border-radius:10px;pointer-events:none}
+#poker .hd{position:absolute;left:50%;top:8px;transform:translateX(-50%);font:900 14px system-ui;color:#ffd23f;text-shadow:0 2px 4px #000;white-space:nowrap}
+#poker .end{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:22px 30px;border-radius:16px;background:rgba(8,8,14,.92);text-align:center;pointer-events:auto;border:2px solid #ffd23f}
+#poker .end h2{margin:0 0 8px;font:900 26px system-ui;color:#ffd23f}
+@media (max-width:700px){#poker .seat{min-width:92px;font-size:10px}#poker .cd{width:24px;height:34px;font-size:11px}#poker .big .cd{width:38px;height:54px;font-size:15px}#poker .log{display:none}}`;
+    document.head.appendChild(css);
+    const el = document.createElement('div'); el.id = 'poker'; document.body.appendChild(el); this.ui = el;
+    el.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (!b) return; this.click(b.dataset.pk); });
+    el.addEventListener('input', e => { if (e.target.id === 'pkr') { this.raiseVal = +e.target.value; const l = el.querySelector('#pkrl'); if (l) l.textContent = this.raiseVal; } });
+  },
+  card(c, hide) { if (!c) return ''; if (hide) return '<div class="cd bk"></div>'; return `<div class="cd ${c.s === 1 || c.s === 2 ? 'r' : ''}">${PK.name(c)}</div>`; },
+  render() {
+    const el = this.ui; if (!el || !this.on) return; const n = this.P.length;
+    const pos = [[50, 92], [10, 62], [22, 14], [78, 14], [90, 62]];
+    let h = `<div class="hd">♠ ROYAL CLUB · Main ${this.hand || 0} · Blinds ${this.sb || 10}/${this.bb || 20}${this.o.title ? ' · ' + this.o.title : ''}</div><div class="tbl"></div>`;
+    this.P.forEach((p, i) => {
+      const [x, y] = pos[i] || [50, 50], show = p.human || p.show || (this.phase === 'won' || this.phase === 'lost');
+      const cards = p.cards.length && !p.out ? `<div class="cards">${p.cards.map(c => this.card(c, !show)).join('')}</div>` : '';
+      h += `<div class="seat ${this.turn === i && this.phase === 'bet' ? 'turn' : ''} ${p.out ? 'out' : p.folded ? 'fold' : ''}" style="left:${x}%;top:${y}%">${this.dealer === i ? '<div class="bt">D</div>' : ''}<b>${p.name}</b><div class="st">${p.stack} $${p.bet ? ' · mise ' + p.bet : ''}</div><div class="la">${p.last || ''}</div>${p.human ? '' : cards}</div>`;
+    });
+    const me = this.P.find(p => p.human);
+    h += `<div class="mid"><div class="cards big">${(this.board || []).map(c => this.card(c)).join('')}${'<div class="cd" style="opacity:.15"></div>'.repeat(5 - (this.board || []).length)}</div><div class="pot">Pot : ${this.pot()} $</div></div>`;
+    h += `<div class="log">${this.log.map(t => '<div>' + t + '</div>').join('')}</div>`;
+    let bar = `<div class="cards big">${me.cards.map(c => this.card(c)).join('')}</div>`;
+    if (this.phase === 'bet' && this.P[this.turn] === me) {
+      const toCall = this.curBet - me.bet, minTo = Math.min(me.bet + me.stack, this.curBet + this.minRaise), maxTo = me.bet + me.stack;
+      if (this.raiseVal == null || this.raiseVal < minTo || this.raiseVal > maxTo) this.raiseVal = minTo;
+      bar += `<button class="f" data-pk="fold">Se coucher</button><button data-pk="${toCall > 0 ? 'call' : 'check'}">${toCall > 0 ? 'Suivre ' + Math.min(toCall, me.stack) + ' $' : 'Parole'}</button>`;
+      if (maxTo > this.curBet) bar += minTo < maxTo ? `<input id="pkr" type="range" min="${minTo}" max="${maxTo}" step="5" value="${this.raiseVal}"><button data-pk="raise">Relancer à <span id="pkrl">${this.raiseVal}</span></button>` : '';
+      bar += `<button class="ai" data-pk="allin">Tapis (${me.stack} $)</button>`;
+    } else if (this.phase === 'bet' || this.phase === 'run') bar += `<span style="opacity:.75;font-weight:700">${this.P[this.turn] ? this.P[this.turn].name + ' réfléchit…' : '…'}</span>`;
+    else if (this.phase === 'show' && this.result) bar += `<span style="font-weight:800;color:#ffd23f">${this.result.map(r => r.w.map(w => w.name).join(' & ') + ' +' + r.a + (r.h ? ' (' + r.h + ')' : '')).join(' · ')}</span>`;
+    bar += `<button data-pk="quit" style="margin-left:auto;background:#30202a">Quitter</button>`;
+    h += `<div class="bar">${bar}</div>`;
+    if (this.phase === 'won') h += `<div class="end"><h2>🏆 TU AS GAGNÉ LA PARTIE</h2><p>Tous les jetons sont à toi.</p><button data-pk="end" style="padding:10px 20px;border-radius:10px;border:0;background:#ffd23f;font-weight:900;cursor:pointer">Continuer</button></div>`;
+    if (this.phase === 'lost') h += `<div class="end"><h2 style="color:#ff6b6b">À SEC</h2><p>${this.o.loseText || 'Tu as perdu tous tes jetons.'}</p><button data-pk="retry" style="padding:10px 20px;border-radius:10px;border:0;background:#ffd23f;font-weight:900;cursor:pointer">${this.o.retryText || 'Rejouer'}</button></div>`;
+    el.innerHTML = h;
+  },
+  click(a) {
+    const me = this.P.find(p => p.human);
+    if (a === 'quit') { this.o.onQuit && this.o.onQuit(); return; }
+    if (a === 'end') { this.o.onDone && this.o.onDone(true); return; }
+    if (a === 'retry') { this.o.onDone && this.o.onDone(false); return; }
+    if (this.phase !== 'bet' || this.P[this.turn] !== me) return;
+    if (a === 'raise') return this.act(me, 'raise', this.raiseVal);
+    this.act(me, a);
+  },
+};
+
+// ---------- le décor : la salle du Royal Club ----------
+const PokerSet = {
+  O: { x: 42000, z: 0 }, built: false, lights: [],
+  SEATS: [0, 1, 2, 3, 4].map(i => { const a = i * TAU / 5; return { x: Math.sin(a) * 2.25, z: Math.cos(a) * 1.75, a }; }),
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  build() {
+    if (this.built) return; this.built = true;
+    const R = new THREE.Group(); R.position.set(this.O.x, GROUND_Y, this.O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.8, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    const wood = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3a2416'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = `rgba(0,0,0,${0.15 + Math.random() * 0.2})`; g.fillRect(0, y, w, 2); for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(90,55,30,.25)'; g.fillRect(Math.random() * w, y + Math.random() * 14, 20 + Math.random() * 40, 1); } } }); wood.repeat && wood.repeat.set(5, 5);
+    const fl = add(new THREE.PlaneGeometry(16, 14), M('#ffffff', 0.7, 0.05, { map: wood }), 0, 0.01, 0); fl.rotation.x = -Math.PI / 2;
+    const wall = M('#5a1622', 0.9); add(new THREE.BoxGeometry(16, 4.5, 0.3), wall, 0, 2.25, -7); add(new THREE.BoxGeometry(16, 4.5, 0.3), wall, 0, 2.25, 7); add(new THREE.BoxGeometry(0.3, 4.5, 14), wall, -8, 2.25, 0); add(new THREE.BoxGeometry(0.3, 4.5, 14), wall, 8, 2.25, 0); add(new THREE.BoxGeometry(16, 0.3, 14), M('#120a0a', 0.9), 0, 4.6, 0);
+    for (const [a, b, c, d] of [[-8, -7, 8, -7], [-8, 7, 8, 7], [-8, -7, -8, 7], [8, -7, 8, 7]]) thickWall(this.O.x + a, this.O.z + b, this.O.x + c, this.O.z + d, 0.4);
+    // la table ovale
+    const felt = add(new THREE.CylinderGeometry(1.75, 1.75, 0.08, 40), M('#0f6a3a', 0.95), 0, 0.82, 0); felt.scale.x = 1.32;
+    const rim = add(new THREE.TorusGeometry(1.78, 0.09, 8, 40), M('#3a2014', 0.5, 0.1), 0, 0.86, 0); rim.rotation.x = Math.PI / 2; rim.scale.x = 1.32;
+    add(new THREE.CylinderGeometry(0.35, 0.6, 0.8, 16), M('#1a0f0a', 0.6), 0, 0.4, 0); addPost(this.O.x, this.O.z, 1.9, 'pillar'); addPost(this.O.x - 1.4, this.O.z, 1.5, 'pillar'); addPost(this.O.x + 1.4, this.O.z, 1.5, 'pillar');
+    // chaises
+    for (const S of this.SEATS) { const cx = S.x * 1.25, cz = S.z * 1.28, ry = Math.atan2(-cx, -cz); add(new THREE.BoxGeometry(0.5, 0.08, 0.5), M('#2a1a12', 0.6), cx, 0.45, cz, ry); const back = add(new THREE.BoxGeometry(0.5, 0.6, 0.06), M('#5a1622', 0.7), cx - Math.sin(ry) * 0.24, 0.75, cz - Math.cos(ry) * 0.24, ry); back.castShadow = false; }
+    // jetons sur la table
+    const cols = [0xd0121b, 0x1e6fd9, 0x111111, 0x2ecc71, 0xffd23f]; for (let i = 0; i < 26; i++) { const S = this.SEATS[i % 5]; const c = add(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 12), M(cols[i % 5], 0.4), S.x * 0.62 + rnd(-0.08, 0.08), 0.87 + Math.floor(i / 5) * 0.013, S.z * 0.62 + rnd(-0.08, 0.08)); c.castShadow = false; }
+    // le bar, les néons
+    add(new THREE.BoxGeometry(6, 1.1, 0.8), M('#2a1a12', 0.5, 0.1), 0, 0.55, -6.2); add(new THREE.BoxGeometry(6.2, 0.08, 1), M('#c9a227', 0.3, 0.8), 0, 1.12, -6.2);
+    for (let i = 0; i < 10; i++) add(new THREE.CylinderGeometry(0.05, 0.06, 0.3, 8), M(['#2a5a2a', '#5a2a10', '#d9d9d9'][i % 3], 0.2, 0.1, { transparent: true, opacity: 0.85 }), -2.6 + i * 0.55, 1.95, -6.75);
+    add(new THREE.BoxGeometry(6, 0.06, 0.3), M('#2a1a12', 0.5), 0, 1.8, -6.75);
+    const neon = add(new THREE.PlaneGeometry(4.4, 0.9), new THREE.MeshBasicMaterial({ map: Room.texText('ROYAL CLUB ♠', { color: '#ffd23f', glow: '#ffb000', size: 90, w: 768, h: 160 }), transparent: true, toneMapped: false }), 0, 3.4, -6.84); neon.castShadow = false;
+    const neon2 = add(new THREE.PlaneGeometry(3, 0.7), new THREE.MeshBasicMaterial({ map: Room.texText('♥ ♦ ♣ ♠', { color: '#ff2d55', glow: '#ff2d55', size: 90, w: 512, h: 120 }), transparent: true, toneMapped: false }), -7.84, 3.2, 0, Math.PI / 2); neon2.castShadow = false;
+    add(new THREE.CylinderGeometry(0.5, 0.7, 0.3, 16, 1, true), M('#2a2a2a', 0.5, 0.6, { side: THREE.DoubleSide }), 0, 3.2, 0); add(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), M('#222222'), 0, 3.95, 0);
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.6); l.position.set(this.O.x + x, GROUND_Y + y, this.O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); };
+    L(0xffe2b0, 0, 3, 0, 34, 9); L(0xffb000, 0, 3, -5.8, 10, 8); L(0xff2d55, -7, 3, 0, 8, 7); L(0xcfd8ff, 4, 3.5, 4, 8, 12);
+  },
+  show(on) { this.build(); this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = l._I; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
+  // asseoir un perso à sa place (i = 0 : toi, face caméra)
+  sit(q, i) { const S = this.SEATS[i]; q.x = this.O.x + S.x * 1.25; q.z = this.O.z + S.z * 1.28; q.h = Math.atan2(-S.x, -S.z); q.vx = q.vz = 0; q.sitG = true; q.yOff = 0.42; q.pin = { x: q.x, z: q.z }; },
+};
+
+// ---------- le club dans la ville ----------
+const PokerClub = {
+  built: false, t: 3,
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 2.5; if (G.set || G.inside || !booted) return;
+    if (!this.built) { const c = ll2w(PLACES.poker.lat, PLACES.poker.lon); if (Math.hypot(player.x - c.x, player.z - c.z) > 650) return; const need = requestTilesAround(c.x, c.z, 300); if (need.some(T => T.state !== 'ready' && T.state !== 'error')) return; this.build(); }
+  },
+  build() {
+    if (this.built) return; let S = save.pokerAt && isFinite(save.pokerAt.x) ? save.pokerAt : null;
+    if (!S) { const old = PrisonExt.center; PrisonExt.center = () => ll2w(PLACES.poker.lat, PLACES.poker.lon); S = PrisonExt.findSpot(13, 10) || PrisonExt.findSpot(10, 8); PrisonExt.center = old; if (!S) return; save.pokerAt = { x: +S.x.toFixed(1), z: +S.z.toFixed(1), h: +S.h.toFixed(3), W: S.W, D: S.D }; persist(); S = save.pokerAt; }
+    this.built = true; const W = S.W, D = S.D, c = Math.cos(S.h), s = Math.sin(S.h), W2 = (x, z) => ({ x: S.x + x * c + z * s, z: S.z - x * s + z * c });
+    const g = new THREE.Group(); g.position.set(S.x, GROUND_Y, S.z); g.rotation.y = S.h; scene.add(g);
+    const M = (col, r = 0.8, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: r, metalness: m }, e || {}));
+    const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+    add(new THREE.BoxGeometry(W, 6, D), M('#1a1014', 0.7), 0, 3, 0); add(new THREE.BoxGeometry(W + 0.3, 0.4, D + 0.3), M('#c9a227', 0.3, 0.8), 0, 6.1, 0);
+    add(new THREE.BoxGeometry(2.2, 2.8, 0.12), M('#3a0a12', 0.4, 0.3), 0, 1.4, D / 2 + 0.02); add(new THREE.BoxGeometry(2.6, 0.2, 0.3), M('#c9a227', 0.3, 0.8), 0, 2.9, D / 2 + 0.1);
+    const sign = add(new THREE.PlaneGeometry(W * 0.8, 1.3), new THREE.MeshBasicMaterial({ map: Room.texText('♠ ROYAL CLUB ♠', { color: '#ffd23f', glow: '#ffb000', size: 96, w: 1024, h: 180, bg: '#120808' }), toneMapped: false }), 0, 4.4, D / 2 + 0.03); sign.castShadow = false;
+    for (const x of [-2.2, 2.2]) { add(new THREE.CylinderGeometry(0.06, 0.06, 1, 8), M('#c9a227', 0.3, 0.8), x, 0.5, D / 2 + 1.2); }
+    const carpet = add(new THREE.PlaneGeometry(1.8, 2.4), M('#8b1a2a', 0.9), 0, 0.02, D / 2 + 1.2); carpet.rotation.x = -Math.PI / 2; carpet.castShadow = false;
+    this.neon = new THREE.PointLight(0xffb000, 0, 14, 1.6); this.neon.position.set(0, 4, D / 2 + 1.5); g.add(this.neon);
+    WALL_REC = this.segs = []; const pts = [W2(-W / 2, -D / 2), W2(W / 2, -D / 2), W2(W / 2, D / 2), W2(-W / 2, D / 2)]; for (let i = 0; i < 4; i++) { const a = pts[i], b = pts[(i + 1) % 4]; thickWall(a.x, a.z, b.x, b.z, 0.4); } WALL_REC = null;
+    const d = W2(0, D / 2 + 1.4); this.door = d; this.h = S.h; PLACES.poker.pos = { x: d.x, z: d.z }; PLACES.poker.h = S.h; try { BigMap.base = null; } catch (e) { }
+  },
+  tick() { if (this.neon) this.neon.intensity = Env.night > 0.15 ? 18 : 4; },
+  near(r = 3) { return this.door && Math.hypot(player.x - this.door.x, player.z - this.door.z) < r; },
+};
+
+// ---------- la mission ----------
+const PokerMission = {
+  S: {},
+  // les joueurs de la partie de la mission
+  table() {
+    const S = this.S, nm = (typeof Account !== 'undefined' && Account.name) || 'Toi';
+    return [
+      { name: nm, key: 'heros', stack: 500, human: true, ped: player },
+      { name: 'Paco', key: 'paco', stack: 500, persona: { t: 0.2, a: 0.6, b: 0.4 }, ped: S.paco, forceAllIn: T => T.hand === 2 },
+      { name: (save.story.known || {}).kowal ? 'Kowalski' : 'L\'ex-flic', key: 'kowal', stack: 500, persona: { t: 0.6, a: 0.55, b: 0.18 }, ped: S.cop },
+      { name: 'Le Viper', key: 'viperP', stack: 500, persona: { t: 0.3, a: 0.7, b: 0.35 }, ped: S.vip },
+      { name: 'Le King', key: 'kingP', stack: 500, persona: { t: 0.42, a: 0.3, b: 0.22 }, ped: S.king },
+    ];
+  },
+  // au 2e tour, Paco fait tapis avec une main pourrie… et l'ex-flic a de quoi le payer
+  rig(T) {
+    // le King n'a presque plus rien : son boss l'appelle en urgence (les Kings se font attaquer)
+    const king = T.P[4]; if (T.hand > 2 && king && !king.out && king.stack > 0 && king.stack < 160) {
+      king.out = true; king.stack = 0; king.last = 'parti (appel urgent)'; T.addLog('📱 Le King reçoit un appel… et quitte la table.');
+      Subs.say([SAY('', '<i>Le téléphone du King vibre.</i>', { dur: 1.6 }), SAY('kingP', 'Allô ? …QUOI ?! On se fait attaquer ?! Par une meuf en rose ?!', { dur: 2.8 }), SAY('kingP', 'J\'arrive ! …Gardez mes jetons, j\'ai plus le temps !', { dur: 2.4 })]);
+      const q = king.ped; if (q && q.model) { q.sitG = false; q.yOff = 0; setTimeout(() => { if (q.model) q.model.root.visible = false; }, 3500); }
+    }
+    if (T.hand !== 2) return; const paco = T.P[1], cop = T.P[2]; if (paco.out || cop.out) return;
+    const take = (r, s) => { const i = T.deck.findIndex(c => c.r === r && c.s === s); return i >= 0 ? T.deck.splice(i, 1)[0] : T.deck.pop(); };
+    paco.cards = [take(7, 3), take(2, 2)]; cop.cards = [take(14, 0), take(14, 1)];
+    cop.callPaco = true;
+  },
+  copCall(T, p) { return p.key === 'kowal' && p.callPaco && T.hand === 2; },
+  defs() {
+    const S = this.S = {}; const PL = () => PokerSet;
+    const beats1 = () => {
+      const d = PokerClub.door, h = PokerClub.h || 0, fx = Math.sin(h), fz = Math.cos(h);
+      return [
+        { shot: () => ({ from: [d.x + fx * 9 + fz * 3, 3.2, d.z + fz * 9 - fx * 3], to: [d.x + fx * 7 + fz * 2.5, 2.6, d.z + fz * 7 - fx * 2.5], look: [d.x, 2.2, d.z], dur: 99 }), min: 3, act: () => { S.paco = c3npc(d.x + fx * 1.2 + fz * 0.8, d.z + fz * 1.2 - fx * 0.8, PACO_L); face(S.paco, player.x, player.z); if (player.vehicle) ejectPlayer(false); player.x = d.x + fx * 3.2; player.z = d.z + fz * 3.2; player.h = Math.atan2(S.paco.x - player.x, S.paco.z - player.z); player.vx = player.vz = 0; }, lines: [SAY('', '<i>Le Royal Club. Paco t\'attend devant l\'entrée, les mains dans les poches.</i>', { dur: 2.8 })] },
+        { shot: () => C3.on(S.paco, { d: 1.7, side: 0.35 }), min: 1, act: () => face(S.paco, player.x, player.z), lines: [SAY('paco', 'Le zig ! Écoute bien.'), SAY('paco', 'Guido a trouvé quelqu\'un qui va peut-être nous renseigner. Sur le boss.')] },
+        { shot: () => C3.on(S.paco, { d: 1.5, side: -0.3 }), min: 1, lines: [SAY('paco', 'Dis-toi que j\'ai 58 piges… et que je l\'ai jamais vu. Jamais.'), SAY('paco', 'Il serait temps.')] },
+        { shot: () => C3.two(S.paco, player, { d: 2.4 }), min: 1, act: () => { money(500, 'Paco'); HUD.big('+ 500 $', 'Paco te file de quoi jouer', 2.5, '#8dffae'); }, lines: [SAY('paco', 'Tiens. 500. Moi aussi j\'en mets 500. C\'est une partie de poker.'), SAY('paco', 'Le type qui sait des trucs, c\'est un ancien flic. Il parle qu\'à ceux qui le battent.'), SAY('heros', 'Et si on perd ?'), SAY('paco', 'On perd pas. …Enfin, TOI tu perds pas. Allez, on entre.')] },
+      ];
+    };
+    const beats2 = () => {
+      const P = PokerSet, w = P.w.bind(P);
+      return [
+        { shot: () => ({ from: [P.O.x + 4.5, 3.4, P.O.z + 5.5], to: [P.O.x + 3.6, 3, P.O.z + 4.4], look: [P.O.x, 0.9, P.O.z], dur: 99 }), min: 3, act: () => Room.fade(() => {
+            if (S.paco && !S.paco.removed) S.paco.remove(); P.show(true); timeOfDay = Math.max(timeOfDay, 21);
+            S.paco = c3npc(0, 0, PACO_L); S.cop = c3npc(0, 0, COP_LOOK); S.vip = c3npc(0, 0, Object.assign({ female: false }, GANG_LOOK.vipers())); S.king = c3npc(0, 0, KINGS_SKIN());
+            P.sit(player, 0); P.sit(S.paco, 1); P.sit(S.cop, 2); P.sit(S.vip, 3); P.sit(S.king, 4); player.sitG = true; Cam.init = false; S.seated = true;
+            money(-500, 'buy-in');
+          }), lines: [SAY('', '<i>Au fond du Royal Club, une table, quatre chaises… et trois types qui vous attendaient.</i>', { dur: 3 })] },
+        { shot: () => C3.on(S.cop, { d: 1.6, h: 1.25, lh: 1.15, side: 0.3 }), min: 1, lines: [SAY('kowal', 'Alors c\'est vous, les petits de Guido.'), SAY('kowal', 'Kowalski. Vingt ans dans la police. Dix ans à fermer les yeux pour la bonne personne.', { reveal: 'kowal' }), SAY('kowal', 'On joue d\'abord. Si l\'un de vous me bat, je réponds à une question.')] },
+        { shot: () => C3.on(S.vip, { d: 1.5, h: 1.2, lh: 1.1 }), min: 1, lines: [SAY('viperP', 'Des DX à ma table… Ce soir, c\'est Noël.')] },
+        { shot: () => C3.on(S.king, { d: 1.5, h: 1.2, lh: 1.1 }), min: 1, lines: [SAY('kingP', 'Tant mieux. Je vais les plumer.')] },
+        { shot: () => C3.on(S.paco, { d: 1.5, h: 1.2, lh: 1.1, side: -0.3 }), min: 1, lines: [SAY('paco', 'Distribue, l\'ancêtre. Paco a la main chaude ce soir.')] },
+      ];
+    };
+    const beats3 = () => [
+      { shot: () => C3.on(S.cop, { d: 1.5, h: 1.2, lh: 1.15, side: -0.3 }), min: 1, lines: [SAY('kowal', '…Joli. Le gamin sait jouer.'), SAY('kowal', 'Une question. Une seule.')] },
+      { shot: () => C3.over(player, S.cop, { side: 0.45, h: 1.25, lh: 1.15 }), min: 1, lines: [SAY('heros', 'Kaimaxus. Le grand boss. Qu\'est-ce que tu sais sur lui ?')] },
+      { shot: () => C3.on(S.cop, { d: 1.3, h: 1.2, lh: 1.15, side: 0.25, push: 0.15 }), min: 1, lines: [SAY('kowal', 'Il y a cinq ans, Kaimaxus n\'était pas aussi haut placé.'), SAY('kowal', 'Pour grimper les échelons, il devait éliminer tous ceux qui savaient des choses sales sur lui.'), SAY('kowal', 'Un par un. Et le dernier sur la liste… c\'était son propre fils.')] },
+      { shot: () => C3.on(S.paco, { d: 1.5, h: 1.2, lh: 1.1 }), min: 2.4, lines: [SAY('', '<i>Paco repose lentement ses cartes.</i>', { dur: 2.2 })] },
+      { shot: () => C3.on(S.cop, { d: 1.4, h: 1.2, lh: 1.15, side: -0.25 }), min: 1, lines: [SAY('kowal', 'Morau a décidé de protéger le gamin. Il a trahi le clan DX.'), SAY('kowal', 'Avec l\'aide d\'un ami à lui : Risotto.'), SAY('kowal', 'Mais Kaimaxus avait déjà mis Hill Tim dans sa poche.')] },
+      { shot: () => C3.over(player, S.cop, { side: -0.45, h: 1.25, lh: 1.15 }), min: 1, lines: [SAY('heros', 'C\'est qui, Risotto ?')] },
+      { shot: () => C3.on(S.cop, { d: 1.4, h: 1.2, lh: 1.15, side: 0.3 }), min: 1, lines: [SAY('kowal', 'Un mercenaire. Il se fait discret depuis.'), SAY('kowal', 'Probablement mort… mais personne ne l\'a vu mourir. Ce gars-là n\'est pas très important.')] },
+      { shot: () => C3.on(S.cop, { d: 1.3, h: 1.2, lh: 1.15, side: -0.3, push: 0.15 }), min: 1, lines: [SAY('kowal', 'Kaimaxus a fini par avoir son fils. Et il a enfermé Morau au fond du Gouffre.'), SAY('kowal', 'Ah, et un détail : Morau et Guido étaient à l\'école primaire ensemble.'), SAY('kowal', 'C\'est pour ça que Guido a accepté cette mission.'), SAY('kowal', 'Me demande pas comment je sais ça. Je le sais.')] },
+      { shot: () => C3.on(S.paco, { d: 1.5, h: 1.2, lh: 1.1, side: -0.3 }), min: 1, lines: [SAY('paco', 'Son propre fils…'), SAY('paco', 'Et nous, on bosse pour ce type.')] },
+      { shot: () => C3.two(S.paco, player, { d: 2.2, h: 1.2, lh: 1.0 }), min: 1, lines: [SAY('paco', 'Le zig. Ce qu\'on vient d\'entendre, ça sort pas d\'ici. Pas encore.')] },
+    ];
+    return {
+      title: 'Le Royal Club', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'c3cine', beats: beats1 },
+        { type: 'c3cine', beats: beats2 },
+        { type: 'pokerGame', S },
+        { type: 'c3cine', beats: beats3 },
+        { type: 'fn', fn: () => this.leave() },
+        { type: 'reward', money: 1500 },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 9; persist(); try { Rep.add(500, 'poker'); } catch (e) { } setTimeout(() => HUD.big('LE ROYAL CLUB', 'Kaimaxus a tué son propre fils…', 5, '#ffd23f'), 1600); },
+      onFail: () => { Poker.stop(); Cine.kill(); this.leave(true); },
+    };
+  },
+  leave(failed) {
+    const S = this.S; Room.fade(() => { Poker.stop(); for (const k of ['paco', 'cop', 'vip', 'king']) if (S[k] && !S[k].removed) S[k].remove(); player.sitG = false; player.yOff = 0; player.pin = null; PokerSet.show(false); G.set = false; this.cam = null; const d = PokerClub.door || placePos('poker') || player; player.x = d.x; player.z = d.z; player.h = (PokerClub.h || 0); player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
+  },
+};
+// la partie elle-même (on rejoue tant que tu n'as pas gagné)
+STEPS.pokerGame = {
+  start(s, c) {
+    c.won = false; const S = s.S; G.freeze = true; PokerMission.cam = true;
+    const go = () => Poker.start(PokerMission.table(), {
+      title: 'Bats-les tous', rig: T => PokerMission.rig(T), retryText: 'Paco te repasse 500 $ : on rejoue',
+      loseText: 'Kowalski ramasse tes jetons. Paco grogne… et ressort 500 $.',
+      onHand: T => { if (T.hand === 2 && !T.P[1].out) setTimeout(() => Subs.say([SAY('paco', 'Je le sens bien, celle-là… TAPIS !', { dur: 2 })]), 900); },
+      onShow: (T, res) => { if (T.hand === 2) { const paco = T.P[1]; if (!res.some(r => r.w.includes(paco))) setTimeout(() => Subs.say([SAY('paco', '…Bon. Ça a cassé.', { dur: 1.8 }), SAY('paco', 'À toi de jouer, le zig. Moi, je regarde.', { dur: 2.2 })]), 600); } },
+      onBust: p => { if (p.ped && p.ped !== player && !p.human) { p.ped.sitG = false; p.ped.yOff = 0; } },
+      onWin: () => { Audio.play('pass'); },
+      onDone: win => { if (win) { Poker.stop(); c.won = true; G.freeze = true; for (const k of ['paco', 'cop', 'vip', 'king']) if (S[k] && !S[k].removed) { PokerSet.sit(S[k], { paco: 1, cop: 2, vip: 3, king: 4 }[k]); } } else { Poker.log = []; go(); } },
+      onQuit: () => { Missions.fail('Tu as quitté la table.'); },
+    });
+    // l'ex-flic paie le tapis de Paco à la main 2
+    const _ai = Poker.ai.bind(Poker); Poker.ai = function (p) { if (PokerMission.copCall(this, p) && this.curBet > p.bet) { p.callPaco = false; return this.act(p, 'call'); } return _ai(p); };
+    c.unhook = () => { Poker.ai = _ai; };
+    go();
+  },
+  update(s, c) { if (c.won) { c.unhook && c.unhook(); G.freeze = false; PokerMission.cam = 'talk'; return true; } return false; },
+};
+// caméra au-dessus de ta place pendant la partie
+{ const _uc = updateCamera; updateCamera = function (dt) {
+  if (PokerMission.cam === true && Poker.on && !Cutscene.active) { const O = PokerSet.O; camera.position.set(O.x, GROUND_Y + 3.4, O.z + 3.6); camera.lookAt(O.x, GROUND_Y + 0.6, O.z - 0.2); if (Math.abs(camera.fov - 55) > 0.1) { camera.fov = 55; camera.updateProjectionMatrix(); } return; }
+  return _uc(dt);
+}; }
+
+// ---------- le poker libre (après la mission) ----------
+const FreePoker = {
+  play() {
+    if (save.money < 300) return notify('Il faut 300 $ pour s\'asseoir à la table.', '#ff6b6b');
+    const S = this.S = {}; money(-300, 'poker');
+    Room.fade(() => {
+      PokerSet.show(true); const looks = [() => Object.assign({ female: false }, GANG_LOOK.vipers()), () => KINGS_SKIN(), () => Object.assign({ female: false }, GANG_LOOK.canal()), () => ({ skin3d: pick(STREET_CIV), female: false }), () => COP_LOOK];
+      S.q = [1, 2, 3].map(i => { const q = c3npc(0, 0, pick(looks)()); PokerSet.sit(q, i + 1); return q; }); PokerSet.sit(player, 0); G.freeze = true; PokerMission.cam = true;
+      const names = ['Big Lou', 'Mme Rosa', 'Le Dentiste', 'Tony Deux-Doigts', 'Sandro', 'La Comtesse'].sort(() => Math.random() - 0.5);
+      Poker.start([{ name: (typeof Account !== 'undefined' && Account.name) || 'Toi', stack: 300, human: true, ped: player }, ...S.q.map((q, i) => ({ name: names[i], stack: 300, persona: { t: rnd(0.25, 0.65), a: rnd(0.3, 0.7), b: rnd(0.15, 0.35) }, ped: q }))], {
+        title: 'Partie libre · gagne 1 200 $', retryText: 'Partir', loseText: 'La maison remercie ta générosité.',
+        onDone: win => { if (win) { money(1200, 'poker'); notify('🏆 Tu repars avec 1 200 $ !', '#8dffae'); } this.leave(); },
+        onQuit: () => { const me = Poker.P.find(p => p.human); const back = Math.max(0, me.stack); if (back) money(back, 'poker'); notify(back ? 'Tu quittes la table avec ' + back + ' $.' : 'Tu quittes la table.', '#ffd36b'); this.leave(); },
+      });
+    });
+  },
+  leave() { const S = this.S || {}; Room.fade(() => { Poker.stop(); for (const q of S.q || []) if (!q.removed) q.remove(); player.sitG = false; player.yOff = 0; player.pin = null; PokerSet.show(false); G.set = false; G.freeze = false; PokerMission.cam = null; const d = PokerClub.door || player; player.x = d.x; player.z = d.z; player.h = PokerClub.h || 0; Cam.init = false; }); },
+};
+
+// ---------- branchements ----------
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => PokerClub.update(dt), () => PokerClub.tick(), () => Poker.update(dt)]) try { f(); } catch (e) { if (!Poker.err) { Poker.err = true; console.error('poker', e); } } }; }
+// l'histoire : après la nuit qui suit le Gouffre, Guido envoie Paco
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 7) { D.w7 = (D.w7 || 0) + dt; Story.setObj('Guido t\'enverra une mission…'); if (D.w7 > 25) { D.ph = 8; persist(); Phone.text('Guido', 'Paco a un plan. Il t\'attend au Royal Club (poker), à Main Street. Viens le soir.'); setTimeout(() => notify('📱 Guido : Paco t\'attend au Royal Club', '#ff2d55'), 1500); } return; }
+  if (D.ph === 8) {
+    const p = PokerClub.door || placePos('poker') || ll2w(PLACES.poker.lat, PLACES.poker.lon), eve = timeOfDay >= 19 || timeOfDay < 5;
+    Story.setObj(eve ? '<b>Paco t\'attend</b> devant le Royal Club (poker)' : 'Paco t\'attend au Royal Club <b>ce soir</b> (après 19 h)<br><small style="opacity:.8">En avance ? Attends sur place (E)</small>', p);
+    if (eve && PokerClub.door && PokerClub.near(5) && !player.vehicle && !Wanted.stars) { player.vx = player.vz = 0; Missions.start(PokerMission.defs()); }
+    return;
+  }
+  if (D.ph >= 9) { Story.setObj('À suivre…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  if (!G.inside && !G.set && !player.vehicle && !Missions.active && PokerClub.near(3)) {
+    const D = (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+    if (D && D.ph === 8 && !(timeOfDay >= 19 || timeOfDay < 5)) return { label: '⏳ Attendre le soir (20 h)', fn: () => Room.fade(() => { timeOfDay = 20; notify('Tu attends devant le Royal Club… 20 h.', '#ffd36b'); }) };
+    if (D && D.ph >= 9) return { label: '♠ Royal Club : jouer au poker (300 $)', fn: () => FreePoker.play() };
+    return { label: '♠ Royal Club — réservé aux membres', fn: () => notify('« Pas ce soir, mon gars. »', '#ffd23f') };
+  }
+  return _nb();
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { if (view === 'dx' && Ch2.D.ph >= 7 && Ch2.D.ph <= 8) { const D = Ch2.D; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Guido</div><div class="psms"><b>Guido :</b> ${D.ph === 7 ? 'Rentre dormir. Je t\'envoie une mission si j\'ai besoin de toi.' : 'Paco a un plan. Il t\'attend au Royal Club (poker), le soir.'}</div>${D.ph === 8 ? '<button class="prow" data-a="gps">📍 GPS : Royal Club</button>' : ''}<button class="prow" data-a="home">← Accueil</button></div>`, a => { if (a === 'home') return _po.call(Phone, 'home'); if (a === 'gps') { const p = PokerClub.door || ll2w(PLACES.poker.lat, PLACES.poker.lon); HUD.waypoint = { x: p.x, z: p.z }; HUD.gps = { x: p.x, z: p.z }; HUD.routeT = 0; HUD.routeKey = ''; closePanel(); } }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { Poker, PK, PokerSet, PokerClub, PokerMission, FreePoker });
+
+// le joueur assis sur une chaise (pas par terre)
+{ const _sp = syncPlayerModel; syncPlayerModel = function (dt, st) { _sp(dt, st); if (player.yOff && player.model) player.model.root.position.y += player.yOff; }; }
+// ==== 30_boss.js ====
+// =====================================================================
+//  LA NUIT APRÈS LE GOUFFRE — « QUELQUE PART »
+//  Quand tu vas dormir : un bureau dans le noir, un fauteuil qui tourne, dos à nous.
+//  Un homme entre par la porte du fond et fait son rapport au boss. On ne voit jamais le boss.
+//  Le temps se fige à 1 h tant que tu n'es pas allé dormir.
+// =====================================================================
+Object.assign(STORY.characters, { kaimax: { name: 'Kaimaxus', color: '#e8e8e8', hidden: true }, brasD: { name: 'Le bras droit', color: '#ff2d55', hidden: true } });
+
+const BossSet = {
+  O: { x: 44000, z: 0 }, built: false, lights: [],
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  build() {
+    if (this.built) return; this.built = true;
+    const R = new THREE.Group(); R.position.set(this.O.x, GROUND_Y, this.O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.8, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    const panel = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#1a120d'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 0, 3, h); g.strokeStyle = 'rgba(80,50,30,.25)'; g.strokeRect(x + 10, 20, 44, h - 40); } }); panel.repeat && panel.repeat.set(4, 1);
+    const fl = add(new THREE.PlaneGeometry(12, 14), M('#140c0a', 0.6, 0.1)); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01;
+    const rug = add(new THREE.PlaneGeometry(4.5, 6), M('#3a0a12', 0.95)); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.02, -1); rug.castShadow = false;
+    const wall = M('#ffffff', 0.85, 0, { map: panel });
+    add(new THREE.BoxGeometry(12, 4.6, 0.3), wall, 0, 2.3, -7); add(new THREE.BoxGeometry(12, 4.6, 0.3), wall, 0, 2.3, 7); add(new THREE.BoxGeometry(0.3, 4.6, 14), wall, -6, 2.3, 0); add(new THREE.BoxGeometry(0.3, 4.6, 14), wall, 6, 2.3, 0); add(new THREE.BoxGeometry(12, 0.3, 14), M('#0a0706', 0.9), 0, 4.7, 0);
+    // la porte au fond (elle s'ouvre : un rectangle de lumière)
+    add(new THREE.BoxGeometry(1.6, 2.6, 0.1), M('#ffe6b8', 0.4, 0, { emissive: '#ffd59a', emissiveIntensity: 2.2 }), 0, 1.3, -6.86);
+    this.door = add(new THREE.BoxGeometry(1.5, 2.5, 0.08), M('#2a1a12', 0.5, 0.1), 0, 1.25, -6.78); this.door.position.x = 0;
+    this.doorPiv = new THREE.Group(); this.doorPiv.position.set(-0.75, 0, -6.78); R.add(this.doorPiv); R.remove(this.door); this.door.position.set(0.75, 1.25, 0); this.doorPiv.add(this.door);
+    add(new THREE.BoxGeometry(1.9, 0.15, 0.2), M('#120a08', 0.6), 0, 2.65, -6.8);
+    // le bureau, la lampe de banquier, le fauteuil
+    add(new THREE.BoxGeometry(2.8, 0.1, 1.2), M('#2a160c', 0.35, 0.2), 0, 0.82, 1.6); add(new THREE.BoxGeometry(2.6, 0.76, 1.0), M('#1c0f08', 0.5, 0.1), 0, 0.4, 1.6);
+    add(new THREE.CylinderGeometry(0.06, 0.1, 0.35, 10), M('#c9a227', 0.3, 0.8), 0.9, 1.05, 1.6); const shade = add(new THREE.CylinderGeometry(0.12, 0.18, 0.12, 14, 1, true), M('#0e5a2a', 0.3, 0.2, { emissive: '#0e5a2a', emissiveIntensity: 0.6, side: THREE.DoubleSide }), 0.9, 1.25, 1.6); shade.rotation.z = Math.PI / 2 * 0;
+    add(new THREE.BoxGeometry(0.3, 0.02, 0.4), M('#d8d0c0', 0.8), -0.5, 0.88, 1.5); add(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 10), M('#8a6a20', 0.2, 0.6), -0.9, 0.93, 1.4);
+    const chair = new THREE.Group(); chair.position.set(0, 0, 2.6); R.add(chair); this.chair = chair; const lea = M('#120808', 0.35, 0.1);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.45, 0.22), lea); back.position.set(0, 1.25, 0.32); chair.add(back);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.22, 16, 1, false, 0, Math.PI), lea); top.rotation.set(Math.PI / 2, 0, Math.PI / 2); top.position.set(0, 1.97, 0.32); chair.add(top);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.85), lea); seat.position.set(0, 0.55, 0); chair.add(seat);
+    for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.8), lea); arm.position.set(s * 0.55, 0.85, 0.05); chair.add(arm); }
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.45, 8), M('#2a2a2a', 0.3, 0.8)); foot.position.y = 0.25; chair.add(foot);
+    for (let i = 0; i < 5; i++) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.4), M('#2a2a2a', 0.3, 0.8)); const a = i / 5 * TAU; leg.position.set(Math.sin(a) * 0.2, 0.04, Math.cos(a) * 0.2); leg.rotation.y = a; chair.add(leg); }
+    // une main sur l'accoudoir, une bague qui brille (c'est tout ce qu'on verra du boss)
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.16), M('#c8a080', 0.7)); hand.position.set(0.55, 0.93, -0.18); chair.add(hand); this.hand = hand;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.008, 6, 12), M('#ffd23f', 0.2, 0.9, { emissive: '#6a4a00', emissiveIntensity: 0.8 })); ring.rotation.x = Math.PI / 2; ring.position.set(0.55, 0.96, -0.24); chair.add(ring);
+    // derrière nous : une grande baie vitrée, la ville au loin (lumière froide)
+    add(new THREE.PlaneGeometry(8, 3.2), new THREE.MeshBasicMaterial({ color: 0x0a1226 }), 0, 2.4, 6.84, Math.PI);
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(8, 0.05, 0.05), M('#050505'), 0, 1 + i * 0.5, 6.7);
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.6); l.position.set(this.O.x + x, GROUND_Y + y, this.O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); return l; };
+    this.lamp = L(0x9fffb0, 0.9, 1.4, 1.6, 6, 4); this.moon = L(0x6f86c8, 0, 3, 6, 9, 14); this.doorL = L(0xffd59a, 0, 1.6, -6.2, 0, 9);
+    for (const [a, b, c, d] of [[-6, -7, 6, -7], [-6, 7, 6, 7], [-6, -7, -6, 7], [6, -7, 6, 7]]) thickWall(this.O.x + a, this.O.z + b, this.O.x + c, this.O.z + d, 0.4);
+  },
+  show(on) { this.build(); this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = l === this.doorL ? 0 : l._I; } try { ocean.visible = !on; } catch (e) { } },
+};
+
+const BossScene = {
+  play(done) {
+    const S = this.S = {}, B = BossSet, nm = (typeof Account !== 'undefined' && Account.name) || 'le nouveau';
+    // on met la maison de côté le temps de la scène (le reste du monde doit tourner pour la caméra)
+    S.ind = Indoor; S.pos = { x: player.x, z: player.z, h: player.h }; S.time = timeOfDay;
+    Room.fade(() => {
+      if (S.ind) { S.ind.root.visible = false; for (const L of S.ind.lights || []) L.visible = false; }
+      G.inside = false; Indoor = null; B.show(true); G.set = true; timeOfDay = 1.5;
+      const p = B.w(4.6, 6); player.x = p.x; player.z = p.z; player.model.root.visible = false; player.vx = player.vz = 0;
+      B.chair.rotation.y = 0.6; B.doorPiv.rotation.y = 0;
+      Cine.run(this.beats(nm), () => this.end(done));
+    });
+  },
+  beats(nm) {
+    const S = this.S, B = BossSet, O = B.O, L = SAY;
+    const cam = (dz = 0, dy = 0) => ({ from: [O.x + 0.35, 1.75 + dy, O.z + 5.2 - dz], to: [O.x + 0.3, 1.72 + dy, O.z + 4.9 - dz], look: [O.x, 1.3, O.z - 2], dur: 99 });
+    const walk = (dt) => { const q = S.man; if (!q || !S.walkTo) return; if (q.moveTo(S.walkTo.x, S.walkTo.z, 1.2, dt) < 0.15) { q.vx = q.vz = 0; S.walkTo = null; face(q, O.x, O.z + 2.6); } };
+    return [
+      { shot: () => cam(0, 0.2), min: 3.5, tick: (dt, t) => { B.chair.rotation.y = 0.6 * Math.cos(t * 1.1) * Math.max(0, 1 - t / 3.2); }, lines: [L('', '<i>Quelque part. Au même moment.</i>', { dur: 3.2 })] },
+      { shot: () => cam(0.3, 0.1), min: 4.2, act: () => { S.man = c3npc(O.x, O.z - 6.3, DXM_LOOK(), 0); S.walkTo = B.w(0, -0.4); },
+        tick: (dt, t) => { B.doorPiv.rotation.y = Math.min(1.3, t * 1.8) * (t < 3 ? 1 : Math.max(0, 1 - (t - 3))); B.doorL.intensity = 16 * Math.min(1, t) * (t < 3 ? 1 : Math.max(0, 1 - (t - 3))); walk(dt); }, lines: [L('', '<i>Une porte s\'ouvre au fond. Un homme en costume rouge entre.</i>', { dur: 3 })] },
+      { shot: () => cam(0.6, 0.05), min: 1, tick: (dt) => walk(dt), lines: [L('brasD', 'Boss.', { dur: 1.4 }), L('brasD', 'Guido a réussi sa mission. Il a libéré Morau.')] },
+      { shot: () => cam(0.7, 0.05), min: 4, lines: [L('', '<i>Un long silence.</i>', { dur: 3.6 })] },
+      { shot: () => cam(1.4, -0.1), min: 1.5, act: () => { B.hand.position.z = -0.12; }, lines: [L('kaimax', 'Hm…', { dur: 2.2 })] },
+      { shot: () => cam(0.8, 0.05), min: 1, lines: [L('brasD', 'Ils ont un petit nouveau. ' + nm + '.'), L('brasD', 'J\'ai pas grand-chose sur lui. À part qu\'il a fait six ans de prison à New York…'), L('brasD', '…parce qu\'il avait tué le marié, au mariage de sa sœur.'), L('brasD', 'Il est sorti il y a peu. Il a rejoint la DX Family en passant le test. Il est sous les ordres de Guido.')] },
+      { shot: () => cam(1.0, 0), min: 4.2, tick: (dt, t) => { B.chair.rotation.y = Math.sin(t * 0.8) * 0.08; }, lines: [L('', '<i>Encore un long silence.</i>', { dur: 3.8 })] },
+      { shot: () => cam(1.6, -0.15), min: 1, lines: [L('kaimax', 'Hill Tim n\'était pas sur place ?')] },
+      { shot: () => cam(0.9, 0.05), min: 1, lines: [L('brasD', 'Si si si, boss. Mais il a été ralenti par quelqu\'un… hors du clan.'), L('brasD', 'Vous voulez que j\'envoie quelqu\'un pour éliminer Guido et sa troupe ?')] },
+      { shot: () => cam(1.8, -0.15), min: 1, lines: [L('kaimax', 'Pas besoin. Morau ne parlera pas tout de suite.'), L('kaimax', 'Cinq ans qu\'il se parle tout seul. Il ne peut pas tout avouer comme ça.')] },
+      { shot: () => cam(1.8, -0.1), min: 1, lines: [L('kaimax', 'En attendant, envoie Pink.'), L('kaimax', 'Qu\'elle élimine le gang des Kings. Ils font les guignols.')] },
+      { shot: () => cam(1.2, 0), min: 1, lines: [L('brasD', 'Bien, boss.', { dur: 1.6 })] },
+      { shot: () => cam(2.0, -0.2), min: 2.5, lines: [L('kaimax', 'Va prendre du repos.', { dur: 2.4 })] },
+      { shot: () => cam(0, 0.3), min: 3, act: () => { S.walkTo = B.w(0, -6.3); }, tick: (dt, t) => { walk(dt); B.chair.rotation.y = Math.min(Math.PI * 0.9, t * 0.5); B.doorL.intensity = t > 1.5 ? 10 : 0; }, lines: [L('', '<i>Le fauteuil pivote lentement vers la fenêtre.</i>', { dur: 2.8 })] },
+    ];
+  },
+  end(done) {
+    const S = this.S, B = BossSet;
+    Room.fade(() => {
+      if (S.man && !S.man.removed) S.man.remove(); B.show(false); player.model.root.visible = true; timeOfDay = S.time;
+      if (S.ind) { G.inside = true; Indoor = S.ind; S.ind.root.visible = true; for (const L of S.ind.lights || []) L.visible = true; G.set = false; } else G.set = false;
+      player.x = S.pos.x; player.z = S.pos.z; player.h = S.pos.h; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false;
+      done && done();
+    });
+  },
+};
+
+// dormir après le Gouffre : la scène du boss pendant ton sommeil
+{ const _hs2 = House.sleep; House.sleep = function () {
+  const D = (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+  if (D && D.ph === 6 && !D.bossSeen) {
+    D.bossSeen = true; persist(); const r = _hs2.call(this);
+    setTimeout(() => BossScene.play(() => { D.ph = 7; persist(); setTimeout(() => HUD.big('UNE NUIT AGITÉE', 'Guido t\'enverra une mission quand il aura du boulot', 4.5, '#ff2d55'), 800); }), 1400);
+    return r;
+  }
+  return _hs2.call(this);
+}; }
+// le temps se fige à 1 h tant que tu n'es pas allé dormir
+{ const _eu = Env.update; Env.update = function (dt) { _eu.call(this, dt); try { const D = G.story && save.story && (save.story.ch1 || 0) >= 5 ? Ch2.D : null; if (D && D.ph === 6 && !D.bossSeen && !Missions.active && !Cine.on && timeOfDay >= 1 && timeOfDay < 5) timeOfDay = 1; } catch (e) { } }; }
+Object.assign(window.__game, { BossScene, BossSet });
 </script>
 </body>
 </html>
