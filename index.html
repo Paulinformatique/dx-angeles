@@ -14413,6 +14413,209 @@ STEPS.kboss = {
   return _gl(dt, D);
 }; }
 Object.assign(window.__game, { MuchBoss });
+// ==== 38_cendres.js ====
+// =====================================================================
+//  CHAPITRE 3 — LES CENDRES
+//  ph 27 : (chapitre 2 fini) au petit matin, Kujota fume encore → CHAPITRE 3      → ph 28
+//  ph 28 : SMS de Jo → la planque : le chef des Vipers est là, alliance (anim)      → ph 29
+//  ph 29 : retourne à Kujota : escorte les familles jusqu'au 4x4 des Vipers         → ph 30
+//  ph 30 : à suivre (L'arsenal)
+// =====================================================================
+const AshMeet = {
+  E: null,
+  setup() {
+    const B = Planque.BO, E = this.E = {}, C = { x: B.x + 2.4, z: B.z - 1.2 }; this.C = C;
+    Planque.clearCrew(); timeOfDay = 11.5;
+    const mk = (x, z, look) => { const q = c3npc(B.x + x, B.z + z, look, 0); face(q, C.x, C.z); return q; };
+    E.guido = mk(2.4, -2.6, ENZO_LOOK); E.paco = mk(1.0, -2.0, PACO_L); E.ra = mk(3.8, -2.0, RAPH_L); E.jo = mk(0.9, -0.4, JO_LOOK);
+    E.vip = mk(3.9, -0.3, VIPER_L()); E.garde = mk(4.9, 0.6, VIPER_L());
+    player.x = B.x + 2.4; player.z = B.z + 0.3; player.vx = player.vz = 0; face(player, C.x, C.z); player.sitG = false; Cam.init = false;
+  },
+  clear() { const E = this.E || {}; for (const k in E) if (E[k] && !E[k].removed && E[k].remove) E[k].remove(); this.E = null; },
+  beats() {
+    const L = SAY; let E = {}; const e = () => (E = this.E);
+    const S = (q, o) => C3.on(q, Object.assign({ d: 1.5, h: 1.65, lh: 1.55 }, o));
+    const top = () => ({ from: [this.C.x + 0.3, 3.0, this.C.z + 2.8], to: [this.C.x + 0.2, 2.9, this.C.z + 2.5], look: [this.C.x, 0.9, this.C.z], dur: 99 });
+    return [
+      { shot: () => ({ from: [Planque.BO.x - 3.5, 2.2, Planque.BO.z + 3.5], to: [Planque.BO.x - 3.2, 2.1, Planque.BO.z + 3.1], look: [Planque.BO.x + 2.4, 1.0, Planque.BO.z - 1.2], dur: 99 }), min: 4, act: () => Room.fade(() => this.setup()), lines: [L('', '<i>Le lendemain. La planque.</i>', { dur: 2.2 }), L('', '<i>Il y a deux invités qu\'on n\'attendait pas.</i>', { dur: 2.2 })] },
+      { shot: () => S(e().guido, { side: -0.35 }), min: 1, lines: [L('enzo', 'Le chef des Vipers. Dans ma planque.'), L('enzo', 'On aura vraiment tout vu.')] },
+      { shot: () => S(E.vip, { side: 0.35 }), min: 1, lines: [L('viperP', 'Hier soir, ton gamin s\'est battu pour Kujota. Pour des gens qui lui devaient rien.'), L('viperP', 'Les Vipers, on était soixante. On est huit.')] },
+      { shot: () => S(E.vip, { side: -0.3, d: 1.3 }), min: 1, lines: [L('viperP', 'Kaimaxus nous a pris nos frères. Alors s\'il faut s\'allier avec la Famille…'), L('viperP', '… on s\'allie avec la Famille.')] },
+      { shot: () => S(E.paco, { side: 0.3 }), min: 1, lines: [L('paco', 'La Famille et les Vipers. Mon père se retournerait dans sa tombe.')] },
+      { shot: () => S(E.ra, { side: -0.3 }), min: 1, lines: [L('raph', 'Ton père, il se retourne déjà tous les jours, Paco.')] },
+      { shot: top, min: 2.6, act: () => { if (E.vip && E.guido) { E.vip.moveT = { x: this.C.x + 0.7, z: this.C.z - 0.6 }; } }, tick: (dt) => { const q = E.vip; if (q && q.moveT) { if (q.moveTo(q.moveT.x, q.moveT.z, 1.4, dt) < 0.3) { q.vx = q.vz = 0; q.moveT = null; face(q, E.guido.x, E.guido.z); face(E.guido, q.x, q.z); q.punch = 0.001; } } }, lines: [L('enzo', 'Une alliance, alors. Contre Kaimaxus.', { dur: 2.6 })] },
+      { shot: () => C3.two(E.guido, E.vip, { d: 1.8, h: 1.5, lh: 1.3 }), min: 2.4, act: () => { E.vip.moveT = null; face(E.vip, E.guido.x, E.guido.z); face(E.guido, E.vip.x, E.vip.z); E.guido.punch = 0.001; }, lines: [L('', '<i>Ils se serrent la main.</i>', { dur: 2.2 })] },
+      { shot: () => S(E.vip, { side: 0.3, d: 1.4 }), min: 1, lines: [L('viperP', 'Une dernière chose. Il reste des familles à Kujota. Des vieux, des mères…'), L('viperP', 'Des costards rouges rôdent encore dans les ruines. Ils rackettent ceux qui sont restés.')] },
+      { shot: () => S(E.garde, { side: -0.3 }), min: 1, lines: [L('viperP', 'Mon garde a garé un 4x4 au bout du quartier. Faut les y amener à pied : les rues sont encore bloquées.')] },
+      { shot: () => S(E.guido, { side: 0.35, d: 1.3 }), min: 1, lines: [L('enzo', 'Le zig. Jo. Vous y allez.')] },
+      { shot: () => S(E.jo, { side: -0.3 }), min: 1, lines: [L('josephy', 'On y va. Personne d\'autre ne crame à Kujota.')] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Allez.')] },
+    ];
+  },
+  def() {
+    return {
+      title: 'Les cendres', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
+      onComplete: () => { const D = Ch2.D; D.ph = 29; persist(); Room.fade(() => { this.clear(); Planque.spawnCrew(); }); setTimeout(() => HUD.big('LES CENDRES', 'Retourne à Kujota avec Jo : escorte les familles', 4.5, '#ff8a2a'), 1600); },
+      onFail: () => { Cine.kill(); this.clear(); },
+    };
+  },
+};
+
+// ---------- l'escorte des familles ----------
+const Escort = {
+  S: null,
+  bar(k) {
+    let el = document.getElementById('fambar');
+    if (k == null) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'fambar'; el.style.cssText = 'position:fixed;top:calc(max(54px,env(safe-area-inset-top)) + 40px);left:50%;transform:translateX(-50%);width:min(70vw,360px);z-index:30;pointer-events:none;text-align:center;font:900 13px system-ui;letter-spacing:3px;color:#fff;text-shadow:0 2px 6px #000'; el.innerHTML = 'LES FAMILLES<div style="margin-top:4px;height:10px;background:rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.75);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:100%;background:linear-gradient(#7dffb0,#1fbf5f);transition:width .15s"></i></div>'; document.body.appendChild(el); }
+    el.querySelector('i').style.width = Math.max(0, k * 100) + '%'; el.querySelector('i').style.background = k < 0.35 ? 'linear-gradient(#ff8a7a,#d1281f)' : 'linear-gradient(#7dffb0,#1fbf5f)';
+  },
+  clear() {
+    const S = this.S || {}; this.bar(null); try { Missions.target(null); } catch (e) { }
+    for (const q of [S.jo, S.garde, ...(S.fam || []), ...(S.dx || [])]) if (q && !q.removed) q.remove();
+    if (S.van && !S.van.dead) try { S.van.keep = false; S.van.remove && S.van.remove(); } catch (e) { }
+    this.S = null;
+  },
+  def() {
+    this.S = {}; const L = SAY;
+    return {
+      title: 'Les cendres', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'kescort' },
+        { type: 'c3cine', beats: () => this.endBeats() },
+        { type: 'reward', money: 2500 },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 30; persist(); try { Gangs.addRel('vipers', 40); } catch (e) { } setTimeout(() => { this.clear(); }, 2500); setTimeout(() => { Phone.text('Chef des Vipers', 'Les familles sont à l\'abri. Les Vipers n\'oublient pas. Jamais.'); }, 5000); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+  endBeats() {
+    const S = this.S, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    return [
+      { shot: () => { this.bar(null); Missions.target(null); for (const q of S.fam) { q.vx = q.vz = 0; } return C3.two(S.garde, S.fam[0], { d: 3.2, h: 1.8, lh: 1.3 }); }, min: 3.2, tick: (dt) => { S.fam.forEach((q, i) => { if (q.removed || q.gone) return; const d = q.moveTo(S.van.x, S.van.z, 2.6, dt); if (d < 2.2) { q.gone = true; q.model.root.visible = false; } }); }, lines: [L('viperP', 'Montez, montez ! Vite !', { dur: 2 }), L('', '<i>Les familles s\'entassent dans le 4x4.</i>', { dur: 2.2 })] },
+      { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => { for (const q of S.fam) { q.gone = true; q.model.root.visible = false; } face(S.jo, S.garde.x, S.garde.z); }, lines: [L('josephy', 'C\'est les derniers ?')] },
+      { shot: () => on(S.garde, { side: -0.35 }), min: 1, act: () => face(S.garde, S.jo.x, S.jo.z), lines: [L('viperP', 'Les derniers. Kujota est vide.')] },
+      { shot: () => on(S.jo, { side: -0.3, d: 1.4 }), min: 1, lines: [L('josephy', '… Pour l\'instant.'), L('josephy', 'On reviendra. Et on reconstruira tout.')] },
+    ];
+  },
+};
+
+STEPS.kescort = {
+  start(s, c) {
+    const S = Escort.S, c0 = ll2w(KUJ.lat, KUJ.lon), h = Math.atan2(c0.x - player.x, c0.z - player.z);
+    if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+    // les familles, regroupées devant toi
+    const F = MuchBoss.seen(3, 6, h) || { x: player.x + Math.sin(h) * 3, z: player.z + Math.cos(h) * 3 }; S.fam = [];
+    for (let i = 0; i < 5; i++) { const p = kujAround(F, i); const q = new Ped(p.x, p.z, { kind: 'civ', state: 'scripted' }); q.keep = true; q.ally = true; q.nav = true; q.hp = q.hp0 = 99999; q.getUp = function () { this.state = 'scripted'; }; face(q, player.x, player.z); S.fam.push(q); }
+    const jp = kujAround({ x: player.x - Math.sin(h) * 1.5 + Math.cos(h) * 1.5, z: player.z - Math.cos(h) * 1.5 - Math.sin(h) * 1.5 }, 0); S.jo = c3npc(jp.x, jp.z, JO_LOOK, h); S.jo.nav = true; S.jo.ally = true; S.jo.vf = { cd: 0.5 };
+    // le 4x4 des Vipers, au bout du quartier (loin du centre de Kujota)
+    let V = null; for (let t = 0; t < 40 && !V; t++) { const w = walkSpot(player.x, player.z, 110, 150 + t * 3); if (w && Math.hypot(w.x - c0.x, w.z - c0.z) > Math.hypot(player.x - c0.x, player.z - c0.z) + 40) V = w; }
+    if (!V) V = walkSpot(player.x, player.z, 100, 170) || { x: player.x - Math.sin(h) * 130, z: player.z - Math.cos(h) * 130 };
+    const ne = nearestEdge(V.x, V.z, e => e.drive, 30); const vp = ne ? { x: ne.px, z: ne.pz } : V;
+    try { S.van = new Vehicle('suv', vp.x, vp.z, ne ? Math.atan2(ne.e.b.x - ne.e.a.x, ne.e.b.z - ne.e.a.z) : 0, { kind: 'parked' }); S.van.setColor('#1fbf5f'); S.van.locked = true; S.van.keep = true; } catch (e) { S.van = { x: vp.x, z: vp.z }; }
+    const gp = kujAround({ x: V.x, z: V.z }, 1); S.garde = c3npc(gp.x, gp.z, VIPER_L(), 0); face(S.garde, player.x, player.z);
+    S.to = { x: V.x, z: V.z }; S.L0 = Math.hypot(S.to.x - player.x, S.to.z - player.z); S.fhp = 1; S.dx = []; S.amb = 0; S.trail = [{ x: player.x, z: player.z }];
+    Missions.target(S.to, 7); Escort.bar(1); Missions.objective('Emmène les familles jusqu\'au 4x4 des Vipers (à pied)');
+    Subs.say([SAY('josephy', 'Restez derrière nous ! On vous sort de là.', { dur: 2.4 })]);
+  },
+  ambush(S) {
+    const n = S.amb === 1 ? 3 : 4, C0 = kujSpot(12, 22) || MuchBoss.seen(10, 16, Math.atan2(S.to.x - player.x, S.to.z - player.z)) || { x: player.x + 12, z: player.z };
+    for (let i = 0; i < n; i++) { const p = kujAround(C0, i); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 100; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i % 2 ? S.fam[(i * 2) % S.fam.length] : null; S.dx.push(q); }
+    HUD.big('EMBUSCADE', 'Des costards rouges ! Protège les familles', 2.4, '#ff2d55'); Audio.play('blip', 0.5);
+    Subs.say([SAY('josephy', S.amb === 1 ? 'Des costards ! Couchez-vous !' : 'Encore eux ! Protège les familles !', { dur: 2 })]);
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = Escort.S; if (!S) return true; if (Cine.on) return false;
+    // la trace du joueur, que les familles suivent (pour passer les coins de rue)
+    const lt = S.trail[S.trail.length - 1]; if (Math.hypot(player.x - lt.x, player.z - lt.z) > 0.9) { S.trail.push({ x: player.x, z: player.z }); if (S.trail.length > 120) S.trail.shift(); }
+    const prog = 1 - Math.hypot(S.to.x - player.x, S.to.z - player.z) / S.L0;
+    const up = S.dx.filter(g => !g.removed && !g.vBeaten);
+    if (!up.length && ((S.amb === 0 && prog > 0.3) || (S.amb === 1 && prog > 0.65))) { S.amb++; this.ambush(S); return false; }
+    for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; if (g.fightTgt && (g.fightTgt.removed)) g.fightTgt = null; }
+    // les costards qui tapent les familles font baisser la barre
+    let hurt = 0; for (const g of up) for (const q of S.fam) if (Math.hypot(g.x - q.x, g.z - q.z) < 1.6) { hurt++; break; }
+    if (hurt) { S.fhp -= hurt * 0.028 * dt; notifyOnce('famhit', '⚠ Les costards s\'en prennent aux familles !', 6); }
+    Escort.bar(S.fhp); if (S.fhp <= 0) { Missions.fail('Les costards rouges ont rattrapé les familles.'); return false; }
+    // les familles : elles suivent ta trace ; pendant une embuscade, elles se mettent à l'abri derrière toi
+    S.fam.forEach((q, i) => {
+      if (q.removed) return; MuchBoss.unstick(q, 14, dt, 2, 5);
+      if (up.length) { q.vx = q.vz = 0; face(q, player.x, player.z); return; }
+      const atVan = Math.hypot(player.x - S.to.x, player.z - S.to.z) < 12;
+      const k = Math.max(0, S.trail.length - 1 - (3 + i * 2)), T = atVan ? { x: S.to.x + Math.sin(i * 1.3) * 2.2, z: S.to.z + Math.cos(i * 1.3) * 2.2 } : S.trail[k]; const d = Math.hypot(T.x - q.x, T.z - q.z);
+      if (d > 0.6) q.moveTo(T.x, T.z, d > 6 ? 5.6 : 3.8, dt); else { q.vx = q.vz = 0; }
+    });
+    // Jo : il cogne les costards, sinon il marche à côté de toi
+    const j = S.jo; if (j && !j.removed && j.state !== 'knocked') {
+      if (up.length) { const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0]; const dj = j.moveTo(tgt.x, tgt.z, 5.4, dt); if (dj < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.7, 1.0); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(9, 14), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); } } }
+      else { const a = player.h + 2.3, tx = player.x + Math.sin(a) * 1.6, tz = player.z + Math.cos(a) * 1.6; if (j.moveTo(tx, tz, Math.hypot(tx - j.x, tz - j.z) > 4 ? 6.5 : 4.2, dt) < 0.5) { j.vx = j.vz = 0; } }
+      MuchBoss.unstick(j, 14, dt, 2, 5);
+    }
+    if (player.vehicle) notifyOnce('famcar', '🚶 Les familles sont à pied : descends et reste avec elles !', 8);
+    const far = S.fam.some(q => !q.removed && Math.hypot(q.x - player.x, q.z - player.z) > 28); if (far && !up.length) notifyOnce('famfar', 'Pas si vite ! Les familles n\'arrivent pas à suivre.', 6);
+    Missions.objective(up.length ? 'Embuscade ! Protège les familles : ' + up.length + ' costard' + (up.length > 1 ? 's' : '') : 'Emmène les familles jusqu\'au 4x4 des Vipers (' + Math.round(Math.hypot(S.to.x - player.x, S.to.z - player.z)) + ' m)');
+    if (!up.length && S.amb >= 2 && S.fam.every(q => q.removed || Math.hypot(q.x - S.to.x, q.z - S.to.z) < 9) && Math.hypot(player.x - S.to.x, player.z - S.to.z) < 9) { for (const g of S.dx) if (!g.removed) g.remove(); S.dx = []; return true; }
+    // arrivé sans avoir croisé les 2 embuscades (raccourci) : elles tombent quand même
+    if (!up.length && S.amb < 2 && Math.hypot(player.x - S.to.x, player.z - S.to.z) < 14) { S.amb++; this.ambush(S); }
+    return false;
+  },
+};
+
+// ---------- le petit matin : Kujota fume encore → CHAPITRE 3 ----------
+const Ch3Open = {
+  go() {
+    const D = Ch2.D; D.ph = 28; D.fireOut = true; persist();
+    const show = () => {
+      HUD.big('CHAPITRE 3', 'Les cendres', 4.5, '#ff8a2a');
+      setTimeout(() => Subs.say([SAY('', '<i>Kujota, au petit matin. Il ne reste que des cendres.</i>', { dur: 3.6 })]), 1200);
+      setTimeout(() => { Phone.text('Josephsson', 'Le chef des Vipers est à la planque. Il veut te parler. Viens.'); notify('📱 Josephsson : viens à la planque', '#2ecc71'); }, 7000);
+    };
+    if (G.set || G.inside || player.vehicle) { if (timeOfDay > 21 || timeOfDay < 6) timeOfDay = 7.2; return show(); }
+    Room.fade(() => {
+      if (timeOfDay > 21 || timeOfDay < 6) timeOfDay = 7.2; KujGlow.on(true);
+      const c = KujGlow.g.position, px = player.x, pz = player.z, h = Math.atan2(c.x - px, c.z - pz), bx = px - Math.sin(h) * 6, bz = pz - Math.cos(h) * 6;
+      player.vx = player.vz = 0;
+      try { Cutscene.play([{ from: [bx, 40, bz], to: [bx - Math.sin(h) * 12, 58, bz - Math.cos(h) * 12], look: [c.x, 15, c.z], dur: 6.5 }], { x: 0, z: 0 }, () => { }); } catch (e) { }
+      show();
+    });
+  },
+};
+// KujGlow : après le feu, il reste la fumée (sans flammes) jusqu'à la fin des cendres
+{ const _t = KujGlow.tick.bind(KujGlow); KujGlow.tick = function (dt) {
+  const D = KujD();
+  if (D && D.ph >= 28 && D.ph <= 29 && D.fireOut) {
+    const want = !G.set && !G.inside; this.build(); if (this.g.visible !== want) { this.g.visible = want; } if (!want) return;
+    this.lights[0].intensity = 0; this.halo.material.opacity = 0; for (const s of this.fires) s.scale.set(0.001, 0.001, 1);
+    this.t = (this.t || 0) + dt; this.smoke.forEach((s, i) => { s.position.y = 25 + ((i * 14 + this.t * 4) % 126); s.material.opacity = 0.32 * (1 - (s.position.y - 25) / 140); });
+    return;
+  }
+  return _t(dt);
+}; }
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 27) {
+    Story.setObj('<b>Chapitre 2 terminé.</b> Kujota fume encore…');
+    D.w27 = (D.w27 || 0) + dt; if (D.w27 > 10 && !G.ui && !Cutscene.active) Ch3Open.go();
+    return;
+  }
+  if (D.ph === 28) {
+    const p = Mueble.door || ll2w(PLACES.mueble.lat, PLACES.mueble.lon);
+    Story.setObj('<b>Les cendres</b> : le chef des Vipers t\'attend <b>à la planque</b> (Mueblería Ocean)', p);
+    if (Planque.where === 'bunker' && !Cine.on && !G.ui) { player.vx = player.vz = 0; Missions.start(AshMeet.def()); }
+    return;
+  }
+  if (D.ph === 29) {
+    const c = ll2w(KUJ.lat, KUJ.lon), d = Math.hypot(player.x - c.x, player.z - c.z);
+    Story.setObj('<b>Les cendres</b> : retrouve les familles à Kujota (' + Math.round(d) + ' m)', c);
+    if (d < 45 && !G.set && !G.inside && !player.dead) { try { if (Wanted.stars) clearWanted(); } catch (e) { } Missions.start(Escort.def()); }
+    return;
+  }
+  if (D.ph === 30) { Story.setObj('<b>Chapitre 3</b> : les Vipers sont avec toi. La suite arrive bientôt… (L\'arsenal)'); return; }
+  return _gl(dt, D);
+}; }
+// le téléphone
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 28 && D.ph <= 30) { const m = D.ph === 28 ? 'Le chef des Vipers est à la planque. Viens.' : D.ph === 29 ? 'Les familles nous attendent à Kujota.' : 'Les familles sont à l\'abri. Bien joué, le zig.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Josephsson</div><div class="psms"><b>Josephsson :</b> ${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+// le chef des Vipers ne file pas de petits boulots tant que les familles sont à Kujota
+{ const _gm = Gangs.mission; Gangs.mission = function (g) { const D = KujD(); if (D && (D.ph === 28 || D.ph === 29) && g.id === 'vipers') { notify('« Plus tard. D\'abord les familles. »', '#2ecc71'); return; } return _gm.call(Gangs, g); }; }
+Object.assign(window.__game, { AshMeet, Escort, Ch3Open });
 </script>
 </body>
 </html>
