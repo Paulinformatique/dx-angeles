@@ -14822,6 +14822,12 @@ const ArsRack = {
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 31 && D.ph <= 33) { const m = D.ph === 31 ? '<b>Chef des Vipers :</b> L\'entrepôt 7, au port. Les armes d\'El Muchacho.' : D.ph === 32 ? '<b>Kowalski :</b> 5 000. En liquide. Devant le Royal Club.' : '<b>Kowalski :</b> Pink. Les taxis de nuit. Fais gaffe.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => ArsExt.update(dt), () => KowPay.tick(), () => ArsRack.tick()]) try { f(); } catch (e) { if (!ArsExt.err) { ArsExt.err = true; console.error('arsenal', e); } } }; }
 Object.assign(window.__game, { ArsExt, ArsSet, ArsMission, KowPay, ll2w, PokerClub: () => PokerClub });
+// au port, pendant l'arsenal : personne n'appelle les flics (les coups de feu contre les costards ne donnent pas d'étoiles)
+{ const _rc = reportCrime; reportCrime = function (type, x, z, o) {
+  const D = ArsD(); if (D && D.ph === 31) { const p = ArsExt.door || ll2w(PLACES.port.lat, PLACES.port.lon); if (Math.hypot(x - p.x, z - p.z) < 260 || G.set) return; }
+  return _rc.apply(this, arguments);
+}; }
+{ const _u = ArsExt.update.bind(ArsExt); ArsExt.update = function (dt) { _u(dt); const D = ArsD(); if (D && D.ph === 31 && this.door && Wanted.stars && Math.hypot(player.x - this.door.x, player.z - this.door.z) < 260) { try { clearWanted(); } catch (e) { } notifyOnce('arscops', 'Au port, personne n\'appelle les flics. Les DX règlent leurs affaires entre eux.', 12); } }; }
 </script>
 </body>
 </html>
