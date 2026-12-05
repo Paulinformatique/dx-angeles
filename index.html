@@ -14616,6 +14616,212 @@ const Ch3Open = {
 // le chef des Vipers ne file pas de petits boulots tant que les familles sont à Kujota
 { const _gm = Gangs.mission; Gangs.mission = function (g) { const D = KujD(); if (D && (D.ph === 28 || D.ph === 29) && g.id === 'vipers') { notify('« Plus tard. D\'abord les familles. »', '#2ecc71'); return; } return _gm.call(Gangs, g); }; }
 Object.assign(window.__game, { AshMeet, Escort, Ch3Open });
+// ==== 39_arsenal.js ====
+// =====================================================================
+//  CHAPITRE 3 — L'ARSENAL
+//  ph 30 : SMS du chef des Vipers : le stock d'armes d'El Muchacho, entrepôt 7 (port)   → ph 31
+//  ph 31 : entrepôt 7 : cogne les DX, ouvre les 3 caisses → coup de fil de Kowalski (Pink) → ph 32
+//          (les armes : pistolet, mitraillette, fusil à pompe ; recharge gratuite à la planque)
+//  ph 32 : paie Kowalski 5 000 $ devant le Royal Club → l'info sur Pink                    → ph 33
+// =====================================================================
+PLACES.port = { name: 'Entrepôt 7 (port)', lat: 33.9755, lon: -118.4605, icon: '⚓', color: '#ff8a2a', noRing: true };
+const ArsD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+
+// ---------- l'entrepôt 7, dehors ----------
+const ArsExt = {
+  built: false, t: 2, guards: [],
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 1; if (!booted) return; const D = ArsD(); if (!D || D.ph < 31 || D.ph > 31) { this.clearGuards(); return; }
+    if (G.set || G.inside) return;
+    if (!this.built) { const c = ll2w(PLACES.port.lat, PLACES.port.lon); if (Math.hypot(player.x - c.x, player.z - c.z) > 650) return; const need = requestTilesAround(c.x, c.z, 300); if (need.some(T => T.state !== 'ready' && T.state !== 'error')) return; this.build(); }
+    if (!this.door) return; const d = Math.hypot(player.x - this.door.x, player.z - this.door.z);
+    if (d < 110 && !this.guards.length && !D.arsOutside) this.spawnGuards();
+    for (const q of this.guards) { if (q.removed || q.dead) continue; if ((Math.hypot(player.x - q.x, player.z - q.z) < 14 || q.hp < q.hp0) && q.state !== 'knocked' && q.state !== 'fight') { q.state = 'fight'; q.t = 0; notifyOnce('arsg', '« Hé ! T\'as rien à foutre ici ! » Les DX gardent l\'entrepôt !', 10); } if (q.state === 'fight') q.t = Math.min(q.t, 5); if (q.hp < q.hp0 * 0.3 && !q.ko) { q.ko = true; q.state = 'knocked'; q.knockT = 9999; } }
+    if (this.guards.length && this.guards.every(q => q.ko || q.removed)) D.arsOutside = true;
+    if (d > 260) this.clearGuards();
+  },
+  spawnGuards() {
+    const c = this.door, h = this.h || 0;
+    for (let i = 0; i < 2; i++) { const a = h + (i ? 0.6 : -0.6), x = c.x + Math.sin(a) * 3.2, z = c.z + Math.cos(a) * 3.2; const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 100; q.t = 0; q.h = h; q.getUp = function () { this.state = this.ko ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } this.guards.push(q); }
+  },
+  clearGuards() { for (const q of this.guards) if (q && !q.removed) q.remove(); this.guards = []; },
+  build() {
+    if (this.built) return; let S = save.portAt && isFinite(save.portAt.x) ? save.portAt : null;
+    if (!S) { const old = PrisonExt.center; PrisonExt.center = () => ll2w(PLACES.port.lat, PLACES.port.lon); S = PrisonExt.findSpot(16, 12) || PrisonExt.findSpot(12, 10) || PrisonExt.findSpot(9, 8); PrisonExt.center = old; if (!S) { if ((this.fails = (this.fails || 0) + 1) < 3) return; const c = ll2w(PLACES.port.lat, PLACES.port.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); const w = ne ? walkSpot(ne.px, ne.pz, 0, 12) : null; const p = w || (ne ? { x: ne.px, z: ne.pz } : c); this.built = true; this.door = { x: p.x, z: p.z }; this.h = 0; PLACES.port.pos = { x: p.x, z: p.z }; return; } save.portAt = { x: +S.x.toFixed(1), z: +S.z.toFixed(1), h: +S.h.toFixed(3), W: S.W, D: S.D }; persist(); S = save.portAt; }
+    this.built = true; const W = S.W, D = S.D, c = Math.cos(S.h), s = Math.sin(S.h), W2 = (x, z) => ({ x: S.x + x * c + z * s, z: S.z - x * s + z * c });
+    const g = new THREE.Group(); g.position.set(S.x, GROUND_Y, S.z); g.rotation.y = S.h; scene.add(g);
+    const M = (col, r = 0.85, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: r, metalness: m }, e || {}));
+    const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+    add(new THREE.BoxGeometry(W, 7, D), M('#7d8a93', 0.7, 0.3), 0, 3.5, 0); add(new THREE.BoxGeometry(W + 0.4, 0.4, D + 0.4), M('#4a545b', 0.6, 0.4), 0, 7.1, 0);
+    for (let i = 0; i < Math.floor(W / 1.2); i++) add(new THREE.BoxGeometry(0.08, 6.8, 0.06), M('#5d6970', 0.6, 0.5), -W / 2 + 0.6 + i * 1.2, 3.5, D / 2 + 0.03);
+    add(new THREE.BoxGeometry(4.2, 3.6, 0.12), M('#a8641e', 0.5, 0.5), 0, 1.8, D / 2 + 0.07);
+    const n = add(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: Room.texText('ENTREPÔT 7', { color: '#ffffff', bg: '#1f2a33', size: 80, w: 512, h: 128 }) }), 0, 4.6, D / 2 + 0.1); n.castShadow = false;
+    for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(2.4, 2.4, 5.6), M(['#c0392b', '#1f6f8b', '#d68910'][k], 0.6, 0.4), W / 2 + 2.2, 1.2 + (k === 2 ? 2.4 : 0), -D / 2 + 3 + (k % 2) * 6);
+    WALL_REC = this.segs = []; const pts = [W2(-W / 2, -D / 2), W2(W / 2, -D / 2), W2(W / 2, D / 2), W2(-W / 2, D / 2)]; for (let i = 0; i < 4; i++) { const a = pts[i], b = pts[(i + 1) % 4]; thickWall(a.x, a.z, b.x, b.z, 0.4); } WALL_REC = null;
+    const d = W2(0, D / 2 + 1.4); this.door = d; this.h = S.h; PLACES.port.pos = { x: d.x, z: d.z }; PLACES.port.h = S.h; try { BigMap.base = null; } catch (e) { }
+  },
+  near(r = 2.8) { return this.door && Math.hypot(player.x - this.door.x, player.z - this.door.z) < r; },
+};
+
+// ---------- l'entrepôt 7, dedans (hors carte) ----------
+const ArsSet = {
+  O: { x: 58000, z: 0 }, built: false, lights: [], crates: [], on: false,
+  CR: [[-6.5, -4.5], [0.5, -5.6], [6.5, -3.2]],
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  build() {
+    if (this.built) return; this.built = true; const O = this.O;
+    const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    add(new THREE.PlaneGeometry(24, 18), M('#55575a', 0.9)).rotation.x = -Math.PI / 2;
+    const wl = M('#8a939a', 0.8, 0.3); add(new THREE.BoxGeometry(24, 7, 0.3), wl, 0, 3.5, -9); add(new THREE.BoxGeometry(0.3, 7, 18), wl, -12, 3.5, 0); add(new THREE.BoxGeometry(0.3, 7, 18), wl, 12, 3.5, 0);
+    add(new THREE.BoxGeometry(9.5, 7, 0.3), wl, -7.25, 3.5, 9); add(new THREE.BoxGeometry(9.5, 7, 0.3), wl, 7.25, 3.5, 9); add(new THREE.BoxGeometry(5, 3.4, 0.2), M('#a8641e', 0.5, 0.5), 0, 5.3, 9);
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.25, 0.35, 18), M('#3a3a3a', 0.5, 0.6), -10 + i * 4, 6.8, 0);
+    // conteneurs
+    const cont = (x, z, col, ry = 0) => { add(new THREE.BoxGeometry(2.4, 2.6, 6), M(col, 0.6, 0.4), x, 1.3, z, ry); };
+    cont(-9.6, 3.5, '#c0392b'); cont(9.6, 3.8, '#1f6f8b'); cont(-4, 3.2, '#d68910', Math.PI / 2);
+    // palettes, fûts
+    for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(0.4, 0.4, 1.0, 12), M(['#2c3e50', '#566573', '#7b241c'][i % 3], 0.5, 0.4), 3 + (i % 3) * 0.9, 0.5, 2 + Math.floor(i / 3) * 0.9);
+    // les 3 grosses caisses d'armes
+    const crateTex = Room.texText('⚠ ARMES', { color: '#111111', bg: '#c9b26b', size: 64, w: 256, h: 96 });
+    this.crates = this.CR.map(([x, z]) => { const b = add(new THREE.BoxGeometry(1.8, 1.0, 1.1), M('#556b2f', 0.8)); b.position.set(x, 0.5, z); const l = add(new THREE.BoxGeometry(1.84, 0.1, 1.14), M('#3e4f22', 0.8)); l.position.set(x, 1.05, z); const t = add(new THREE.PlaneGeometry(1.0, 0.38), new THREE.MeshBasicMaterial({ map: crateTex })); t.position.set(x, 0.55, z + 0.56); t.castShadow = false; return { x: O.x + x, z: O.z + z, lid: l, open: false }; });
+    for (const [a, b, c, d] of [[-12, -9, 12, -9], [-12, -9, -12, 9], [12, -9, 12, 9], [-12, 9, -2.5, 9], [2.5, 9, 12, 9], [-10.8, 0.5, -10.8, 6.5], [-8.4, 0.5, -8.4, 6.5], [10.8, 0.8, 10.8, 6.8], [8.4, 0.8, 8.4, 6.8], [-7, 2, -1, 2], [-7, 4.4, -1, 4.4]]) thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.3);
+    for (const [x, z] of this.CR) addPost(O.x + x, O.z + z, 0.8, 'pillar');
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.5); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); };
+    L(0xfff0d0, -6, 6, -3, 18, 16); L(0xfff0d0, 6, 6, -3, 18, 16); L(0xffd0a0, 0, 5, 5, 12, 14);
+  },
+  show(on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
+  openCrate(i) {
+    const C = this.crates[i]; if (!C || C.open) return; C.open = true; Audio.play('bump', 0.6);
+    let t = 0; const iv = setInterval(() => { t += 0.05; C.lid.position.y = GROUND_Y * 0 + 1.05 + Math.min(1, t) * 0.5; C.lid.rotation.x = -Math.min(1, t) * 1.2; if (t >= 1) clearInterval(iv); }, 30);
+    const W = [['pistol', 'Pistolets', 60], ['smg', 'Mitraillettes', 150], ['shotgun', 'Fusils à pompe', 24]][i];
+    save.arms = save.arms || {}; save.ammo = save.ammo || {}; save.arms[W[0]] = true; save.ammo[W[0]] = Math.max(save.ammo[W[0]] || 0, W[2]); persist();
+    notify('🔫 ' + W[1] + ' ! (touche ' + (WKEYS.find(k => k[1] === W[0]) || ['', ''])[0].replace('Digit', '') + ')', '#ffd36b');
+  },
+};
+
+// ---------- la mission ----------
+const ArsMission = {
+  S: null,
+  clear() { const S = this.S || {}; for (const q of S.dx || []) if (q && !q.removed) q.remove(); if (ArsSet.on) ArsSet.show(false); this.S = null; },
+  out() { const d = ArsExt.door || ll2w(PLACES.port.lat, PLACES.port.lon); ArsSet.show(false); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.h = ArsExt.h || 0; player.vx = player.vz = 0; Cam.init = false; },
+  def() {
+    const S = this.S = { dx: [] }, L = SAY, O = ArsSet.O, w = ArsSet.w.bind(ArsSet);
+    const setup = () => {
+      ArsSet.show(true); for (const C of ArsSet.crates) { C.open = false; C.lid.position.y = 1.05; C.lid.rotation.x = 0; }
+      const p = w(0, 7.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      const spots = [[-5, -1], [-2, -2.5], [1.5, -1.5], [4.5, -0.5], [-6.5, -6.5], [5.5, -6.5]];
+      for (const [x, z] of spots) { const q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 95; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); }
+    };
+    return {
+      title: 'L\'arsenal', kind: 'story', lock: true, noCrime: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => ({ from: [O.x + 5, 2.4, O.z + 7.5], to: [O.x + 4.6, 2.3, O.z + 7], look: [O.x - 1, 1, O.z - 4], dur: 99 }), min: 3.2, act: () => Room.fade(setup), lines: [L('', '<i>Entrepôt 7. Ça sent l\'huile de flingue et la poussière.</i>', { dur: 3 })] },
+          { shot: () => C3.on(S.dx[1], { d: 2, side: 0.4, h: 1.7, lh: 1.6 }), min: 1, lines: [L('', '<i>Six costards rouges montent la garde autour de trois grosses caisses.</i>', { dur: 2.4 }), L('', 'DX : Hé… C\'est le gamin. Celui qui a eu le patron.', { dur: 2.4 })] },
+          { shot: () => C3.on(S.dx[2], { d: 1.8, side: -0.35, h: 1.7, lh: 1.6 }), min: 1, lines: [L('', 'DX : El Muchacho est mort, mais ses caisses, elles bougent pas d\'ici !', { dur: 2.6 })] },
+          { shot: () => C3.on(player, { d: 1.8, side: 0.5, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On parie ?')] },
+        ] },
+        { type: 'arsfight' },
+        { type: 'arscrates' },
+        { type: 'c3cine', beats: () => this.callBeats() },
+        { type: 'reward', money: 1500 },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 32; D.arsenal = true; persist(); Room.fade(() => { for (const q of S.dx) if (!q.removed) q.remove(); this.out(); }); setTimeout(() => HUD.big('L\'ARSENAL', 'Recharge tes armes gratuitement à la planque · Paie Kowalski au Royal Club', 5, '#ffd36b'), 1800); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = ArsSet.on; this.clear(); if (was) this.out(); },
+    };
+  },
+  callBeats() {
+    const L = SAY, O = ArsSet.O;
+    return [
+      { shot: () => ({ from: [O.x - 1, 1.9, O.z - 1.5], to: [O.x - 0.6, 1.8, O.z - 2], look: [O.x + 0.5, 0.6, O.z - 5.6], dur: 99 }), min: 3, lines: [L('', '<i>Des pistolets. Des mitraillettes. Des fusils à pompe. De quoi armer une petite armée.</i>', { dur: 3 })] },
+      { shot: () => C3.on(player, { d: 1.7, side: 0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'T\'avais de beaux jouets, El Muchacho.'), L('', '<i>Le téléphone vibre. Numéro masqué.</i>', { dur: 2 })] },
+      { shot: () => C3.on(player, { d: 1.2, side: -0.35, h: 1.65, lh: 1.6, push: 0.15 }), min: 1, act: () => { save.story.known = save.story.known || {}; save.story.known.kowal = true; }, lines: [L('kowal', 'Salut, gamin. Kowalski. J\'ai appris pour El Muchacho. Joli travail.'), L('kowal', 'J\'ai un truc qui va t\'intéresser. La fille aux cheveux roses. Celle avec la batte.')] },
+      { shot: () => C3.on(player, { d: 1.3, side: 0.35, h: 1.65, lh: 1.6, push: 0.15 }), min: 1, lines: [L('kowal', 'Pink. Maintenant qu\'El Muchacho est mort, c\'est elle qui tient les costards rouges.'), L('kowal', 'Je sais où elle traîne la nuit.')] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Combien ?')] },
+      { shot: () => C3.on(player, { d: 1.2, side: 0.35, h: 1.65, lh: 1.6, push: 0.15 }), min: 1, lines: [L('kowal', '5 000. En liquide. Devant le Royal Club.'), L('kowal', 'Pas de chèque, pas de crédit, pas de sentiments. Clic.')] },
+    ];
+  },
+};
+STEPS.arsfight = {
+  start(s, c) { const S = ArsMission.S; for (const q of S.dx) { q.go = true; q.state = 'fight'; q.t = 0; } HUD.big('BASTON', 'Six costards rouges', 2, '#ff2d55'); },
+  update(s, c, dt = 1 / 60) {
+    const S = ArsMission.S; if (!S) return true; if (Cine.on) return false; let up = 0;
+    for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } up++; if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    Missions.objective('Mets les costards rouges K.O. (' + up + ' debout)'); return up === 0;
+  },
+};
+STEPS.arscrates = {
+  start() { HUD.big('LES CAISSES', 'Ouvre les 3 caisses d\'armes (E)', 2.4, '#ffd36b'); },
+  update() { const n = ArsSet.crates.filter(C => C.open).length; Missions.objective('Ouvre les caisses d\'armes : ' + n + ' / 3 (E)'); return n >= 3; },
+};
+
+// ---------- Kowalski devant le Royal Club ----------
+const KowPay = {
+  q: null,
+  tick() {
+    const D = ArsD(); const want = D && D.ph === 32 && !G.set && !G.inside && typeof PokerClub !== 'undefined' && PokerClub.door;
+    if (!want) { if (this.q && !this.q.removed && !Missions.active) { this.q.remove(); this.q = null; } return; }
+    if (Math.hypot(player.x - PokerClub.door.x, player.z - PokerClub.door.z) > 140) return;
+    if (!this.q || this.q.removed) { const h = PokerClub.h || 0, p = { x: PokerClub.door.x + Math.sin(h) * 2 + Math.cos(h) * 2.2, z: PokerClub.door.z + Math.cos(h) * 2 - Math.sin(h) * 2.2 }; this.q = c3npc(p.x, p.z, COP_LOOK, h); }
+    const q = this.q; if (q && !Missions.active) face(q, player.x, player.z);
+  },
+  near() { return this.q && !this.q.removed && Math.hypot(player.x - this.q.x, player.z - this.q.z) < 2.6; },
+  def() {
+    const q = this.q, L = SAY, on = (x, o) => C3.on(x, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    return {
+      title: 'L\'info de Kowalski', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => [
+        { shot: () => { player.vx = player.vz = 0; face(player, q.x, q.z); face(q, player.x, player.z); return C3.two(player, q, { d: 2.8, h: 1.6, lh: 1.5 }); }, min: 1, lines: [L('', '<i>Tu lui tends l\'enveloppe. Il compte. Deux fois.</i>', { dur: 2.6 })] },
+        { shot: () => on(q, { side: 0.35 }), min: 1, lines: [L('kowal', 'Le compte est bon.'), L('kowal', 'Pink fait la tournée des taxis de nuit. Elle monte avec n\'importe qui…'), L('kowal', '… et le chauffeur ne rentre jamais chez lui.')] },
+        { shot: () => on(player, { side: -0.45 }), min: 1, lines: [L('heros', 'Les taxis de nuit…')] },
+        { shot: () => on(q, { side: -0.3, d: 1.3 }), min: 1, lines: [L('kowal', 'Fais gaffe, gamin. Elle, elle rigole quand elle frappe.'), L('', '<i>Il remonte son col et s\'éloigne dans la nuit.</i>', { dur: 2.4 })] },
+      ] }],
+      onComplete: () => { const D = Ch2.D; D.ph = 33; persist(); if (this.q && !this.q.removed) this.q.remove(); this.q = null; setTimeout(() => HUD.big('PINK', 'La suite arrive bientôt…', 4, '#ff6bd6'), 800); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } },
+    };
+  },
+};
+
+// ---------- l'armurerie de la planque (les caisses d'El Muchacho) ----------
+const ArsRack = {
+  built: false,
+  build() {
+    if (this.built || !Planque.built || !Planque.bunker) return; this.built = true; const B = Planque.bunker;
+    const M = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    const g = new THREE.Group(); g.position.set(-5.4, 0, -1.6); B.add(g); this.g = g;
+    for (let k = 0; k < 2; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 1.4), M('#556b2f')); b.position.set(0, 0.35 + k * 0.7, k * 0.1); g.add(b); }
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 1.6), M('#3a3a3a', 0.5, 0.6)); rack.position.set(-0.5, 1.9, 0); g.add(rack);
+    for (let i = 0; i < 3; i++) { const gun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.8), M('#151515', 0.4, 0.7)); gun.position.set(-0.4, 1.5 + i * 0.35, 0); gun.rotation.x = 0.1; g.add(gun); }
+    g.visible = false;
+  },
+  tick() { this.build(); if (this.g) this.g.visible = !!(Ch2.D && Ch2.D.arsenal); },
+};
+{ const _sp = Planque.spots.bind(Planque); Planque.spots = function () {
+  if (this.where === 'bunker' && Ch2.D.arsenal && Math.hypot(player.x - (this.BO.x - 5.0), player.z - (this.BO.z - 1.6)) < 1.6) return { label: '🔫 Les caisses d\'El Muchacho : recharger les armes', fn: () => { save.arms = save.arms || {}; save.ammo = save.ammo || {}; for (const [w, n] of [['pistol', 60], ['smg', 150], ['shotgun', 24]]) { save.arms[w] = true; save.ammo[w] = Math.max(save.ammo[w] || 0, n); } persist(); Audio.play('blip'); notify('🔫 Pistolet (2) · Mitraillette (3) · Fusil à pompe (4) : rechargés.', '#ffd36b'); } };
+  return _sp();
+}; }
+
+// ---------- les déclencheurs ----------
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  const D = ArsD();
+  if (D && ArsSet.on && Missions.active && Missions.active.def.title === 'L\'arsenal') { let best = -1, bd = 1.9; ArsSet.crates.forEach((C, i) => { const d = Math.hypot(player.x - C.x, player.z - C.z); if (!C.open && d < bd) { bd = d; best = i; } }); if (best >= 0) { const st = Missions.active && Missions.active.def && ArsMission.S && ArsMission.S.dx.some(g => !g.removed && !g.vBeaten); return st ? { label: '🔒 Débarrasse-toi d\'abord des costards', fn: () => { } } : { label: '📦 Ouvrir la caisse d\'armes', fn: () => ArsSet.openCrate(best) }; } return null; }
+  if (D && D.ph === 31 && !G.inside && !G.set && !player.vehicle && !Missions.active && ArsExt.near()) return { label: '🚪 Entrer dans l\'entrepôt 7', fn: () => { player.vx = player.vz = 0; Missions.start(ArsMission.def()); } };
+  if (D && D.ph === 32 && !G.inside && !G.set && !player.vehicle && !Missions.active && KowPay.near()) return save.money >= 5000 ? { label: '💵 Donner 5 000 $ à Kowalski', fn: () => { money(-5000); Missions.start(KowPay.def()); } } : { label: '💵 Kowalski veut 5 000 $ (tu as ' + fmtMoney(save.money) + ')', fn: () => notify('« 5 000. Pas un dollar de moins. Reviens quand t\'as le compte. »', '#9fb4d8') };
+  return _nb();
+}; }
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 30) {
+    Story.setObj('<b>Chapitre 3</b> : les Vipers sont avec toi. Attends des nouvelles…');
+    D.w30 = (D.w30 || 0) + dt; if (D.w30 > 25 && !G.set && !G.inside) { D.ph = 31; persist(); Phone.text('Chef des Vipers', 'El Muchacho planquait ses armes au port. L\'entrepôt 7. Ses costards y sont encore. Tout ce que tu trouves est à toi.'); setTimeout(() => notify('📱 Le chef des Vipers : l\'entrepôt 7, au port', '#2ecc71'), 1200); }
+    return;
+  }
+  if (D.ph === 31) { const p = ArsExt.door || ll2w(PLACES.port.lat, PLACES.port.lon); Story.setObj('<b>L\'arsenal</b> : vole le stock d\'armes d\'El Muchacho — <b>entrepôt 7</b>, au port', p); return; }
+  if (D.ph === 32) { const p = PokerClub.door || ll2w(PLACES.poker.lat, PLACES.poker.lon); Story.setObj('<b>L\'info de Kowalski</b> : donne-lui <b>5 000 $</b> devant le Royal Club', p); return; }
+  if (D.ph === 33) { Story.setObj('<b>Pink</b> traîne avec les taxis de nuit… La suite arrive bientôt.'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 31 && D.ph <= 33) { const m = D.ph === 31 ? '<b>Chef des Vipers :</b> L\'entrepôt 7, au port. Les armes d\'El Muchacho.' : D.ph === 32 ? '<b>Kowalski :</b> 5 000. En liquide. Devant le Royal Club.' : '<b>Kowalski :</b> Pink. Les taxis de nuit. Fais gaffe.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => ArsExt.update(dt), () => KowPay.tick(), () => ArsRack.tick()]) try { f(); } catch (e) { if (!ArsExt.err) { ArsExt.err = true; console.error('arsenal', e); } } }; }
+Object.assign(window.__game, { ArsExt, ArsSet, ArsMission, KowPay, ll2w, PokerClub: () => PokerClub });
 </script>
 </body>
 </html>
