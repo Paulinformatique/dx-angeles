@@ -14833,6 +14833,260 @@ Object.assign(window.__game, { ArsExt, ArsSet, ArsMission, KowPay, ll2w, PokerCl
   return _rc.apply(this, arguments);
 }; }
 { const _u = ArsExt.update.bind(ArsExt); ArsExt.update = function (dt) { _u(dt); const D = ArsD(); if (D && D.ph === 31 && this.door && Wanted.stars && Math.hypot(player.x - this.door.x, player.z - this.door.z) < 260) { try { clearWanted(); } catch (e) { } notifyOnce('arscops', 'Au port, personne n\'appelle les flics. Les DX règlent leurs affaires entre eux.', 12); } }; }
+// ==== 40_pink.js ====
+// =====================================================================
+//  CHAPITRE 3 — LA BATTE ROSE (boss : Pink) · Raphasson meurt
+//  ph 33 : la nuit (21 h – 4 h) : 🎬 Raphasson fait le taxi, une cliente monte : Pink        → ph 34
+//  ph 34 : 📱 SMS de Raph coupé + Jo → 🎮 poursuite du van → 🎬 Pink sort du van
+//          🎮 combat contre Pink (avec Jo) → 🎬 Pink tire sur Jo, Raph prend la balle,
+//          « Mon frère… » · « RAPHASSSSSSOONNNNN !! » · Pink s'enfuit en riant                 → ph 35
+//  ph 35 : à suivre (Pour Raph : l'enterrement)
+// =====================================================================
+Object.assign(STORY.characters, { pink: { name: 'Pink', color: '#ff5fb7' } });
+const PinkD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const pinkNight = () => timeOfDay >= 21 || timeOfDay < 4;
+// accessoires (batte rose, flingue) dans la main d'un perso
+function propIn(q, kind) {
+  const m = q && q.model; if (!m) return null; const H = m.holder || m.root;
+  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: kind === 'gun' ? 0.7 : 0.1 });
+  let o;
+  if (kind === 'bat') { o = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.022, 0.86, 10), mat('#ff5fb7')); o.position.set(0, m.holder ? 0.3 : 1.1, m.holder ? 0.05 : 0.3); o.rotation.x = m.holder ? 0.4 : 0.9; }
+  else { o = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.22), mat('#111111')); o.position.set(0, m.holder ? 0 : 1.2, m.holder ? 0.1 : 0.4); }
+  H.add(o); return o;
+}
+
+// ---------- 🎬 1. le taxi de nuit ----------
+const RaphTaxi = {
+  S: null,
+  clear() { const S = this.S || {}; for (const q of [S.raph, S.pink]) if (q && !q.removed) q.remove(); this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    const setup = () => {
+      let sp = null; for (let t = 0; t < 30 && !sp; t++) sp = roadSpot(player.x, player.z, 55, 110 + t * 4, 1);
+      sp = sp || roadSpot(player.x, player.z, 40, 140, 1) || { x: player.x + 60, z: player.z, h: 0, ux: 0, uz: 1 };
+      const h = sp.h || 0, rx = Math.cos(h), rz = -Math.sin(h), side = 3.2;
+      S.v = new Vehicle('compact', sp.x + rx * side * 0.5, sp.z + rz * side * 0.5, h, { kind: 'parked', color: '#f2c200' }); S.v.keep = true; S.v.locked = true;
+      const dp = { x: S.v.x + rx * 1.6, z: S.v.z + rz * 1.6 }; S.raph = c3npc(dp.x, dp.z, RAPH_L, h + Math.PI / 2);
+      const pp = { x: dp.x + Math.sin(h) * 11 + rx * 1.5, z: dp.z + Math.cos(h) * 11 + rz * 1.5 }; S.pink = c3npc(pp.x, pp.z, PINK_LOOK, h + Math.PI); S.pinkTo = { x: dp.x + Math.sin(h) * 1.6, z: dp.z + Math.cos(h) * 1.6 }; S.h = h;
+      player.vx = player.vz = 0; if (player.vehicle) { player.vehicle.vx = player.vehicle.vz = 0; }
+    };
+    const wide = () => { const v = S.v, h = S.h; return { from: [v.x + Math.cos(h) * 9 - Math.sin(h) * 4, 3.2, v.z - Math.sin(h) * 9 - Math.cos(h) * 4], to: [v.x + Math.cos(h) * 8 - Math.sin(h) * 3, 3, v.z - Math.sin(h) * 8 - Math.cos(h) * 3], look: [v.x, 1, v.z], dur: 99 }; };
+    const walk = (dt) => { if (S.pinkTo && S.pink.moveTo(S.pinkTo.x, S.pinkTo.z, 1.3, dt) < 0.3) { S.pink.vx = S.pink.vz = 0; S.pinkTo = null; face(S.pink, S.raph.x, S.raph.z); } };
+    return {
+      title: 'Taxi de nuit', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => [
+        { shot: () => { setup(); return wide(); }, min: 3.2, tick: walk, lines: [L('', '<i>Pendant ce temps, quelque part à Venice. Raphasson fait le taxi de nuit pour arrondir les fins de mois.</i>', { dur: 3.4 })] },
+        { shot: () => on(S.raph, { side: 0.35 }), min: 1, tick: walk, act: () => face(S.raph, S.pink.x, S.pink.z), lines: [L('raph', 'Encore une nuit calme. Trop calme…')] },
+        { shot: () => C3.on(S.pink, { d: 3.2, side: 0.5, h: 1.4, lh: 1.2 }), min: 2.6, tick: walk, lines: [L('', '<i>Une femme s\'approche. Cheveux roses. Une longue housse dans le dos.</i>', { dur: 2.6 })] },
+        { shot: () => on(S.pink, { side: -0.35 }), min: 1, act: () => { if (S.pinkTo) { S.pink.x = S.pinkTo.x; S.pink.z = S.pinkTo.z; S.pinkTo = null; } face(S.pink, S.raph.x, S.raph.z); face(S.raph, S.pink.x, S.pink.z); }, lines: [L('pink', 'Taxi ? T\'es libre, beau gosse ?')] },
+        { shot: () => on(S.raph, { side: -0.3 }), min: 1, lines: [L('raph', 'Toujours libre pour une jolie cliente. On va où ?')] },
+        { shot: () => on(S.pink, { side: 0.3, d: 1.3 }), min: 1, lines: [L('pink', 'Vers le port. Et prends ton temps…'), L('pink', 'Hihihi. J\'adore les balades de nuit.')] },
+        { shot: wide, min: 3, act: () => { S.pink.model.root.visible = false; S.raph.model.root.visible = false; Audio.play('door', 0.6); setTimeout(() => Audio.play('door', 0.6), 500); }, lines: [L('', '<i>Les portières claquent. Le taxi jaune s\'éloigne dans la nuit.</i>', { dur: 2.8 })] },
+      ] }],
+      onComplete: () => {
+        const D = Ch2.D; D.ph = 34; persist(); const v = S.v; this.clear();
+        if (v && !v.dead) { try { const d = new Ped(v.x, v.z, { kind: 'civ', look: RAPH_L }); d.keep = true; d.enterVehicle(v); setupTrafficAI(v, { spdK: 1 }); setTimeout(() => { try { if (d && !d.removed) { d.remove(); } v.keep = false; v.remove && v.remove(); } catch (e) { } }, 12000); } catch (e) { } }
+        setTimeout(() => { Phone.text('Raphasson', 'Le zig, ma cliente est chelou. Elle m\'a fait prendre la route du port et là elle sort une bat'); notify('📱 Raphasson : « …et là elle sort une bat » — le message est coupé', '#ffd23f'); }, 9000);
+        setTimeout(() => { Phone.text('Josephsson', 'Raph répond plus. Son téléphone bouge vite, vers le port. Il est dans un van. FONCE. Je te rejoins.'); notify('📱 Josephsson : Raph est dans un van ! Fonce !', '#ff2d55'); }, 15000);
+      },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const v = S.v; this.clear(); if (v && v.remove) try { v.remove(); } catch (e) { } },
+    };
+  },
+};
+
+// ---------- 🎮 2-5. la poursuite, Pink, la mort de Raph ----------
+const PinkBoss = {
+  S: null,
+  clear() {
+    const S = this.S || {}; MuchBoss.bar(false); try { Missions.track(null); } catch (e) { }
+    for (const m of [S.ring, S.laneM]) if (m) scene.remove(m);
+    for (const q of [S.pink, S.jo, S.raph, S.driver, ...(S.dx || [])]) if (q && !q.removed) q.remove();
+    if (S.van && !S.van.dead) try { S.van.keep = false; S.van.remove(); } catch (e) { }
+    this.S = null;
+  },
+  def() {
+    const S = this.S = { dx: [] }, L = SAY;
+    return {
+      title: 'La batte rose', kind: 'story', silent: true, noCrime: true, steps: [
+        { type: 'pchase' },
+        { type: 'c3cine', beats: () => this.introBeats() },
+        { type: 'pboss' },
+        { type: 'c3cine', beats: () => this.deathBeats() },
+      ],
+      onComplete: () => this.done(),
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+  // quand le van s'arrête : Pink sort, avec Raph ; Jo arrive
+  setup() {
+    const S = this.S, v = S.van; if (player.vehicle) { const pv = player.vehicle; pv.vx = pv.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+    if (S.driver && !S.driver.removed) S.driver.remove(); S.driver = null;
+    const a = Math.atan2(player.x - v.x, player.z - v.z); S.h = a;
+    const P = MuchBoss.seen(4, 7, a + Math.PI) || kujAround({ x: v.x + Math.sin(a) * 2.5, z: v.z + Math.cos(a) * 2.5 }, 0);
+    const near = (r, k) => kujAround({ x: v.x + Math.sin(a + k) * r, z: v.z + Math.cos(a + k) * r }, 0);
+    const pp = kujAround({ x: (P.x + player.x) / 2, z: (P.z + player.z) / 2 }, 0);
+    S.pink = c3npc(pp.x, pp.z, PINK_LOOK, a + Math.PI); face(S.pink, player.x, player.z); S.bat = propIn(S.pink, 'bat');
+    const rp = near(2.2, 1.4); S.raph = c3npc(rp.x, rp.z, RAPH_L, 0); S.raph.state = 'knocked'; S.raph.knockT = 9999; S.raph.sitUp = true;
+    S.dx = []; for (let i = 0; i < 2; i++) { const p = near(3 + i, -1.2 - i * 0.7); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 80; q.dmgK = 0.7; q.noKill = true; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); }
+    const jp = MuchBoss.seen(9, 14, a + Math.PI * 0.6) || kujAround({ x: player.x - Math.sin(a) * 9, z: player.z - Math.cos(a) * 9 }, 0); S.jo = c3npc(jp.x, jp.z, JO_LOOK, 0); S.jo.ally = true; S.jo.nav = true; S.jo.vf = { cd: 0.5 }; S.joTo = kujAround({ x: player.x + Math.cos(a) * 1.6, z: player.z - Math.sin(a) * 1.6 }, 0);
+  },
+  introBeats() {
+    const S = this.S, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
+    const joRun = (dt) => { if (S.joTo && S.jo.moveTo(S.joTo.x, S.joTo.z, 6, dt) < 0.4) { S.jo.vx = S.jo.vz = 0; S.joTo = null; face(S.jo, S.pink.x, S.pink.z); } };
+    return [
+      { shot: () => { this.setup(); return C3.two(player, S.pink, { d: 4, h: 2.2, lh: 1.3 }); }, min: 2.8, lines: [L('', '<i>Les portes du van s\'ouvrent. Des talons. Une batte rose qui traîne sur le bitume.</i>', { dur: 3 })] },
+      { shot: () => on(S.pink, { side: 0.4, d: 2 }), min: 1, lines: [L('pink', 'Oh ! De la visite ! C\'est toi, le petit héros de Kujota ?'), L('pink', 'Hihihi. T\'as tué mon gros nounours El Muchacho. Il me manque pas du tout.')] },
+      { shot: () => C3.on(S.raph, { d: 2, side: 0.5, h: 1.1, lh: 0.8 }), min: 2.4, lines: [L('', '<i>Raphasson est assis contre le van. Le visage en sang. Vivant.</i>', { dur: 2.4 }), L('raph', 'Le… zig… Désolé…')] },
+      { shot: () => on(S.pink, { side: -0.35, d: 1.5 }), min: 1, lines: [L('pink', 'Il parlait trop, ton chauffeur. J\'aime pas les bavards.')] },
+      { shot: () => C3.two(player, S.jo, { d: 3.4, h: 1.7, lh: 1.5 }), min: 2.2, tick: joRun, lines: [L('', '<i>Un bruit de course. Josephsson débarque, à bout de souffle.</i>', { dur: 2.2 })] },
+      { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => { if (S.joTo) { S.jo.x = S.joTo.x; S.jo.z = S.joTo.z; S.joTo = null; } face(S.jo, S.pink.x, S.pink.z); }, lines: [L('josephy', 'RAPH ! …Toi. T\'as touché à mon frère.')] },
+      { shot: () => on(S.pink, { side: 0.35, d: 1.4 }), min: 1, act: () => face(S.pink, S.jo.x, S.jo.z), lines: [L('pink', 'Oh… des jumeaux ! Trop mignon. Je vais pouvoir en casser deux pareils.'), L('pink', 'HAHAHAHA !')] },
+      { shot: () => C3.two(player, S.pink, { d: 3.4, h: 1.7, lh: 1.5 }), min: 1, act: () => face(player, S.pink.x, S.pink.z), lines: [L('heros', 'Jo. On la défonce.')] },
+    ];
+  },
+  deathBeats() {
+    const S = this.S, L = SAY, P = S.pink, J = S.jo, R = S.raph, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
+    return [
+      { shot: () => { MuchBoss.bar(false); for (const g of S.dx) if (!g.removed) { g.state = 'knocked'; g.knockT = 9999; } P.state = 'scripted'; P.vx = P.vz = 0; J.vx = J.vz = 0; face(P, J.x, J.z); face(J, P.x, P.z); if (S.bat && S.bat.parent) S.bat.parent.remove(S.bat); S.gun = propIn(P, 'gun'); return on(P, { side: 0.4, d: 2 }); }, min: 1, lines: [L('', '<i>Pink recule en titubant. Elle rigole encore. Sa batte tombe. Elle sort un flingue.</i>', { dur: 3 }), L('pink', 'Ha… haha… Vous êtes marrants, vous deux.')] },
+      { shot: () => { const dx = J.x - P.x, dz = J.z - P.z, l = Math.hypot(dx, dz) || 1; return { from: [P.x - dx / l * 0.9 + dz / l * 0.45, 1.75, P.z - dz / l * 0.9 - dx / l * 0.45], to: [P.x - dx / l * 0.7 + dz / l * 0.4, 1.72, P.z - dz / l * 0.7 - dx / l * 0.4], look: [J.x, 1.4, J.z], dur: 99 }; }, min: 1, lines: [L('pink', 'Toi, le grand. Bye bye.')] },
+      { shot: () => { R.state = 'scripted'; R.sitUp = false; R.knockT = 0; S.push = true; return C3.two(J, R, { d: 3.6, h: 1.6, lh: 1.2 }); }, min: 1.6, tick: (dt) => { if (S.push) { const d = R.moveTo(J.x, J.z, 7, dt); if (d < 0.9) { S.push = false; R.vx = R.vz = 0; J.knock(2.5, (J.x - R.x) * 4, (J.z - R.z) * 4); } } }, lines: [L('raph', 'JO !', { dur: 1.2 })] },
+      { shot: () => C3.two(P, R, { d: 3.2, h: 1.5, lh: 1.2 }), min: 2.2, act: () => { S.push = false; Audio.play('shot', 1); setTimeout(() => Audio.play('shot', 0.4), 90); try { Particles.flash(P.x + Math.sin(P.h) * 0.6, GROUND_Y + 1.4, P.z + Math.cos(P.h) * 0.6); } catch (e) { } Cam.shake = Math.max(Cam.shake || 0, 0.8); R.knock(9999, 0, 0); R.postFx = () => { const m = R.model.root; m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2; m.position.y = GROUND_Y + 0.16; }; }, lines: [L('', '<i>BANG.</i>', { dur: 1.6 })] },
+      { shot: () => C3.on(R, { d: 1.6, side: 0.4, h: 0.9, lh: 0.25 }), min: 2.4, act: () => { J.state = 'scripted'; J.knockT = 0; const p = { x: R.x + 0.7, z: R.z + 0.4 }; J.x = p.x; J.z = p.z; J.sitG = true; J.state = 'knocked'; J.knockT = 9999; J.sitUp = true; face(J, R.x, R.z); }, lines: [L('', '<i>Raphasson s\'est jeté devant son frère. La balle était pour Jo.</i>', { dur: 2.8 })] },
+      { shot: () => C3.on(J, { d: 1.3, side: -0.35, h: 1.0, lh: 0.8 }), min: 1, lines: [L('josephy', 'Raph… Raph, non… Regarde-moi. REGARDE-MOI !')] },
+      { shot: () => ({ from: [R.x + 0.9, 0.7, R.z - 0.5], to: [R.x + 0.75, 0.65, R.z - 0.35], look: [R.x, 0.25, R.z], dur: 99 }), min: 1, lines: [L('raph', 'Mon… frère…', { dur: 3.6 }), L('', '<i>Raphasson ne bouge plus.</i>', { dur: 3 })] },
+      { shot: () => C3.on(J, { d: 2.4, side: 0.2, h: 1.0, lh: 1.6 }), min: 4.2, act: () => this.scream(), lines: [L('josephy', '<b style="font-size:1.5em;letter-spacing:2px">RAPHASSSSSSOONNNNN !!</b>', { dur: 4.2 })] },
+      { shot: () => ({ from: [J.x, 3, J.z], to: [J.x + 8, 160, J.z + 8], look: [J.x, 0, J.z], dur: 99 }), min: 4.4, lines: [L('', '<i>Le cri traverse Venice, Kujota, Santa Monica. Toute la ville l\'entend. Plus fort que le coup de feu.</i>', { dur: 4.2 })] },
+      { shot: () => on(P, { side: -0.4, d: 2.2 }), min: 1, act: () => { P.state = 'scripted'; S.flee = kujAround({ x: P.x + Math.sin(P.h + Math.PI) * 14, z: P.z + Math.cos(P.h + Math.PI) * 14 }, 0); }, tick: (dt) => { }, lines: [L('pink', 'HAHAHAHAHA ! Oups ! Le mauvais jumeau !'), L('pink', 'Allez, à la prochaine… LE jumeau ! Hihihi !')] },
+      { shot: () => C3.two(J, P, { d: 5, h: 2, lh: 1.2 }), min: 2.6, tick: (dt) => { if (S.flee && !P.removed) { const d = P.moveTo(S.flee.x, S.flee.z, 6.5, dt); if (d < 1) { P.model.root.visible = false; S.flee = null; } } }, lines: [L('', '<i>Elle s\'enfuit dans la nuit, en riant.</i>', { dur: 2.4 })] },
+      { shot: () => C3.on(J, { d: 1.4, side: 0.35, h: 1.0, lh: 0.85 }), min: 1, act: () => { if (!P.removed) P.model.root.visible = false; }, lines: [L('josephy', 'Je te retrouverai, Pink.'), L('josephy', 'Même si je dois retourner toute la ville. Je te retrouverai.', { dur: 3.4 })] },
+    ];
+  },
+  // le cri : la caméra tremble, un écho énorme, l'écran vibre
+  scream() {
+    Cam.shake = Math.max(Cam.shake || 0, 1.8); let n = 0; const iv = setInterval(() => { Cam.shake = Math.max(Cam.shake || 0, 1.5 - n * 0.06); if (++n > 25) clearInterval(iv); }, 120);
+    try { Audio.init && Audio.init(); for (let k = 0; k < 4; k++) { Audio.tone(220 - k * 20, 2.6, 'sawtooth', 0.12 / (k + 1), -90, k * 0.35); Audio.tone(330 - k * 25, 2.2, 'square', 0.05 / (k + 1), -120, k * 0.35 + 0.05); } } catch (e) { }
+    const el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;z-index:44;pointer-events:none;display:flex;align-items:center;justify-content:center;font:900 clamp(26px,7vw,90px) system-ui;color:#fff;letter-spacing:.06em;text-shadow:0 0 30px #ff2d55,0 0 60px #ff2d55;animation:rscr 4.2s ease-out forwards;text-align:center;padding:0 16px';
+    el.textContent = 'RAPHASSSSSSOONNNNN !!'; if (!document.getElementById('rscrcss')) { const st = document.createElement('style'); st.id = 'rscrcss'; st.textContent = '@keyframes rscr{0%{transform:scale(.6);opacity:0}8%{transform:scale(1.15);opacity:1}20%{transform:scale(1) translateX(-6px)}24%{transform:translateX(6px)}28%{transform:translateX(-4px)}32%{transform:translateX(0)}80%{opacity:1}100%{transform:scale(1.6);opacity:0}}'; document.head.appendChild(st); }
+    document.body.appendChild(el); setTimeout(() => el.remove(), 4300);
+  },
+  done() {
+    const D = Ch2.D; D.ph = 35; D.raphDead = true; persist(); try { Missions.track(null); } catch (e) { }
+    Room.fade(() => { this.clear(); });
+    const card = document.createElement('div'); card.style.cssText = 'position:fixed;inset:0;z-index:58;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui;opacity:0;transition:opacity 1.2s;text-align:center;padding:0 16px';
+    card.innerHTML = '<div style="font:900 clamp(30px,6vw,64px) system-ui;letter-spacing:.08em">RAPHASSON</div><div style="margin-top:12px;opacity:.75;font-size:clamp(13px,2vw,17px)">Le pilote. Le frère jumeau de Josephsson.</div><div style="margin-top:28px;opacity:.5;font-size:13px;letter-spacing:.3em">POUR RAPH</div>';
+    document.body.appendChild(card); requestAnimationFrame(() => card.style.opacity = 1); G.ui = true;
+    setTimeout(() => { card.style.opacity = 0; setTimeout(() => { card.remove(); G.ui = false; }, 1300); }, 6500);
+  },
+};
+
+STEPS.pchase = {
+  start(s, c) {
+    const S = PinkBoss.S; let sp = null; for (let t = 0; t < 30 && !sp; t++) sp = roadSpot(player.x, player.z, 220, 320 + t * 10, 1);
+    sp = sp || roadSpot(player.x, player.z, 120, 400, 1) || { x: player.x + 200, z: player.z, h: 0 };
+    const v = S.van = new Vehicle('suv', sp.x, sp.z, sp.h || 0, { kind: 'traffic', locked: true, color: '#3a0a14' }); v.keep = true;
+    const d = S.driver = new Ped(v.x, v.z, { kind: 'gang', look: Object.assign({ female: false }, DXM_LOOK()) }); d.keep = true; d.enterVehicle(v); setupTrafficAI(v, { spdK: 1.1, flee: 999, seed: Math.random() * 999 });
+    c.hits = 0; c.cd = 0; c.fast = false; Missions.track(v);
+    HUD.big('LE VAN', 'Rattrape-le et percute-le pour l\'arrêter', 3, '#ff2d55'); Missions.objective('Rattrape le van de Pink et percute-le (3 fois)');
+    if (!player.vehicle) notifyOnce('pcar', '🚗 Prends une voiture, vite !', 8);
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = PinkBoss.S, v = S && S.van; if (!v || v.removed) { Missions.fail('Le van a disparu.'); return false; }
+    Missions.track(v); const d = Math.hypot(v.x - player.x, v.z - player.z); c.cd -= dt;
+    if (!c.fast && d < 45) { c.fast = true; try { setupTrafficAI(v, { spdK: 1.32, flee: 999, seed: Math.random() * 999 }); } catch (e) { } notify('Le van accélère ! Ils t\'ont repéré !', '#ff5a3c'); }
+    const pv = player.vehicle; if (pv && d < 4.6 && pv.speed > 4 && c.cd <= 0) { c.hits++; c.cd = 1.1; Audio.play('crash', 0.8); Cam.shake = Math.max(Cam.shake || 0, 0.5); notify('💥 Touché ! (' + c.hits + ' / 3)', '#ffd23f'); }
+    Missions.objective('Rattrape le van de Pink et percute-le (' + c.hits + ' / 3) — ' + Math.round(d) + ' m');
+    if (c.hits >= 3 || v.dead || v.health < v.C.health * 0.45) { v.ai = null; v.vx = v.vz = 0; v.speed = 0; Missions.track(null); Audio.play('crash', 1); return true; }
+    if (d > 650) { Missions.fail('Le van s\'est échappé…'); return false; }
+    return false;
+  },
+};
+
+STEPS.pboss = {
+  start(s, c) {
+    const S = PinkBoss.S, P = S.pink; S.fight = true; S.mode = 'walk'; S.t = 0; S.cd = 1; S.special = 4; S.phase = 1; S.swap = 3; S.tgt = player;
+    P.hp = P.hp0 = 900; P.noKill = true; P.nav = true; P.bossFoe = true; P.state = 'scripted'; P.getUp = function () { this.state = 'scripted'; };
+    P.knock = function (t, vx = 0, vz = 0) { this.x += vx * 0.05; this.z += vz * 0.05; this.flinchT = 0.1; };
+    const _d = P.damage.bind(P); P.damage = function (n, fx, fz, cause, by) { const S2 = PinkBoss.S; if (!S2 || !S2.fight) return; if (cause === 'gun') n *= 0.5; else if (cause === 'car') n *= 0.25; else if (cause === 'explosion') n *= 0.3; if (S2.mode === 'dizzy') n *= 1.5; _d(n, fx, fz, cause, by); };
+    for (const g of S.dx) { g.go = true; g.state = 'fight'; g.t = 0; } S.dx[1] && (S.dx[1].fightTgt = S.jo);
+    const el = MuchBoss.bar(true); el.querySelector('b').textContent = 'PINK'; MuchBoss.setBar(1);
+    HUD.big('PINK', 'Esquive sa batte (Espace) · Frappe-la quand elle s\'en prend à Jo', 3.2, '#ff5fb7'); Missions.objective('Bats Pink !');
+  },
+  hit(P, T, n, knock) {
+    if (T === player) {
+      if (player.dead || player.vehicle) return; if (player.dodgeT > 0) { notifyOnce('pdodge', '💨 Esquivé !', 2); return; }
+      const g = player.guard && !knock ? 0.35 : 1; hurtPlayer(n * g, 'Pink'); Audio.play(g < 1 ? 'bump' : 'punch', 0.9);
+      if (knock) { const a = Math.atan2(player.x - P.x, player.z - P.z); player.x += Math.sin(a) * 1.4; player.z += Math.cos(a) * 1.4; collideCircle(player, 0.32); player.knockT = 0.9; Cam.shake = Math.max(Cam.shake || 0, 0.6); }
+      return;
+    }
+    if (!T || T.removed) return; Audio.play('punch', 0.7); const a = Math.atan2(T.x - P.x, T.z - P.z);
+    if (knock || Math.random() < 0.4) { T.knock(rnd(1.3, 2), Math.sin(a) * 5, Math.cos(a) * 5); if (Subs.idle && Math.random() < 0.5) Subs.say([SAY('josephy', pick(['Elle tape comme une folle !', 'Vas-y, le zig, maintenant ! Elle est sur moi !', 'Argh ! Cette batte…']), { dur: 1.8 })]); }
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = PinkBoss.S; if (!S) return true; if (Cine.on) return false; const P = S.pink; if (!P || P.removed) return true;
+    const k = P.hp / P.hp0, rage = S.phase === 2; MuchBoss.setBar(Math.max(0, (P.hp - 1) / (P.hp0 - 1)), rage);
+    if (P.hp <= P.hp0 * 0.12) { S.fight = false; for (const m of [S.ring, S.laneM]) if (m) scene.remove(m); S.ring = S.laneM = null; P.yOff = 0; return true; }
+    if (S.phase === 1 && k < 0.5) { S.phase = 2; HUD.big('ELLE S\'ÉNERVE', 'Plus rapide, plus folle', 2, '#ff5fb7'); Subs.say([SAY('pink', 'Ça commence à piquer ! HIHIHI ! J\'ADORE !', { dur: 2.4 })]); const C0 = kujSpot(8, 16) || { x: P.x, z: P.z }; for (let i = 0; i < 2; i++) { const p = kujAround(C0, i); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 80; q.dmgK = 0.7; q.noKill = true; q.go = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i ? S.jo : null; S.dx.push(q); } }
+    const up = S.dx.filter(g => !g.removed && !g.vBeaten);
+    for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    // Jo : les costards d'abord, sinon il tape Pink
+    const j = S.jo; if (j && !j.removed && j.state !== 'knocked') {
+      const busy = S.mode === 'dash' || S.mode === 'tel' || S.mode === 'spin';
+      if (up.length) { const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0]; const dj = j.moveTo(tgt.x, tgt.z, 5.4, dt); if (dj < 1.15) { j.vx = j.vz = 0; face(j, tgt.x, tgt.z); if ((j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.7, 1.0); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(10, 15), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); } } }
+      else { const a = Math.atan2(player.x - P.x, player.z - P.z) + Math.PI * 0.75, r = busy ? 4.2 : 1.15; const dj = j.moveTo(P.x + Math.sin(a) * r, P.z + Math.cos(a) * r, 5.2, dt); if (dj < 0.5) { j.vx = j.vz = 0; face(j, P.x, P.z); } if (!busy && Math.hypot(j.x - P.x, j.z - P.z) < 1.7 && (j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.8, 1.2); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; face(j, P.x, P.z); P.hp = Math.max(2, P.hp - rnd(4, 7)); Audio.play('punch', 0.5); } }
+      MuchBoss.unstick(j, 14, dt, 2, 6);
+    }
+    MuchBoss.unstick(P, 7, dt, 5, 9); for (const g of up) MuchBoss.unstick(g, 14, dt, 5, 10);
+    // Pink
+    P.state = 'scripted'; S.t += dt; S.cd -= dt; S.special -= dt; const sp = rage ? 5 : 4.2; const ground = (m, x, z) => m.position.set(x, GROUND_Y + 0.06, z);
+    if (S.mode === 'walk' && ((S.swap -= dt) <= 0 || !S.tgt || S.tgt.removed || S.tgt.state === 'knocked')) { S.swap = rnd(4.5, 7); const ok = j && !j.removed && j.state !== 'knocked'; const old = S.tgt; S.tgt = !ok || Math.random() < 0.5 ? player : j; if (S.tgt !== old && Subs.idle) Subs.say([SAY('pink', S.tgt === j ? pick(['Le jumeau ! Viens faire un câlin à ma batte !', 'Toi, t\'as la même tête que le chauffeur ! HIHI !']) : pick(['Le petit héros ! À ton tour !', 'Coucou ! Tu m\'as manqué !']), { dur: 1.8 })]); }
+    const T = S.tgt || player, dT = Math.hypot(T.x - P.x, T.z - P.z);
+    if (S.mode === 'walk') {
+      if (player.dead) { P.vx = P.vz = 0; return false; }
+      if (dT > 1.8) P.moveTo(T.x, T.z, sp, dt); else { P.vx = P.vz = 0; face(P, T.x, T.z); }
+      if (dT < 2.2 && S.cd <= 0) { S.mode = 'swing'; S.t = 0; S.combo = rage ? 3 : 2; S.hd = false; P.punch = 0.001; P.punchSide = 0; }
+      else if (S.special <= 0 && dT > 3.5 && dT < 14 && los(P.x, P.z, T.x, T.z)) { S.mode = 'tel'; S.t = 0; S.dir = Math.atan2(T.x - P.x, T.z - P.z); S.laneM = MuchBoss.lane(10); Subs.say([SAY('pink', pick(['YAHOOO !', 'Home run !', 'Hihihi, attrape !']), { dur: 1.2 })]); }
+      else if (S.special <= 0 && dT <= 3.5) { S.mode = 'spin'; S.t = 0; S.ring = MuchBoss.ring(3.3, 0xff5fb7); Subs.say([SAY('pink', 'Tourne, tourne, tourne !', { dur: 1.2 })]); }
+    } else if (S.mode === 'swing') { // coups de batte
+      P.vx = P.vz = 0; face(P, T.x, T.z);
+      if (!S.hd && S.t > 0.42) { S.hd = true; if (dT < 2.4) this.hit(P, T, rage ? rnd(12, 16) : rnd(9, 13), false); }
+      if (S.t > 0.75) { if (--S.combo > 0) { S.t = 0; S.hd = false; P.punch = 0.001; P.punchSide = S.combo % 2; } else { S.mode = 'walk'; S.cd = rage ? rnd(0.9, 1.3) : rnd(1.3, 1.9); } }
+    } else if (S.mode === 'tel') {
+      P.vx = P.vz = 0; S.dir = lerpAngle(S.dir, Math.atan2(T.x - P.x, T.z - P.z), Math.min(1, dt * 3)); P.h = S.dir; ground(S.laneM, P.x, P.z); S.laneM.rotation.y = S.dir; S.laneM.children[0].material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(S.t * 14));
+      if (S.t > (rage ? 0.65 : 0.85)) { scene.remove(S.laneM); S.laneM = null; S.mode = 'dash'; S.t = 0; S.hitA = []; S.hd = false; }
+    } else if (S.mode === 'dash') { // elle fonce, batte en avant
+      const fx = Math.sin(S.dir), fz = Math.cos(S.dir), v = rage ? 15 : 12.5; P.h = S.dir; P.moving = true; P.vx = fx * v; P.vz = fz * v; P.speed = v;
+      if (!S.hd && Math.hypot(player.x - P.x, player.z - P.z) < 1.4) { S.hd = true; this.hit(P, player, rage ? 20 : 16, true); }
+      if (j && !j.removed && j.state !== 'knocked' && !S.hitA.includes(j) && Math.hypot(j.x - P.x, j.z - P.z) < 1.4) { S.hitA.push(j); this.hit(P, j, 0, true); }
+      const wall = collideCircle({ x: P.x + fx * 0.8, z: P.z + fz * 0.8 }, 0.4, true);
+      if (wall || S.t > 0.8) { P.vx = P.vz = 0; S.mode = wall ? 'dizzy' : 'recover'; S.t = 0; if (wall) { Audio.play('crash', 0.6); notify('💫 Elle s\'est cognée ! Frappe-la !', '#ffd400'); Subs.say([SAY('pink', 'Aïe aïe aïe… ma tête…', { dur: 1.6 })]); } }
+    } else if (S.mode === 'spin') { // toupie : cercle rose au sol, il faut s'éloigner ou esquiver
+      P.vx = P.vz = 0; ground(S.ring, P.x, P.z); S.ring.material.opacity = 0.3 + 0.35 * Math.abs(Math.sin(S.t * 12)); P.h += dt * (S.t > 0.7 ? 20 : 4);
+      if (S.t > (rage ? 0.85 : 1.05)) { scene.remove(S.ring); S.ring = null; Audio.play('bump', 0.8); if (Math.hypot(player.x - P.x, player.z - P.z) < 3.3) this.hit(P, player, rage ? 16 : 13, true); if (j && !j.removed && Math.hypot(j.x - P.x, j.z - P.z) < 3.3) this.hit(P, j, 0, true); S.mode = 'recover'; S.t = 0; }
+    } else if (S.mode === 'dizzy') { P.vx = P.vz = 0; P.h += Math.sin(S.t * 9) * 0.03; if (S.t > 2.2) { S.mode = 'walk'; S.special = rnd(4, 6); S.cd = 0.6; } }
+    else if (S.mode === 'recover') { P.vx = P.vz = 0; if (S.t > 1.0) { S.mode = 'walk'; S.special = rnd(4, 6) * (rage ? 0.75 : 1); S.cd = 0.6; } }
+    if (S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.06) Subs.say([SAY('pink', pick(['HAHAHA !', 'C\'est tout ? Hihihi !', 'Allez, encore ! Encore !']), { dur: 1.4 })]);
+    Missions.objective('Bats Pink !' + (up.length ? ' · ' + up.length + ' costard' + (up.length > 1 ? 's' : '') : ''));
+    return false;
+  },
+};
+
+// ---------- l'histoire ----------
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 33) {
+    D.w33 = (D.w33 || 0) + dt; const night = pinkNight();
+    Story.setObj(night ? '<b>Pink</b> traîne avec les taxis de nuit…' : '<b>Pink</b> traîne avec les taxis de nuit… Attends la nuit (21 h)<br><small style="opacity:.8">Tu peux dormir chez toi pour avancer le temps</small>');
+    if (D.w33 > 30 && night && !G.set && !G.inside && !Cutscene.active && !player.dead) { player.vx = player.vz = 0; Missions.start(RaphTaxi.def()); }
+    return;
+  }
+  if (D.ph === 34) {
+    D.w34 = (D.w34 || 0) + dt; Story.setObj('<b>Raph est en danger.</b> Prends une voiture et retrouve le van !');
+    if (D.w34 > 16 && !G.set && !G.inside && !player.dead) { D.w34 = 10; Missions.start(PinkBoss.def()); }
+    return;
+  }
+  if (D.ph === 35) { Story.setObj('<b>Pour Raph.</b> La suite arrive bientôt… (l\'enterrement)'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 34 && D.ph <= 35) { const m = D.ph === 34 ? '<b>Raphasson :</b> Le zig, ma cliente est chelou. Elle m\'a fait prendre la route du port et là elle sort une bat<br><br><b>Josephsson :</b> Raph répond plus. FONCE.' : '<b>Josephsson :</b> …'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { RaphTaxi, PinkBoss });
 </script>
 </body>
 </html>
