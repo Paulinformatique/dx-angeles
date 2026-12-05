@@ -12341,8 +12341,8 @@ const Poker = {
     const el = this.ui; if (!el || !this.on || typeof camera === 'undefined') return; const v = new THREE.Vector3();
     for (const d of el.querySelectorAll('.seat[data-i]')) {
       const p = this.P[+d.dataset.i]; if (!p || p.human) continue; const q = p.ped; if (!q || !q.model || !q.model.root) continue;
-      const r = q.model.root.position; v.set(r.x, r.y + 2.05, r.z); camera.updateMatrixWorld(); v.project(camera);
-      if (v.z > 1) continue; const x = Math.max(9, Math.min(91, (v.x + 1) * 50)), y = Math.max(9, Math.min(72, (1 - v.y) * 50));
+      const r = q.model.root.position; v.set(r.x, r.y + 1.45, r.z); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); v.project(camera);
+      if (v.z > 1) continue; const x = Math.max(9, Math.min(91, (v.x + 1) * 50)), y = Math.max(24, Math.min(72, (1 - v.y) * 50));
       d.style.left = x + '%'; d.style.top = y + '%'; d.style.transform = 'translate(-50%,-100%)';
     }
   },
