@@ -12937,7 +12937,7 @@ const Ambush = {
     if (E.crate) { scene.remove(E.crate); for (const b of E.crateB || []) scene.remove(b); }
     if (this.dump) for (const d of this.dump) { d.m.position.x = d.x0; d.m.position.z = d.z0; }
     if (player.model && player.model.beer) { player.model.beer.parent && player.model.beer.parent.remove(player.model.beer); player.model.beer = null; }
-    player.sitG = false; player.yOff = 0; this.E = null;
+    player.sitG = false; player.yOff = 0; this.E = null; if (ParkingSet.flame) ParkingSet.flame.visible = true;
   },
   // la poubelle verte au-dessus de la bouche d'égout
   dumpster() {
@@ -12981,18 +12981,17 @@ const SewerRun = {
     const brick = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#3d3a33'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? -16 : 0; x < w; x += 32) { const v = 45 + Math.random() * 25; g.fillStyle = `rgb(${v + 8},${v + 4},${v - 4})`; g.fillRect(x + 1, y + 1, 30, 14); } for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(40,70,30,.25)'; g.fillRect(Math.random() * w, Math.random() * h, 6 + Math.random() * 30, 3 + Math.random() * 10); } });
     brick.repeat && brick.repeat.set(L / 4, 1);
     const wall = M('#ffffff', 0.95, 0, { map: brick });
-    add(new THREE.BoxGeometry(0.4, 3.4, L), wall, -2.4, 1.7, L / 2); add(new THREE.BoxGeometry(0.4, 3.4, L), wall, 2.4, 1.7, L / 2);
-    add(new THREE.BoxGeometry(5.2, 0.3, L), M('#1d1c19'), 0, 3.4, L / 2);
+    add(new THREE.BoxGeometry(0.4, 6, L), wall, -2.4, 3, L / 2); add(new THREE.BoxGeometry(0.4, 6, L), wall, 2.4, 3, L / 2); // pas de plafond : la caméra doit pouvoir passer au-dessus
     add(new THREE.BoxGeometry(1.7, 0.2, L), M('#4a4740', 0.85), -1.35, 0.1, L / 2); add(new THREE.BoxGeometry(1.0, 0.2, L), M('#4a4740', 0.85), 1.7, 0.1, L / 2);
     const water = add(new THREE.BoxGeometry(1.6, 0.05, L), M('#24301e', 0.15, 0.2, { emissive: '#0c1408', emissiveIntensity: 0.6 }), 0.4, -0.12, L / 2); water.receiveShadow = false;
-    add(new THREE.BoxGeometry(5.2, 3.4, 0.4), wall, 0, 1.7, -0.2); add(new THREE.BoxGeometry(5.2, 3.4, 0.4), wall, 0, 1.7, L + 0.2);
+    add(new THREE.BoxGeometry(5.2, 6, 0.4), wall, 0, 3, -0.2); add(new THREE.BoxGeometry(5.2, 6, 0.4), wall, 0, 3, L + 0.2);
     // tuyaux, grilles, petites lampes grillagées
     for (let z = 4; z < L; z += 6) { add(new THREE.CylinderGeometry(0.12, 0.12, 6, 8), M('#5a4a3a', 0.6, 0.5), -2.05, 2.7, z).rotation.x = Math.PI / 2; }
-    for (let z = 8; z < L; z += 12) add(new THREE.BoxGeometry(0.25, 0.12, 0.35), M('#fff0c0', 0.4, 0, { emissive: '#ffd27a', emissiveIntensity: 2.6 }), 0, 3.2, z);
+    for (let z = 8; z < L; z += 12) add(new THREE.BoxGeometry(0.12, 0.25, 0.35), M('#fff0c0', 0.4, 0, { emissive: '#ffd27a', emissiveIntensity: 2.6 }), 2.15, 2.9, z);
     // l'échelle de sortie, au bout
     for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(0.7, 0.05, 0.05), M('#8a8a8a', 0.4, 0.7), -1.4, 0.4 + i * 0.38, L - 0.1);
     for (const x of [-1.75, -1.05]) add(new THREE.BoxGeometry(0.06, 3.2, 0.06), M('#8a8a8a', 0.4, 0.7), x, 1.6, L - 0.1);
-    const hole = add(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 18), M('#9fb4d8', 0.5, 0, { emissive: '#4a6a9a', emissiveIntensity: 1.2 }), -1.4, 3.28, L - 0.5);
+    
     for (const [a, b, c, d] of [[-2.2, 0, -2.2, L], [2.2, 0, 2.2, L], [-2.2, 0, 2.2, 0], [-2.2, L, 2.2, L]]) thickWall(this.O.x + a, this.O.z + b, this.O.x + c, this.O.z + d, 0.4);
     for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffd8a0, 0, 26, 1.6); l.position.set(this.O.x, GROUND_Y + 2.9, this.O.z + 10 + i * 38); l.visible = false; l._I = 16; scene.add(l); this.lights.push(l); }
   },
@@ -13030,8 +13029,9 @@ const Meet = {
     let E = {}; const e = () => (E = this.E);
     const wide = (x, y, z, lx, ly, lz) => ({ from: [O.x + x, y, O.z + z], to: [O.x + x * 0.94, y * 0.97, O.z + z * 0.94], look: [O.x + lx, ly, O.z + lz], dur: 99 });
     const S = (q, o) => C3.on(q, Object.assign({ d: 1.5, h: 1.05, lh: 0.88 }, o));
-    const hide = [[-4.2, -5.6], [-3.2, -5.4], [-2.2, -5.6], [-3.8, -6.6], [-2.6, -6.6], [-1.6, -6.2], [-4.6, -6.9]];
+    const hide = [[-4.3, -5.3], [-3.4, -5.0], [-2.5, -5.2], [-4.4, -6.2], [-1.6, -5.6], [-2.2, -4.6], [-4.6, -6.9]];
     const goHide = () => {
+      if (ParkingSet.flame) ParkingSet.flame.visible = false;
       const crew = [E.paco, E.ra, E.thor, E.jo]; crew.forEach(q => this.stand(q)); this.stand(E.guido);
       pl.sitG = false; if (pl.model && pl.model.beer) { pl.model.beer.parent && pl.model.beer.parent.remove(pl.model.beer); pl.model.beer = null; }
       const tgt = w(-1, 8); const list = [];
@@ -13083,7 +13083,7 @@ const Meet = {
           const m = E.morau; const t = w(-1, 4); this.walk([{ q: m, x: t.x, z: t.z, v: 2.2 }]);
         }, lines: [L('', '<i>Un par un, la bande disparaît dans la bouche d\'égout.</i>', { dur: 2.6 }), L('enzo', 'MORAU !', { dur: 1.4 })] },
       { shot: () => wide(-3.0, 0.9, -6.8, -4.8, 0.3, -3.8), min: 3, act: () => { this.stand(E.jo); E.jo.x = hole.x; E.jo.z = hole.z; sink(E.jo); setTimeout(() => { if (E.lid) { E.lid.position.x = hole.x; } }, 1600); }, lines: [L('', '<i>Josephsson descend en dernier… et referme la plaque au-dessus de lui.</i>', { dur: 2.8 })] },
-      { shot: () => ({ from: [SewerRun.O.x + 0.8, 1.7, SewerRun.O.z + 0.6], to: [SewerRun.O.x + 0.6, 1.65, SewerRun.O.z + 1.4], look: [SewerRun.O.x, 1.2, SewerRun.O.z + 30], dur: 99 }), min: 3, act: () => Room.fade(() => this.toSewer()), lines: [L('', '<i>Les égouts. Les coups de feu, au-dessus, s\'éloignent.</i>', { dur: 2.6 })] },
+      { shot: () => ({ from: [SewerRun.O.x + 0.8, 1.7, SewerRun.O.z + 2.6], to: [SewerRun.O.x + 0.6, 1.65, SewerRun.O.z + 3.4], look: [SewerRun.O.x, 1.2, SewerRun.O.z + 30], dur: 99 }), min: 3, act: () => Room.fade(() => this.toSewer()), lines: [L('', '<i>Les égouts. Les coups de feu, au-dessus, s\'éloignent.</i>', { dur: 2.6 })] },
       { shot: () => C3.on(this.E.guido, { d: 1.6, side: -0.35, h: 1.6, lh: 1.55 }), min: 1, lines: [L('enzo', 'On bouge. Tout droit, jusqu\'au bout. On ne s\'arrête pas.')] },
     ];
   },
@@ -13093,10 +13093,10 @@ const Meet = {
     for (const q of Ambush.dx) if (!q.removed) q.remove(); Ambush.dx = []; for (const o of Ambush.objs) scene.remove(o); Ambush.objs = []; Ambush.flashes = []; Ambush.cars = [];
     if (E.chef && !E.chef.removed) E.chef.remove(); if (E.morau && !E.morau.removed) E.morau.remove(); E.chef = E.morau = null;
     if (Ambush.dump) for (const d of Ambush.dump) { d.m.position.x = d.x0; d.m.position.z = d.z0; }
-    P.show(false); SewerRun.show(true); timeOfDay = 22.2;
+    if (P.flame) P.flame.visible = true; P.show(false); SewerRun.show(true); timeOfDay = 22.2;
     const S = SewerRun, put = (q, x, z) => { if (!q) return; q.x = S.O.x + x; q.z = S.O.z + z; q.y = GROUND_Y; q.yOff = 0; q.sitG = false; q.vx = q.vz = 0; q.h = 0; if (q.model) q.model.root.visible = true; };
-    put(E.guido, 0.5, 6); put(E.ra, -1.0, 7.4); put(E.thor, 1.4, 5); put(E.paco, -1.4, 4.4); put(E.jo, 0.3, 2.6);
-    put(player, -0.4, 2.2); player.model.root.visible = true; Cam.init = false;
+    put(E.guido, 0.5, 9); put(E.ra, -1.0, 10.4); put(E.thor, 1.4, 8); put(E.paco, -1.4, 7.4); put(E.jo, 0.3, 6.2);
+    put(player, -0.4, 4.2); player.model.root.visible = true; Cam.init = false;
   },
   // le tunnel : à toi de marcher jusqu'au bout
   run: null,
