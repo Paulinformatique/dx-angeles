@@ -13324,7 +13324,7 @@ const Planque = {
     try { PacoHome.clear(); } catch (e) { }
     const p = placePos('cristiano'), night = timeOfDay >= 20 || timeOfDay < 5;
     Story.setObj(night ? '<b>RDV avec la bande</b> au parking Cristiano<br><small style="opacity:.8">On va leur expliquer ce que Kowalski a dit</small>' : 'RDV <b>ce soir</b> (après 20 h) au parking Cristiano avec la bande<br><small style="font-weight:600;opacity:.8">En avance ? Attends sur place (E)</small>', p);
-    if (night && p && !player.vehicle && !Wanted.stars && !G.inside && Math.hypot(player.x - p.x, player.z - p.z) < 9) { player.vx = player.vz = 0; Missions.start(MeetMission.def()); }
+    if (night && p && !G.inside && Math.hypot(player.x - p.x, player.z - p.z) < 15) { player.vx = player.vz = 0; try { if (Wanted.stars) clearWanted(); } catch (e) { } Missions.start(MeetMission.def()); }
     return;
   }
   if (D.ph === 11) { const H = homeDoor(); Story.setObj('Rentre <b>dormir chez toi</b>, vite. Le parking de Cristiano est grillé.', H); return; }
@@ -13347,6 +13347,7 @@ const Planque = {
   if (Planque.where) return null;
   const D = MeetD();
   if (D && D.ph >= 12 && !G.inside && !G.set && !player.vehicle && !Missions.active && Mueble.near(3)) return { label: '🛋 Entrer dans la Mueblería Ocean', fn: () => Planque.enterShop() };
+  if (D && D.ph === 10 && !G.set && !G.inside && !Missions.active && !player.vehicle) { const p = placePos('cristiano'); if (p && Math.hypot(player.x - p.x, player.z - p.z) < 16 && !(timeOfDay >= 20 || timeOfDay < 5)) return { label: '⏳ Attendre la bande ce soir (20 h)', fn: () => Room.fade(() => { timeOfDay = 20.2; notify('Tu attends au parking… 20 h. La bande arrive.', '#ffd36b'); }) }; }
   if (D && D.ph >= 11 && !G.set && !Missions.active) { const p = placePos('cristiano'); if (p && Math.hypot(player.x - p.x, player.z - p.z) < 14) return { label: '🅿 Parking de Cristiano', fn: () => notify(D.ph === 11 ? 'C\'est pas le moment ! Vite, rentre chez toi et dors.' : 'Le parking est grillé. La bande a une nouvelle planque.', '#ff6b6b') }; }
   return _nb();
 }; }
@@ -13357,7 +13358,7 @@ const Planque = {
 // mises à jour
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => Meet.tick(dt), () => Meet.sewerTick(dt), () => Mueble.update(dt), () => MeetD.warn()]) try { f(); } catch (e) { if (!Meet.err) { Meet.err = true; console.error('meeting', e); } } }; }
 { const _wu = Weather._update; Weather._update = function (dt) { const r = _wu.call(this, dt); if ((SewerRun.root && SewerRun.root.visible) || Planque.where) { if (this.pts) this.pts.visible = false; } return r; }; }
-Object.assign(window.__game, { Meet, MeetMission, Ambush, SewerRun, SleepLie, NightCall, Mueble, Planque });
+Object.assign(window.__game, { Meet, MeetMission, Ambush, SewerRun, SleepLie, NightCall, Mueble, Planque, nearby: () => nearbyInteraction(), placePos: k => placePos(k) });
 </script>
 </body>
 </html>
