@@ -14078,6 +14078,50 @@ const KujArrive = {
   },
 };
 
+// ---------- étape 3 : dégager les rues (3 vagues de DX, avec Jo et les Vipers) ----------
+const KujStreets = {
+  S: null,
+  clear() { const S = this.S || {}; for (const q of [...(S.allies || []), ...(S.dx || [])]) if (q && !q.removed) q.remove(); this.S = null; try { KujArrive.clear(); } catch (e) { } },
+  def() {
+    this.S = {};
+    return { title: 'La nuit de Kujota', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'kwave' }],
+      onComplete: () => { const D = Ch2.D; D.ph = 25; persist(); HUD.big('RUES DÉGAGÉES', 'Les pompiers passent… Mais où est El Muchacho ?', 4, '#ff8a2a'); },
+      onFail: () => { this.clear(); } };
+  },
+};
+STEPS.kwave = {
+  start(s, c) {
+    const S = KujStreets.S, K = KujArrive.S || {}; c.done = false; S.wave = 0; S.dx = []; S.wait = 1.5;
+    const c0 = ll2w(KUJ.lat, KUJ.lon), h = Math.atan2(c0.x - player.x, c0.z - player.z); S.h = h;
+    const near = (k, f) => ({ x: player.x + Math.sin(h) * f + Math.cos(h) * k, z: player.z + Math.cos(h) * f - Math.sin(h) * k });
+    const take = (q, look, k, f) => { if (q && !q.removed) return q; const p = near(k, f); return c3npc(p.x, p.z, look, h); };
+    S.jo = take(K.jo, JO_LOOK, 1.5, -1); S.vip = take(K.vip, VIPER_L(), -2, 1); S.garde = take(K.garde, VIPER_L(), -3.5, 0);
+    if (KujArrive.S) KujArrive.S = null; S.allies = [S.jo, S.vip, S.garde];
+    for (const q of S.allies) { q.vf = { cd: rnd(0.2, 0.8), key: q === S.jo ? 'josephy' : 'viper' }; q.state = 'scripted'; }
+    S.near = near; Missions.objective('Vague 1 / 3 : dégage la rue !');
+  },
+  spawn(S) {
+    const n = [4, 5, 6][S.wave], f = 22 + S.wave * 18; S.dx = [];
+    for (let i = 0; i < n; i++) { const p = S.near((i - (n - 1) / 2) * 2.4, f + (i % 2) * 2); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'fight', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 85 + S.wave * 15; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.fightTgt = i % 3 === 0 ? null : S.allies[i % S.allies.length]; S.dx.push(q); }
+    Audio.play('blip', 0.5); HUD.big('VAGUE ' + (S.wave + 1) + ' / 3', ['Les costards rouges bloquent la rue', 'Ils arrivent de partout', 'La dernière barricade'][S.wave], 2.4, '#ff2d55');
+    Subs.say([SAY(S.wave === 1 ? 'viperP' : 'josephy', [ 'Là-bas ! Ils bloquent le carrefour !', 'Encore eux ! Tenez bon !', 'La dernière ! Après, les pompiers passent !'][S.wave], { dur: 2.2 })]);
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = KujStreets.S; if (!S) return true; if (Cine.on) return false;
+    if (!S.dx.length) { if ((S.wait -= dt) <= 0) this.spawn(S); return false; }
+    const up = S.dx.filter(g => !g.removed && !g.vBeaten);
+    for (const g of S.dx) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    for (const j of S.allies) {
+      if (!j || j.removed || !up.length) continue; const tgt = up.slice().sort((a, b) => Math.hypot(a.x - j.x, a.z - j.z) - Math.hypot(b.x - j.x, b.z - j.z))[0];
+      const d = j.moveTo(tgt.x, tgt.z, 5.2, dt); if (d >= 1.15) continue; j.vx = j.vz = 0; face(j, tgt.x, tgt.z);
+      if ((j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.7, 1.05); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; tgt.damage(rnd(8, 13), j.x, j.z, 'punch', false); Audio.play('punch', 0.5); if (Math.random() < 0.12) tgt.knock(rnd(1, 1.8), (tgt.x - j.x) * 2, (tgt.z - j.z) * 2); }
+    }
+    Missions.objective('Vague ' + (S.wave + 1) + ' / 3 : ' + up.length + ' DX debout');
+    if (!up.length) { for (const g of S.dx) if (!g.removed) setTimeout(() => { if (!g.removed) g.remove(); }, 6000); S.dx = []; S.wave++; S.wait = 3; if (S.wave >= 3) return true; }
+    return false;
+  },
+};
+
 { const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
   if (D.ph === 22) {
     const left = (D.boomDay || 0) - Math.floor(gameDays), night = timeOfDay >= 22 || timeOfDay < 4;
@@ -14085,7 +14129,8 @@ const KujArrive = {
     if (left <= 0 && night && !G.set && !Missions.active && !Cutscene.active) KujBoom.fire();
     return;
   }
-  if (D.ph === 24) { const c = ll2w(KUJ.lat, KUJ.lon); Story.setObj('<b>La nuit de Kujota</b> : à suivre… (les DX bloquent les rues)', c); return; }
+  if (D.ph === 24) { const c = ll2w(KUJ.lat, KUJ.lon), d = Math.hypot(player.x - c.x, player.z - c.z); Story.setObj('<b>La nuit de Kujota</b> : dégage les rues avec les Vipers', c); if (d < 140 && !Missions.active && !Cutscene.active && !G.set && !G.inside) Missions.start(KujStreets.def()); return; }
+  if (D.ph === 25) { const c = ll2w(KUJ.lat, KUJ.lon); Story.setObj('<b>La nuit de Kujota</b> : les rues sont dégagées… à suivre (El Muchacho)', c); return; }
   if (D.ph === 23) {
     const c = ll2w(KUJ.lat, KUJ.lon), d = Math.hypot(player.x - c.x, player.z - c.z);
     Story.setObj('<b>Kujota brûle.</b> Fonce rejoindre Josephsson ! (' + Math.round(d) + ' m)', c);
@@ -14105,7 +14150,7 @@ const KujArrive = {
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph === 23) return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Josephsson</div><div class="psms"><b>Josephsson :</b> Viens. Viens vite.</div></div>`, () => { }); return _po.call(this, view); }; }
 // les missions purement « histoire » au milieu d'un arc n'affichent pas « MISSION RÉUSSIE »
 { const _c = Missions.complete; Missions.complete = function () { const A = this.active; if (A && A.def && A.def.silent) { this.cleanup(); if (A.def.id) { save.story.done[A.def.id] = true; persist(); } A.def.onComplete && A.def.onComplete(A); return; } return _c.apply(this, arguments); }; }
-Object.assign(window.__game, { KujBoom, KujGlow, KujArrive });
+Object.assign(window.__game, { KujBoom, KujGlow, KujArrive, KujStreets });
 </script>
 </body>
 </html>
