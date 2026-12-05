@@ -12367,7 +12367,7 @@ const Poker = {
     if (this.ui) { this.ui.style.display = 'block'; return; }
     const css = document.createElement('style'); css.textContent = `
 #poker #pkme{left:50%;top:auto;bottom:calc(var(--pkb,74px) + 8px);transform:translateX(-50%);padding:6px 12px;border-color:rgba(255,210,63,.55)}
-body.pk-on #hud,body.pk-on #touchui,body.pk-on #weapon,body.pk-on #crosshair{display:none!important}
+body.pk-on #hud{z-index:45!important}body.pk-on #hud>:not(#subtitle){visibility:hidden!important}body.pk-on #subtitle{bottom:34vh!important;z-index:45}body.pk-on #touchui,body.pk-on #weapon,body.pk-on #crosshair{display:none!important}
 #poker{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:system-ui;color:#fff}
 #poker .tbl{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(330px,52vh);border-radius:50%/48%;background:radial-gradient(ellipse at center,rgba(20,110,60,.55),rgba(8,50,28,.55));border:6px solid rgba(90,50,20,.75);box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #poker .seat{position:absolute;transform:translate(-50%,-50%);min-width:118px;padding:6px 8px;border-radius:12px;background:rgba(10,10,16,.82);border:2px solid rgba(255,255,255,.18);text-align:center;font-size:12px;pointer-events:none}
@@ -12518,8 +12518,8 @@ const PokerMission = {
     // le King n'a presque plus rien : son boss l'appelle en urgence (les Kings se font attaquer)
     const king = T.P[4]; if (T.hand >= 20 && king && !king.out) {
       king.out = true; king.stack = 0; king.last = 'parti (appel urgent)'; T.addLog('📱 Le King reçoit un appel… et quitte la table.');
-      Subs.say([SAY('', '<i>Le téléphone du King vibre.</i>', { dur: 1.6 }), SAY('kingP', 'Allô ? …QUOI ?! On se fait attaquer ?! Par une meuf en rose ?!', { dur: 2.8 }), SAY('kingP', 'J\'arrive ! …Gardez mes jetons, j\'ai plus le temps !', { dur: 2.4 })]);
-      const q = king.ped; if (q && q.model) { q.sitG = false; q.yOff = 0; setTimeout(() => { if (q.model) q.model.root.visible = false; }, 3500); }
+      PokerTalk.say([['', '<i>Le téléphone du King vibre. Encore. Cette fois, il décroche.</i>', 2.4], ['kingP', 'Quoi encore ?! …Attends. Répète ?', 2.2], ['kingP', 'Une meuf… en rose ? Toute seule ? Elle a rasé la planque de Crenshaw ?!', 3.2], ['kingP', 'Elle descend tous les Kings un par un… J\'arrive ! J\'ARRIVE !', 2.8], ['kingP', 'Gardez mes jetons, j\'ai plus le temps !', 2.2], ['kowal', '…Une fille en rose. Si c\'est celle que je crois, les Kings, c\'est fini.', 3.2], ['paco', 'Hein ? Tu la connais, toi ?', 1.8], ['kowal', 'Joue, gamin.', 1.6]], true);
+      PokerTalk.leave(king.ped, 4, 'out', 9500);
     }
     // l'ordre de la soirée : Paco (main 2), le Viper (main 10), le King s'en va (main 20), puis toi contre Kowalski
     if (T.hand === 1) this.vipDone = false;
@@ -12605,6 +12605,69 @@ const PokerMission = {
     const S = this.S; Room.fade(() => { Poker.stop(); for (const k of ['paco', 'cop', 'vip', 'king']) if (S[k] && !S[k].removed) S[k].remove(); player.sitG = false; player.yOff = 0; player.pin = null; PokerSet.show(false); G.set = false; this.cam = null; const d = PokerClub.door || placePos('poker') || player; player.x = d.x; player.z = d.z; player.h = (PokerClub.h || 0); player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; });
   },
 };
+// les petits dialogues pendant la partie
+const PokerTalk = {
+  say(L, force) { if (!force && (Subs.cur || (Subs.q && Subs.q.length))) return; Subs.say(L.map(([k, t, d]) => SAY(k, t, { dur: d || Math.min(3.4, 1.2 + t.length * 0.035) }))); },
+  pools: {
+    kowal: ['Tu trembles, gamin ?', 'Vingt ans dans la police. Je sens les bluffs à dix mètres.', 'Mise ou couche-toi, on n\'a pas la nuit.', 'Encore deux mains comme ça et je m\'achète un bateau.', 'Joli tapis. Dommage pour toi.'],
+    viperP: ['Ce club pue le flic.', 'Les Vipers jouent jamais petit.', 'T\'as des yeux de perdant, le nouveau.', 'Je vais te plumer, le flic. Lentement.'],
+    kingP: ['Les Kings règnent. Même aux cartes.', 'Vous jouez comme des touristes.', 'Allez, allez… j\'ai des affaires, moi.'],
+    paco: ['Regarde et apprends, le zig.', 'Ce soir, je sens la chance.', 'Hé, le flic, t\'as triché à l\'école de police aussi ?'],
+    pacoOut: ['Allez le zig, fais-le saigner !', 'Ce flic a une chance de cocu…', 'Je dis rien. Je dis rien… COUCHE-TOI !', 'Venge-moi, le zig. Venge mes sept-deux.'],
+  },
+  pick(a) { return a[Math.floor(Math.random() * a.length)]; },
+  // se lever et partir : vers le bar (Paco) ou vers la sortie (on disparaît)
+  walkers: [],
+  leave(q, seat, where, delay = 0) {
+    if (!q || !q.model || q.removed) return; const O = PokerSet.O, S = PokerSet.SEATS[seat];
+    setTimeout(() => {
+      q.sitG = false; q.yOff = 0; q.pin = null; q.state = 'scripted';
+      const pts = [{ x: O.x + S.x * 2.1, z: O.z + S.z * 2.3 }];
+      if (where === 'bar') pts.push({ x: O.x + (S.x > 0 ? 2.6 : -2.6), z: O.z - 3.4 }, { x: O.x + (S.x > 0 ? 1.6 : -1.6), z: O.z - 5.35 });
+      else pts.push({ x: O.x + (S.x > 0 ? 6 : -6), z: O.z - 1.5 }, { x: O.x + (S.x > 0 ? 7.5 : -7.5), z: O.z - 4.6 });
+      this.walkers = this.walkers.filter(w => w.q !== q); this.walkers.push({ q, pts, where, t: 0 });
+    }, delay);
+  },
+  tick(dt) {
+    for (const w of this.walkers) {
+      const q = w.q; if (!q || q.removed || !q.model) { w.done = true; continue; } w.t += dt;
+      const p = w.pts[0]; if (!p) { w.done = true; continue; }
+      const d = q.moveTo(p.x, p.z, w.where === 'bar' ? 1.6 : 2.6, dt);
+      if (d < 0.35 || w.t > 14) { w.pts.shift(); w.t = 0; if (!w.pts.length) { q.vx = q.vz = 0; w.done = true; if (w.where === 'bar') face(q, PokerSet.O.x, PokerSet.O.z); else q.model.root.visible = false; } }
+    }
+    this.walkers = this.walkers.filter(w => !w.done);
+  },
+  hand(T) {
+    const P = T.P, paco = P[1], cop = P[2], vip = P[3], king = P[4], h = T.hand, at = (ms, L, f) => setTimeout(() => { if (Poker.on) this.say(L, f); }, ms);
+    if (h === 1) return at(900, [['kowal', 'Blinds à dix-vingt. On joue propre, messieurs… enfin, moi je joue propre.', 3], ['viperP', 'Ouais, c\'est ça, le flic.', 1.6]], true);
+    if (h === 2 && !paco.out) return at(900, [['paco', 'Je le sens bien, celle-là… TAPIS !', 2]], true);
+    if (PokerMission.vipDone === false && h === 9 && !vip.out) return at(900, [['viperP', 'Le flic. Toi, tu vas sauter avant la fin de la soirée.', 2.8], ['kowal', 'On verra, petit serpent.', 1.8]]);
+    if (vip.forceAllIn && vip.forceAllIn(T) && !vip.out) return at(900, [['viperP', 'TAPIS. Allez le flic, montre ce que t\'as dans le ventre.', 2.8], ['kowal', '…Je suis.', 1.6]], true);
+    if (h === 15 && !king.out) return at(900, [['', '<i>Le téléphone du King vibre. Il raccroche sans répondre.</i>', 2.4], ['kingP', 'Pas maintenant…', 1.6]]);
+    if (h === 18 && !king.out) return at(900, [['', '<i>Le téléphone du King vibre encore. Il le retourne sur la table, nerveux.</i>', 2.6], ['paco', 'Ça a l\'air urgent, ton truc.', 1.8], ['kingP', 'Occupe-toi de tes cartes.', 1.8]]);
+    const live = P.filter(o => !o.out && !o.human);
+    if (live.length === 1 && live[0] === cop && !this.duel) { this.duel = true; return at(1200, [['kowal', 'Plus que toi et moi, gamin.', 1.8], ['kowal', 'Gagne, et je te dis ce que je sais sur ton boss. Perds… et t\'as jamais été là.', 3.4], ['paco', 'Vas-y le zig ! Fais-le parler !', 2]], true); }
+    if (h > 2 && h % 3 === 0 && Math.random() < 0.8) {
+      const who = [...live.map(o => o.key), paco.out ? 'pacoOut' : null].filter(Boolean); const k = this.pick(who);
+      at(1100, [[k === 'pacoOut' ? 'paco' : k, this.pick(this.pools[k])]]);
+    }
+  },
+  show(T, res) {
+    const P = T.P, paco = P[1], vip = P[3], me = P.find(o => o.human), at = (ms, L, f) => setTimeout(() => { if (Poker.on) this.say(L, f); }, ms);
+    const win = res.filter(r => !r.back), amt = win.reduce((a, r) => a + r.a, 0);
+    if (T.hand === 2 && paco.stack <= 0) return at(700, [['paco', 'NON ! NON NON NON !', 1.6], ['paco', 'Des AS ?! Il avait des As, ce chien ?!', 2.4], ['kowal', 'Merci pour le don, l\'ancien.', 2], ['paco', 'Cinquante-huit ans… et je me fais plumer par un ripou.', 2.8], ['paco', 'Je vais au bar. Le zig… venge-moi.', 2.2]], true);
+    if (vip.stack <= 0 && !vip.out && PokerMission.vipDone) return at(700, [['viperP', 'Des ROIS ?! Tu suivais avec des ROIS ?!', 2.4], ['kowal', 'Rentre chez toi, petit serpent.', 2], ['viperP', 'Les Vipers oublient rien, le flic. Rien.', 2.4], ['paco', '(depuis le bar) Hahaha ! Un de moins !', 2]], true);
+    if (amt < 300 || !me) return;
+    const lost = P.filter(o => !o.human && !o.out && !o.folded && o.cards.length && !win.some(r => r.w.includes(o)));
+    if (win.some(r => r.w.includes(me)) && lost.length) {
+      const o = this.pick(lost), L = { kowal: ['Profite, gamin. Ça va pas durer.', 'Hm. Bien joué. Pour cette fois.'], viperP: ['Sale chance !', 'Tu l\'as touchée à la river, avoue !'], kingP: ['Hmpf. Coup de bol.', 'Le roi te laisse celle-là.'], paco: ['C\'est MON zig, ça !'] }[o.key];
+      if (L) at(800, [[o.key, this.pick(L)], ...(paco.out ? [['paco', this.pick(['OUAIS ! C\'est mon zig, ça !', 'Hahaha, regarde sa tête !'])]] : [])]);
+    } else if (!me.folded && me.cards.length) {
+      const w = win[0] && win[0].w[0]; const L = w && { kowal: ['Merci, gamin.', 'Faut pas jouer contre la police.'], viperP: ['Hahaha ! Rentre chez ta mère !'], kingP: ['Le roi ramasse.'], paco: ['Désolé le zig… c\'est le jeu.'] }[w.key];
+      if (L) at(800, [[w.key, this.pick(L)]]);
+    }
+  },
+};
 // la partie elle-même (on rejoue tant que tu n'as pas gagné)
 STEPS.pokerGame = {
   start(s, c) {
@@ -12612,11 +12675,11 @@ STEPS.pokerGame = {
     const go = () => Poker.start(PokerMission.table(), {
       title: 'Bats-les tous', rig: T => PokerMission.rig(T), retryText: 'Paco te repasse 500 $ : on rejoue',
       loseText: 'Kowalski ramasse tes jetons. Paco grogne… et ressort 500 $.',
-      onHand: T => { if (T.hand === 2 && !T.P[1].out) setTimeout(() => Subs.say([SAY('paco', 'Je le sens bien, celle-là… TAPIS !', { dur: 2 })]), 900); },
-      onShow: (T, res) => { if (T.hand === 2) { const paco = T.P[1]; if (!res.some(r => r.w.includes(paco))) setTimeout(() => Subs.say([SAY('paco', '…Bon. Ça a cassé.', { dur: 1.8 }), SAY('paco', 'À toi de jouer, le zig. Moi, je regarde.', { dur: 2.2 })]), 600); } },
-      onBust: p => { if (p.ped && p.ped !== player && !p.human) { p.ped.sitG = false; p.ped.yOff = 0; } },
+      onHand: T => { if (T.hand === 1) PokerTalk.duel = false; PokerTalk.hand(T); },
+      onShow: (T, res) => PokerTalk.show(T, res),
+      onBust: p => { if (p.ped && p.ped !== player && !p.human) { const i = Poker.P.indexOf(p); if (p.key === 'paco') PokerTalk.leave(p.ped, i, 'bar', 4500); else if (p.key === 'viperP') PokerTalk.leave(p.ped, i, 'out', 2000); else { p.ped.sitG = false; p.ped.yOff = 0; } } },
       onWin: () => { Audio.play('pass'); },
-      onDone: win => { if (win) { Poker.stop(); c.won = true; G.freeze = true; for (const k of ['paco', 'cop', 'vip', 'king']) if (S[k] && !S[k].removed) { PokerSet.sit(S[k], { paco: 1, cop: 2, vip: 3, king: 4 }[k]); } } else { Poker.log = []; go(); } },
+      onDone: win => { if (win) { Poker.stop(); PokerTalk.walkers = []; c.won = true; G.freeze = true; for (const k of ['paco', 'cop', 'vip', 'king']) if (S[k] && !S[k].removed) { PokerSet.sit(S[k], { paco: 1, cop: 2, vip: 3, king: 4 }[k]); } } else { Poker.log = []; PokerTalk.walkers = []; for (const k of ['paco', 'cop', 'vip', 'king']) if (S[k] && !S[k].removed) { if (S[k].model) S[k].model.root.visible = true; PokerSet.sit(S[k], { paco: 1, cop: 2, vip: 3, king: 4 }[k]); } go(); } },
       onQuit: () => { Missions.fail('Tu as quitté la table.'); },
     });
     // l'ex-flic paie le tapis de Paco à la main 2
@@ -12657,8 +12720,37 @@ const FreePoker = {
   leave() { const S = this.S || {}; Room.fade(() => { Poker.stop(); for (const q of S.q || []) if (!q.removed) q.remove(); player.sitG = false; player.yOff = 0; player.pin = null; PokerSet.show(false); G.set = false; G.freeze = false; PokerMission.cam = null; const d = PokerClub.door || player; player.x = d.x; player.z = d.z; player.h = PokerClub.h || 0; Cam.init = false; }); },
 };
 
+// ---------- après le poker : Paco t'attend devant chez toi ----------
+const PacoHome = {
+  q: null,
+  clear() { if (this.q && !this.q.removed) this.q.remove(); this.q = null; },
+  loop(D) {
+    const H = homeDoor(); if (!H) { Story.setObj('Rentre chez toi'); return; }
+    Story.setObj('Rentre <b>chez toi</b> : Paco t\'attend devant la porte', H);
+    if (G.inside || G.set) return;
+    const far = Math.hypot(player.x - H.x, player.z - H.z);
+    if (far > 140) { this.clear(); return; }
+    if (!this.q || this.q.removed) { const a = (H.h || 0) + 0.9; this.q = c3npc(H.x + Math.sin(a) * 2.2, H.z + Math.cos(a) * 2.2, PACO_L, 0); this.q.keep = true; }
+    const q = this.q; if (far > 5) face(q, player.x, player.z);
+    if (far < 3.6 && !player.vehicle && !Missions.active && !Wanted.stars) { player.vx = player.vz = 0; Missions.start(this.def()); }
+  },
+  def() {
+    const q = this.q;
+    return { title: 'Paco', kind: 'story', lock: true, noCrime: true, steps: [
+      { type: 'fn', fn: () => { player.anim = null; player.lock = null; face(q, player.x, player.z); face(player, q.x, q.z); } },
+      { type: 'c3cine', beats: () => [
+        { shot: () => C3.two(q, player, { d: 2.4 }), min: 1, lines: [SAY('paco', 'Le zig ! Je t\'attendais.'), SAY('paco', 'J\'ai pas fermé l\'œil. Ce que Kowalski a balancé…')] },
+        { shot: () => C3.on(q, { d: 1.6, side: -0.35 }), min: 1, lines: [SAY('paco', 'Kaimaxus qui fait buter son propre fils. Morau qui protégeait le gamin. Hill Tim dans sa poche…'), SAY('paco', 'Cinquante-huit piges, et je savais rien de tout ça.')] },
+        { shot: () => C3.on(q, { d: 1.5, side: 0.35 }), min: 1, lines: [SAY('paco', 'J\'ai donné rendez-vous aux autres au parking, ce soir.'), SAY('paco', 'On va leur expliquer les infos. Guido doit savoir. Thorfun, Raphasson, Josephsson… tout le monde.')] },
+        { shot: () => C3.two(player, q, { d: 2.3, sg: -1 }), min: 1, lines: [SAY('heros', 'Ce soir. J\'y serai.')] },
+        { shot: () => C3.on(q, { d: 1.8, side: -0.3 }), min: 2, lines: [SAY('paco', 'Repose-toi un peu. Ça va secouer.', { dur: 2.2 })] },
+      ] },
+    ], onComplete: () => { Ch2.D.ph = 10; persist(); const z = this.q; if (z && !z.removed) { const H = homeDoor(); let t = 0; const iv = setInterval(() => { t += 0.05; if (!z || z.removed || t > 6) { clearInterval(iv); this.clear(); return; } z.moveTo(z.x + (z.x - H.x) * 2, z.z + (z.z - H.z) * 2, 1.8, 0.05); }, 50); } setTimeout(() => HUD.big('CE SOIR', 'RDV avec la bande au parking Cristiano (après 20 h)', 4.5, '#ff2d55'), 1200); },
+      onFail: () => { } };
+  },
+};
 // ---------- branchements ----------
-{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => PokerClub.update(dt), () => PokerClub.tick(), () => Poker.update(dt)]) try { f(); } catch (e) { if (!Poker.err) { Poker.err = true; console.error('poker', e); } } }; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); for (const f of [() => PokerClub.update(dt), () => PokerClub.tick(), () => Poker.update(dt), () => PokerTalk.tick(dt)]) try { f(); } catch (e) { if (!Poker.err) { Poker.err = true; console.error('poker', e); } } }; }
 // l'histoire : après la nuit qui suit le Gouffre, Guido envoie Paco
 { const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
   if (D.ph === 7) { D.w7 = (D.w7 || 0) + dt; Story.setObj('Guido t\'enverra une mission…'); if (D.w7 > 25) { D.ph = 8; persist(); Phone.text('Guido', 'Paco a un plan. Il t\'attend au Royal Club (poker), à Main Street. Viens le soir.'); setTimeout(() => notify('📱 Guido : Paco t\'attend au Royal Club', '#ff2d55'), 1500); } return; }
@@ -12668,7 +12760,14 @@ const FreePoker = {
     if (eve && PokerClub.door && PokerClub.near(5) && !player.vehicle && !Wanted.stars) { player.vx = player.vz = 0; Missions.start(PokerMission.defs()); }
     return;
   }
-  if (D.ph >= 9) { Story.setObj('À suivre…'); return; }
+  if (D.ph === 9) { PacoHome.loop(D); return; }
+  if (D.ph === 10) {
+    PacoHome.clear(); const p = placePos('cristiano'), night = timeOfDay >= 20 || timeOfDay < 5;
+    Story.setObj(night ? '<b>RDV avec la bande</b> au parking Cristiano<br><small style="opacity:.8">Paco va leur expliquer ce que Kowalski a dit</small>' : 'RDV <b>ce soir</b> (après 20 h) au parking Cristiano avec la bande', p);
+    if (night && p && !player.vehicle && Math.hypot(player.x - p.x, player.z - p.z) < 8 && !this.c10) { this.c10 = true; HUD.big('À SUIVRE…', 'La bande t\'attend… la suite arrive bientôt', 4, '#ffd23f'); }
+    return;
+  }
+  if (D.ph > 10) { Story.setObj('À suivre…'); return; }
   return _gl(dt, D);
 }; }
 { const _nb = nearbyInteraction; nearbyInteraction = function () {
@@ -12681,7 +12780,7 @@ const FreePoker = {
   return _nb();
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { if (view === 'dx' && Ch2.D.ph >= 7 && Ch2.D.ph <= 8) { const D = Ch2.D; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Guido</div><div class="psms"><b>Guido :</b> ${D.ph === 7 ? 'Rentre dormir. Je t\'envoie une mission si j\'ai besoin de toi.' : 'Paco a un plan. Il t\'attend au Royal Club (poker), le soir.'}</div>${D.ph === 8 ? '<button class="prow" data-a="gps">📍 GPS : Royal Club</button>' : ''}<button class="prow" data-a="home">← Accueil</button></div>`, a => { if (a === 'home') return _po.call(Phone, 'home'); if (a === 'gps') { const p = PokerClub.door || ll2w(PLACES.poker.lat, PLACES.poker.lon); HUD.waypoint = { x: p.x, z: p.z }; HUD.gps = { x: p.x, z: p.z }; HUD.routeT = 0; HUD.routeKey = ''; closePanel(); } }); } return _po.call(this, view); }; }
-Object.assign(window.__game, { Poker, PK, PokerSet, PokerClub, PokerMission, FreePoker });
+Object.assign(window.__game, { Poker, PK, PokerSet, PokerClub, PokerMission, FreePoker, PacoHome, PokerTalk });
 
 // le joueur assis sur une chaise (pas par terre)
 { const _sp = syncPlayerModel; syncPlayerModel = function (dt, st) { _sp(dt, st); if (player.yOff && player.model) player.model.root.position.y += player.yOff; }; }
