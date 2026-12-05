@@ -12342,7 +12342,7 @@ const Poker = {
     for (const d of el.querySelectorAll('.seat[data-i]')) {
       const p = this.P[+d.dataset.i]; if (!p || p.human) continue; const q = p.ped; if (!q || !q.model || !q.model.root) continue;
       const r = q.model.root.position; v.set(r.x, r.y + 1.45, r.z); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); v.project(camera);
-      if (v.z > 1) continue; const x = Math.max(9, Math.min(91, (v.x + 1) * 50)), y = Math.max(24, Math.min(72, (1 - v.y) * 50));
+      if (v.z > 1) continue; const x = Math.max(9, Math.min(91, (v.x + 1) * 50)), vh = window.innerHeight || 700, y = Math.max((d.offsetHeight + 34) / vh * 100, Math.min(72, (1 - v.y) * 50));
       d.style.left = x + '%'; d.style.top = y + '%'; d.style.transform = 'translate(-50%,-100%)';
     }
   },
@@ -12378,7 +12378,7 @@ body.pk-on #hud,body.pk-on #touchui,body.pk-on #weapon,body.pk-on #crosshair{dis
 #poker .big .cd{width:46px;height:64px;font-size:18px}
 #poker .mid{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center}
 #poker .pot{font:900 18px system-ui;color:#ffd23f;text-shadow:0 2px 4px #000;margin-top:6px}
-#poker .bar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;padding:10px 12px;border-radius:14px;background:rgba(8,8,14,.85);width:min(760px,96vw)}
+#poker .bar{height:auto;overflow:visible;flex:none;border:0;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;padding:10px 12px;border-radius:14px;background:rgba(8,8,14,.85);width:min(760px,96vw)}
 #poker .bar button{pointer-events:auto;padding:10px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:#1d2330;color:#fff;font:800 14px system-ui;cursor:pointer}
 #poker .bar button:hover{background:#2b3446}#poker .bar button.f{background:#5a1a1a}#poker .bar button.ai{background:#7a5a00}
 #poker .bar input{width:150px}
