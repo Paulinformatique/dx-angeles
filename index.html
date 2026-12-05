@@ -14869,8 +14869,8 @@ const RaphTaxi = {
       for (const o of [...vehicles]) if (o !== player.vehicle && !(o.driver && o.driver !== player) && Math.hypot(o.x - sp.x, o.z - sp.z) < 18) try { o.remove(); } catch (e) { }
       S.v = new Vehicle('compact', sp.x + rx * (w2 - 1.1), sp.z + rz * (w2 - 1.1), h, { kind: 'parked', color: '#f2c200' }); S.v.keep = true; S.v.locked = true; try { S.v.setColor('#f2c200'); } catch (e) { }
       const cb = (f, o) => ({ x: sp.x + rx * (w2 + o) + Math.sin(h) * f, z: sp.z + rz * (w2 + o) + Math.cos(h) * f });
-      const dp = cb(-1.4, 1.3); const r0 = cb(-10, 1.5); S.raph = c3npc(r0.x, r0.z, RAPH_L, h); S.raphTo = dp; S.rx = rx; S.rz = rz;
-      const pp = cb(11, 1.5); S.pink = c3npc(pp.x, pp.z, PINK_LOOK, h + Math.PI); S.pinkTo = cb(0.3, 1.3); S.h = h; S.dp = dp; S.cb = cb;
+      const dp = cb(3.6, 1.3); const r0 = cb(-8, 1.5); S.raph = c3npc(r0.x, r0.z, RAPH_L, h); S.raphTo = dp; S.rx = rx; S.rz = rz;
+      const pp = cb(16, 1.5); S.pink = c3npc(pp.x, pp.z, PINK_LOOK, h + Math.PI); S.pinkTo = cb(5.3, 1.3); S.h = h; S.dp = dp; S.cb = cb;
       player.vx = player.vz = 0; if (player.vehicle) { player.vehicle.vx = player.vehicle.vz = 0; }
     };
     const wide = () => { const p = S.dp, a = S.cb(-13, 0.3), b = S.cb(-11, 0.2); return { from: [a.x, 4.2, a.z], to: [b.x, 3.8, b.z], look: [p.x, 1.1, p.z], dur: 99 }; };
@@ -14881,8 +14881,8 @@ const RaphTaxi = {
         { shot: () => on(S.raph, { side: 0.35 }), min: 1, tick: walk, act: () => { if (S.raphTo) { S.raph.x = S.raphTo.x; S.raph.z = S.raphTo.z; S.raphTo = null; } face(S.raph, S.pink.x, S.pink.z); }, lines: [L('raph', 'Encore une nuit calme. Trop calme…')] },
         { shot: () => C3.over(S.raph, S.pink, { side: 0.55, h: 1.75 }), min: 2.6, tick: walk, lines: [L('', '<i>Une femme s\'approche. Cheveux roses. Une longue housse dans le dos.</i>', { dur: 2.6 })] },
         { shot: () => C3.over(S.raph, S.pink, { side: 0.5, h: 1.72 }), min: 1, act: () => { if (S.pinkTo) { S.pink.x = S.pinkTo.x; S.pink.z = S.pinkTo.z; S.pinkTo = null; } face(S.pink, S.raph.x, S.raph.z); face(S.raph, S.pink.x, S.pink.z); }, lines: [L('pink', 'Taxi ? T\'es libre, beau gosse ?')] },
-        { shot: () => C3.over(S.pink, S.raph, { side: -0.5, h: 1.72 }), min: 1, lines: [L('raph', 'Toujours libre pour une jolie cliente. On va où ?')] },
-        { shot: () => C3.over(S.raph, S.pink, { side: -0.5, h: 1.72 }), min: 1, lines: [L('pink', 'Vers le port. Et prends ton temps…'), L('pink', 'Hihihi. J\'adore les balades de nuit.')] },
+        { shot: () => C3.two(S.raph, S.pink, { d: 2.6, sg: 1, h: 1.6, lh: 1.5 }), min: 1, lines: [L('raph', 'Toujours libre pour une jolie cliente. On va où ?')] },
+        { shot: () => C3.two(S.raph, S.pink, { d: 3.2, sg: 1, h: 1.9, lh: 1.4 }), min: 1, lines: [L('pink', 'Vers le port. Et prends ton temps…'), L('pink', 'Hihihi. J\'adore les balades de nuit.')] },
         { shot: wide, min: 3, act: () => { S.pink.model.root.visible = false; S.raph.model.root.visible = false; Audio.play('door', 0.6); setTimeout(() => Audio.play('door', 0.6), 500); }, lines: [L('', '<i>Les portières claquent. Le taxi s\'éloigne dans la nuit.</i>', { dur: 2.8 })] },
       ] }],
       onComplete: () => {
@@ -14928,7 +14928,7 @@ const PinkBoss = {
     const near = (r, k) => kujAround({ x: v.x + Math.sin(a + k) * r, z: v.z + Math.cos(a + k) * r }, 0);
     const pp = kujAround({ x: (P.x + player.x) / 2, z: (P.z + player.z) / 2 }, 0);
     S.pink = c3npc(pp.x, pp.z, PINK_LOOK, a + Math.PI); face(S.pink, player.x, player.z);
-    const rp = near(2.2, 1.4); S.raph = c3npc(rp.x, rp.z, RAPH_L, 0); S.raph.state = 'knocked'; S.raph.knockT = 9999; S.raph.sitUp = true;
+    const rp = near(2.2, 1.4); S.raph = c3npc(rp.x, rp.z, RAPH_L, 0); face(S.raph, player.x, player.z); S.raph.state = 'knocked'; S.raph.knockT = 9999; S.raph.sitUp = true;
     S.dx = []; for (let i = 0; i < 2; i++) { const p = near(3 + i, -1.2 - i * 0.7); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 80; q.dmgK = 0.7; q.noKill = true; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); }
     const jp = MuchBoss.seen(9, 14, a + Math.PI * 0.6) || kujAround({ x: player.x - Math.sin(a) * 9, z: player.z - Math.cos(a) * 9 }, 0); S.jo = c3npc(jp.x, jp.z, JO_LOOK, 0); S.jo.ally = true; S.jo.nav = true; S.jo.vf = { cd: 0.5 }; S.joTo = kujAround({ x: player.x + Math.cos(a) * 1.6, z: player.z - Math.sin(a) * 1.6 }, 0);
   },
@@ -14951,7 +14951,7 @@ const PinkBoss = {
     return [
       { shot: () => { MuchBoss.bar(false); for (const g of S.dx) if (!g.removed) { g.state = 'knocked'; g.knockT = 9999; } P.state = 'scripted'; P.vx = P.vz = 0; J.vx = J.vz = 0; face(P, J.x, J.z); face(J, P.x, P.z); S.gun = propIn(P, 'gun'); return C3.over(J, P, { side: 0.7, h: 1.8, lh: 1.4 }); }, min: 1, lines: [L('', '<i>Pink recule en titubant. Elle rigole encore. De sa main libre, elle sort un flingue.</i>', { dur: 3 }), L('pink', 'Ha… haha… Vous êtes marrants, vous deux.')] },
       { shot: () => { const dx = J.x - P.x, dz = J.z - P.z, l = Math.hypot(dx, dz) || 1; return { from: [P.x - dx / l * 0.9 + dz / l * 0.45, 1.75, P.z - dz / l * 0.9 - dx / l * 0.45], to: [P.x - dx / l * 0.7 + dz / l * 0.4, 1.72, P.z - dz / l * 0.7 - dx / l * 0.4], look: [J.x, 1.4, J.z], dur: 99 }; }, min: 1, lines: [L('pink', 'Toi, le grand. Bye bye.')] },
-      { shot: () => { R.state = 'scripted'; R.sitUp = false; R.knockT = 0; S.push = true; return C3.two(J, R, { d: 3.6, h: 1.6, lh: 1.2 }); }, min: 1.6, tick: (dt) => { if (S.push) { const d = R.moveTo(J.x, J.z, 7, dt); if (d < 0.9) { S.push = false; R.vx = R.vz = 0; J.knock(2.5, (J.x - R.x) * 4, (J.z - R.z) * 4); } } }, lines: [L('raph', 'JO !', { dur: 1.2 })] },
+      { shot: () => { R.state = 'scripted'; R.sitUp = false; R.knockT = 0; S.push = true; return C3.over(P, J, { side: -0.7, h: 2.0, lh: 1.1 }); }, min: 1.6, tick: (dt) => { if (S.push) { const d = R.moveTo(J.x, J.z, 7, dt); if (d < 0.9) { S.push = false; R.vx = R.vz = 0; J.knock(2.5, (J.x - R.x) * 4, (J.z - R.z) * 4); } } }, lines: [L('raph', 'JO !', { dur: 1.2 })] },
       { shot: () => C3.over(P, J, { side: 0.6, h: 1.7, lh: 1.1 }), min: 2.2, act: () => { S.push = false; Audio.play('shot', 1); setTimeout(() => Audio.play('shot', 0.4), 90); try { Particles.flash(P.x + Math.sin(P.h) * 0.6, GROUND_Y + 1.4, P.z + Math.cos(P.h) * 0.6); } catch (e) { } Cam.shake = Math.max(Cam.shake || 0, 0.8); R.knock(9999, 0, 0); R.postFx = () => { const m = R.model.root; m.rotation.order = 'YXZ'; m.rotation.x = -Math.PI / 2; m.position.y = GROUND_Y + 0.16; }; }, lines: [L('', '<i>BANG.</i>', { dur: 1.6 })] },
       { shot: () => C3.on(R, { d: 1.6, side: 0.4, h: 0.9, lh: 0.25 }), min: 2.4, act: () => { J.state = 'scripted'; J.knockT = 0; const p = { x: R.x + 0.7, z: R.z + 0.4 }; J.x = p.x; J.z = p.z; J.sitG = true; J.state = 'knocked'; J.knockT = 9999; J.sitUp = true; face(J, R.x, R.z); }, lines: [L('', '<i>Raphasson s\'est jeté devant son frère. La balle était pour Jo.</i>', { dur: 2.8 })] },
       { shot: () => C3.on(J, { d: 1.3, side: -0.35, h: 1.0, lh: 0.8 }), min: 1, lines: [L('josephy', 'Raph… Raph, non… Regarde-moi. REGARDE-MOI !')] },
@@ -14959,7 +14959,7 @@ const PinkBoss = {
       { shot: () => ({ from: [J.x + 2.2, 1.6, J.z + 2.2], to: [J.x + 3.4, 2.4, J.z + 3.4], look: [J.x, 1.0, J.z], dur: 99 }), min: 4.2, act: () => this.scream(), lines: [L('josephy', '<b style="font-size:1.5em;letter-spacing:2px">RAPHASSSSSSOONNNNN !!</b>', { dur: 4.2 })] },
       { shot: () => ({ from: [J.x, 3, J.z], to: [J.x + 8, 160, J.z + 8], look: [J.x, 0, J.z], dur: 99 }), min: 4.4, lines: [L('', '<i>Le cri traverse Venice, Kujota, Santa Monica. Toute la ville l\'entend. Plus fort que le coup de feu.</i>', { dur: 4.2 })] },
       { shot: () => on(P, { side: -0.4, d: 2.2 }), min: 1, act: () => { P.state = 'scripted'; S.flee = kujAround({ x: P.x + Math.sin(P.h + Math.PI) * 14, z: P.z + Math.cos(P.h + Math.PI) * 14 }, 0); }, tick: (dt) => { }, lines: [L('pink', 'HAHAHAHAHA ! Oups ! Le mauvais jumeau !'), L('pink', 'Allez, à la prochaine… LE jumeau ! Hihihi !')] },
-      { shot: () => C3.two(J, P, { d: 5, h: 2, lh: 1.2 }), min: 2.6, tick: (dt) => { if (S.flee && !P.removed) { const d = P.moveTo(S.flee.x, S.flee.z, 6.5, dt); if (d < 1) { P.model.root.visible = false; S.flee = null; } } }, lines: [L('', '<i>Elle s\'enfuit dans la nuit, en riant.</i>', { dur: 2.4 })] },
+      { shot: () => C3.over(J, P, { side: 0.6, h: 1.9, lh: 1.3 }), min: 2.6, tick: (dt) => { if (S.flee && !P.removed) { const d = P.moveTo(S.flee.x, S.flee.z, 6.5, dt); if (d < 1) { P.model.root.visible = false; S.flee = null; } } }, lines: [L('', '<i>Elle s\'enfuit dans la nuit, en riant.</i>', { dur: 2.4 })] },
       { shot: () => C3.on(J, { d: 1.4, side: 0.35, h: 1.0, lh: 0.85 }), min: 1, act: () => { if (!P.removed) P.model.root.visible = false; }, lines: [L('josephy', 'Je te retrouverai, Pink.'), L('josephy', 'Même si je dois retourner toute la ville. Je te retrouverai.', { dur: 3.4 })] },
     ];
   },
