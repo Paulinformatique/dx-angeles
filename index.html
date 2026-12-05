@@ -11150,7 +11150,7 @@ Object.assign(STORY.characters, {
   morau: { name: 'Morau', color: '#e63946' },
   hill: { name: 'Hill Tim', color: '#d4a64a' },
   risotto: { name: 'Risotto', color: '#a9a9c8', hidden: true },
-  dxm: { name: 'Costard noir', color: '#ff2d55' },
+  dxm: { name: 'Costard rouge', color: '#ff2d55' },
   maton: { name: 'Un maton', color: '#7fb2ff' },
 });
 // nouveaux skins : Morau (ninja), Hill Tim (policier → aussi les matons), Risotto
@@ -11160,7 +11160,28 @@ const MORAU_LOOK = { skin3d: 'morau', female: false, shirt: '#15161a', pants: '#
 const HILL_LOOK = { skin3d: 'cowboy', female: false, shirt: '#6b4a2a', pants: '#3a2a1c', hairStyle: 'hat' };
 const RISOTTO_LOOK = { skin3d: 'risotto', female: false, shirt: '#1a1a1a', pants: '#dddddd', hairStyle: 'long', hair: '#e8e8e8' };
 const MATON_LOOK = () => ({ skin3d: 'hill', female: false, shirt: '#1d2a4a', pants: '#14182a', hairStyle: pick(['short', 'bald', 'cap']), capColor: '#14182a' });
-const DXM_LOOK = () => ({ skin3d: 'gang', female: false, shirt: '#b3122a', pants: '#1a0508', hairStyle: 'hat', tint: '#c4102c', tintK: 0.62 });
+const DXM_LOOK = () => ({ skin3d: 'gang', female: false, shirt: '#b3122a', pants: '#1a0508', hairStyle: 'hat' });
+// costards rouges DX : on repeint la texture du costume (gris → rouge), la peau et la chemise ne bougent pas
+const RedSuit = {
+  cache: new Map(),
+  tex(src) {
+    if (this.cache.has(src)) return this.cache.get(src);
+    const img = src.image; if (!img || !img.width) return null;
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const D = g.getImageData(0, 0, cv.width, cv.height), a = D.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const r = a[i] / 255, gg = a[i + 1] / 255, b = a[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx > 0 ? (mx - mn) / mx : 0, l = (r + gg + b) / 3;
+      if (sat < 0.2 && l > 0.06 && l < 0.82) { a[i] = Math.min(255, (0.1 + l * 1.25) * 255); a[i + 1] = l * 0.16 * 255; a[i + 2] = l * 0.2 * 255; }
+    }
+    g.putImageData(D, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.flipY = src.flipY; t.colorSpace = src.colorSpace; t.wrapS = src.wrapS; t.wrapT = src.wrapT; t.needsUpdate = true;
+    this.cache.set(src, t); return t;
+  },
+  apply(q) {
+    const go = () => { try { q.model.root.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && o.material && o.material.map && !o.material._red) { const t = this.tex(o.material.map); if (!t) return; o.material = o.material.clone(); o.material.map = t; o.material._red = true; o.material.needsUpdate = true; } }); } catch (e) { } };
+    go(); let n = 0; const iv = setInterval(() => { if (q.removed || ++n > 40) clearInterval(iv); else go(); }, 250);
+  },
+};
 const PACO_L = { skin3d: 'joseph', female: false, shirt: '#f4d35e', pants: '#6b5b4b', hairStyle: 'hat', beard: true };
 const RAPH_L = { skin3d: 'raph', female: false, shirt: '#ffd23f', pants: '#f2f2f2', hairStyle: 'short' };
 const THOR_L = { skin3d: 'thor', female: false, shirt: '#7a1f1f', pants: '#333333', hairStyle: 'short' };
@@ -11509,7 +11530,7 @@ const Raid = {
     if (ph === 'L1') { for (const [x, z] of [[-1.5, 8], [1.6, 5], [0, 0], [-1.8, -5], [1.7, -8.5], [0, -13], [-1, -16]]) E(1, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.7 }); E(1, 1.5, -15, MATON_LOOK(), { hp: 50, dmgK: 0.5, gun: 1 }); }
     if (ph === 'L2') { for (const [x, z] of [[-1.6, 10], [1.6, 9], [0, 4], [-1.8, -1], [1.8, -1.5], [0, -6], [-1.5, -12], [1.5, -12.5]]) E(2, x, z, MATON_LOOK(), { hp: 80, dmgK: 0.9 }); for (const [x, z] of [[-2, -16], [2, -16]]) E(2, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.6, gun: 1 }); }
     if (ph === 'L3') { for (const [x, z] of [[-4, 6], [4, 6], [-6, -2], [6, -2], [-3, -6.5], [3, -6.5]]) E(3, x, z, Object.assign(MATON_LOOK(), { hairStyle: 'bald' }), { hp: 125, dmgK: 1.1, scale: 1.16 }); for (const [x, z] of [[-8, -8], [8, -8]]) E(3, x, z, MATON_LOOK(), { hp: 60, dmgK: 0.7, gun: 1 }); }
-    if (ph === 'L4') for (const [x, z, gn] of [[-2.5, -3], [2.5, -3], [-1.2, -7.5, 1], [1.2, -7.5, 1]]) E(4, x, z, DXM_LOOK(), { hp: 200, dmgK: 1.25, scale: 1.1, gun: gn });
+    if (ph === 'L4') for (const [x, z, gn] of [[-2.5, -3], [2.5, -3], [-1.2, -7.5, 1], [1.2, -7.5, 1]]) { const q = E(4, x, z, DXM_LOOK(), { hp: 200, dmgK: 1.25, scale: 1.1, gun: gn }); if (q) RedSuit.apply(q); }
     if (ph === 'up2') for (const [x, z] of [[0, 15], [1.4, 13.5]]) E(2, x, z, MATON_LOOK(), { hp: 55, dmgK: 0.7 });
     if (ph === 'up1') for (const [x, z] of [[-1, 15], [1.2, 14]]) E(1, x, z, MATON_LOOK(), { hp: 55, dmgK: 0.7 });
     this.vis();
