@@ -14233,10 +14233,21 @@ const MuchBoss = {
     else KujStreets.S = { jo: S.jo, vip: S.vip, garde: S.garde, allies: [S.jo, S.vip, S.garde], dx: [] };
     S.allies = [S.jo, S.vip, S.garde]; for (const q of S.allies) { q.state = 'scripted'; q.nav = true; q.vf = { cd: rnd(0.2, 0.8) }; }
   },
+  // un point dehors, que le joueur voit (jamais dans un immeuble ni derrière un mur)
+  ok(x, z) { return isLand(x, z) && !collideCircle({ x, z }, 0.55, true) && !(House.insideBuilding && House.insideBuilding(x, z)) && los(player.x, player.z, x, z); },
+  seen(r0, r1, h0) {
+    for (let k = 0; k < 24; k++) { const a = h0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.27; for (let r = r1; r >= r0; r -= 1.5) { const x = player.x + Math.sin(a) * r, z = player.z + Math.cos(a) * r; if (this.ok(x, z)) return { x, z }; } }
+    const w = kujSpot(r0, r1 + 6); return w && this.ok(w.x, w.z) ? w : null;
+  },
+  // coincé derrière un bâtiment ? on le ramène là où tu le vois
+  unstick(q, far, dt, r0, r1) {
+    if (!q || q.removed) return; const d = Math.hypot(q.x - player.x, q.z - player.z), vis = d < 4 || los(q.x, q.z, player.x, player.z);
+    q._st = (!vis && d > far) || (House.insideBuilding && House.insideBuilding(q.x, q.z)) ? (q._st || 0) + dt : 0;
+    if (q._st > 2.5) { const p = this.seen(r0, r1, Math.atan2(q.x - player.x, q.z - player.z)); if (p) { q.x = p.x; q.z = p.z; q.vx = q.vz = 0; q._nv = null; if (q.model && q.model.root) { q.model.root.position.x = p.x; q.model.root.position.z = p.z; } } q._st = 0; }
+  },
   spawnBoss() {
     const S = this.S, c0 = ll2w(KUJ.lat, KUJ.lon), h = Math.atan2(c0.x - player.x, c0.z - player.z), want = 13;
-    const tx = player.x + Math.sin(h) * want, tz = player.z + Math.cos(h) * want, f = losFrac(player.x, player.z, tx, tz), dd = Math.max(6, want * f - 1.2);
-    const p = kujAround({ x: player.x + Math.sin(h) * dd, z: player.z + Math.cos(h) * dd }, 0);
+    const p = this.seen(7, want, h) || { x: player.x + Math.sin(h) * 4, z: player.z + Math.cos(h) * 4 };
     const B = new Ped(p.x, p.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, CHEF_LOOK) });
     B.keep = true; B.hp = B.hp0 = 1150; B.noKill = true; B.nav = true; B.bossFoe = true; B.h = h + Math.PI; B.getUp = function () { this.state = 'scripted'; };
     B.knock = function (t, vx = 0, vz = 0) { this.x += vx * 0.06; this.z += vz * 0.06; this.flinchT = 0.12; }; // trop lourd pour tomber
@@ -14306,7 +14317,7 @@ STEPS.kboss = {
   start(s, c) {
     const S = MuchBoss.S, B = S.B; S.fight = true; S.mode = 'walk'; S.t = 0; S.cd = 1.2; S.special = 4.5; S.phase = 1; S.hitCd = 0;
     B.state = 'scripted'; MuchBoss.setBar(1); HUD.big('EL MUCHACHO', 'Esquive ses charges (Espace) · Frappe-le quand il est sonné', 3.2, '#ff2d55');
-    Missions.objective('Bats <b>El Muchacho</b> !');
+    Missions.objective('Bats El Muchacho !');
   },
   guards(S, n) {
     const C0 = kujSpot(9, 18) || { x: S.B.x, z: S.B.z };
@@ -14338,6 +14349,7 @@ STEPS.kboss = {
       if (S.mode === 'stun' && Math.hypot(j.x - B.x, j.z - B.z) < 1.5 && (j.vf.cd -= dt) <= 0) { j.vf.cd = rnd(0.6, 0.9); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; face(j, B.x, B.z); B.hp = Math.max(2, B.hp - rnd(6, 10)); Audio.play('punch', 0.5); }
     }
     if (Subs.idle && Math.random() < dt * 0.06) Subs.say([SAY(Math.random() < 0.5 ? 'josephy' : 'viperP', pick(['Esquive ses charges !', 'Quand il se plante dans un mur, on le défonce !', 'Il fatigue ! Continue !', 'Attention, il va sauter !']), { dur: 1.8 })]);
+    MuchBoss.unstick(B, 6, dt, 6, 11); for (const j of S.allies) MuchBoss.unstick(j, 12, dt, 3, 8); for (const g of up) MuchBoss.unstick(g, 12, dt, 6, 12);
     // le boss
     B.state = 'scripted'; S.t += dt; S.cd -= dt; S.special -= dt; const sp = rage ? 4.7 : 3.7;
     const ground = (m, x, z) => { m.position.set(x, GROUND_Y + 0.06, z); };
@@ -14366,7 +14378,7 @@ STEPS.kboss = {
       if (S.t > T) { B.yOff = 0; scene.remove(S.ring); S.ring = null; Audio.play('explosion', 0.5); Cam.shake = Math.max(Cam.shake || 0, 0.9); Particles.sparks && Particles.sparks(B.x, GROUND_Y + 0.2, B.z, 8); if (d < 4.4) this.hitPlayer(B, rage ? 18 : 15, true); for (const q of S.allies) if (Math.hypot(q.x - B.x, q.z - B.z) < 4.4) { q.x += (q.x - B.x) * 0.4; q.z += (q.z - B.z) * 0.4; } S.mode = 'recover'; S.t = 0.2; }
     }
     if (!rage && S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.05) Subs.say([SAY('chefdx', pick(['C\'est tout ?', 'Le −4 t\'a pas suffi ?', 'Viens là, le gamin !']), { dur: 1.6 })]);
-    Missions.objective('Bats <b>El Muchacho</b> !' + (up.length ? ' · ' + up.length + ' costard' + (up.length > 1 ? 's' : '') + ' en renfort' : ''));
+    Missions.objective('Bats El Muchacho !' + (up.length ? ' · ' + up.length + ' costard' + (up.length > 1 ? 's' : '') + ' en renfort' : ''));
     return false;
   },
 };
