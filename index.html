@@ -14688,7 +14688,7 @@ const ArsSet = {
     for (const [a, b, c, d] of [[-12, -9, 12, -9], [-12, -9, -12, 9], [12, -9, 12, 9], [-12, 9, -2.5, 9], [2.5, 9, 12, 9], [-10.8, 0.5, -10.8, 6.5], [-8.4, 0.5, -8.4, 6.5], [10.8, 0.8, 10.8, 6.8], [8.4, 0.8, 8.4, 6.8], [-7, 2, -1, 2], [-7, 4.4, -1, 4.4]]) thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.3);
     for (const [x, z] of this.CR) addPost(O.x + x, O.z + z, 0.8, 'pillar');
     const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.5); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); };
-    L(0xfff0d0, -6, 6, -3, 18, 16); L(0xfff0d0, 6, 6, -3, 18, 16); L(0xffd0a0, 0, 5, 5, 12, 14);
+    L(0xfff0d0, -6, 6, -3, 34, 20); L(0xfff0d0, 6, 6, -3, 34, 20); L(0xffd0a0, 0, 5, 5, 24, 18);
   },
   show(on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
   openCrate(i) {
@@ -14708,7 +14708,7 @@ const ArsMission = {
   def() {
     const S = this.S = { dx: [] }, L = SAY, O = ArsSet.O, w = ArsSet.w.bind(ArsSet);
     const setup = () => {
-      ArsSet.show(true); for (const C of ArsSet.crates) { C.open = false; C.lid.position.y = 1.05; C.lid.rotation.x = 0; }
+      ArsSet.show(true); timeOfDay = 14; for (const C of ArsSet.crates) { C.open = false; C.lid.position.y = 1.05; C.lid.rotation.x = 0; }
       const p = w(0, 7.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
       const spots = [[-5, -1], [-2, -2.5], [1.5, -1.5], [4.5, -0.5], [-6.5, -6.5], [5.5, -6.5]];
       for (const [x, z] of spots) { const q = new Ped(O.x + x, O.z + z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 95; q.noKill = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); }
