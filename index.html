@@ -12910,7 +12910,7 @@ Object.assign(window.__game, { BossScene, BossSet });
 //  ph 12 : SMS de Guido : la nouvelle base, sous la Mueblería Ocean (code 1707)
 //  ph 13 : la planque (canapé, télé, table, frigo à bières, la bande passe parfois)
 // =====================================================================
-Object.assign(STORY.characters, { chefdx: { name: 'Le chef du DX', color: '#ff2d55' } });
+Object.assign(STORY.characters, { chefdx: { name: 'El Muchacho', color: '#ff2d55' } });
 Object.assign(SKINS_LATER, { chefdx: 1.92 });
 const CHEF_LOOK = { skin3d: 'chefdx', female: false, shirt: '#c4102c', pants: '#1a0508', hairStyle: 'short' };
 PLACES.mueble = { name: 'Mueblería Ocean', lat: 34.0118, lon: -118.4719, icon: '🛋', color: '#3ae374', noRing: true };
@@ -13188,7 +13188,7 @@ const NightCall = {
       Cine.run([
         { shot: wide, min: 3.4, lines: [L('', '<i>Parking de Cristiano. Pendant que tu dors.</i>', { dur: 2.6 })] },
         { shot: () => ({ from: [O.x - 2.4, 0.6, O.z + 2.0], to: [O.x - 2.2, 0.55, O.z + 2.3], look: [O.x - 0.8, 0.2, O.z + 3.2], dur: 99 }), min: 3.2, lines: [L('', '<i>Morau gît au sol. Il ne bouge plus.</i>', { dur: 2.8 })] },
-        { shot: () => C3.on(S.chef, { d: 1.7, side: -0.35, h: 1.75, lh: 1.7 }), min: 1, lines: [L('', '<i>Le chef du DX sort son téléphone.</i>', { dur: 1.8 }), L('chefdx', 'C\'est bon, boss. Morau est neutralisé.')] },
+        { shot: () => C3.on(S.chef, { d: 1.7, side: -0.35, h: 1.75, lh: 1.7 }), min: 1, lines: [L('', '<i>El Muchacho sort son téléphone.</i>', { dur: 1.8 }), L('chefdx', 'C\'est bon, boss. Morau est neutralisé.')] },
         { shot: () => C3.on(S.chef, { d: 1.2, side: 0.3, h: 1.8, lh: 1.75, push: 0.15 }), min: 1, lines: [L('kaimax', 'Bien.', { dur: 1.6 }), L('kaimax', 'Retrouvez Guido et sa bande… et achevez-les.'), L('kaimax', 'Ce sont des moins que rien, de toute façon.')] },
         { shot: () => C3.on(S.chef, { d: 1.6, side: -0.3, h: 1.75, lh: 1.7 }), min: 1.4, lines: [L('chefdx', 'Compris, boss.', { dur: 1.6 })] },
         { shot: wide, min: 2.4, lines: [L('', '<i>…</i>', { dur: 1.6 })] },
