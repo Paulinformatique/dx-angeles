@@ -12308,11 +12308,14 @@ const Poker = {
         let amt = 0; for (let i = 0; i < this.P.length; i++) amt += Math.max(0, Math.min(tot[i], L) - prev);
         const elig = live.filter(p => p.total >= L); const top = Math.max(...elig.map(p => p.score)); const ws = elig.filter(p => p.score === top);
         const share = Math.floor(amt / ws.length); ws.forEach((w, i) => w.stack += share + (i === 0 ? amt - share * ws.length : 0));
-        if (amt) res.push({ w: ws, a: amt, h: PK.HAND[PK.cat(top)] }); prev = L;
+        // un seul joueur concerné : ce n'est pas un gain, c'est sa mise en trop que personne n'a suivie
+        if (amt) res.push(elig.length === 1 ? { w: ws, a: amt, back: true } : { w: ws, a: amt, h: PK.HAND[PK.cat(top)] }); prev = L;
       }
-      for (const r of res) for (const w of r.w) w.last = 'gagne ' + r.a + (r.h ? ' (' + r.h + ')' : '');
+      // l'argent des joueurs couchés au-delà de la plus grosse mise encore en jeu revient au dernier gagnant
+      let left = 0; for (let i = 0; i < this.P.length; i++) left += Math.max(0, tot[i] - prev); if (left && res.length) { const r = res.filter(r => !r.back).pop() || res[res.length - 1]; r.w[0].stack += left; r.a += left; }
+      for (const r of res) for (const w of r.w) w.last = r.back ? 'récupère ' + r.a + ' (non suivi)' : 'gagne ' + r.a + (r.h ? ' (' + r.h + ')' : '');
     }
-    for (const r of res) this.addLog('🏆 ' + r.w.map(w => w.name).join(' & ') + ' remporte ' + r.a + (r.h ? ' — ' + r.h : ''));
+    for (const r of res) this.addLog(r.back ? '↩ ' + r.w[0].name + ' récupère ' + r.a + ' (mise non suivie)' : '🏆 ' + r.w.map(w => w.name).join(' & ') + ' remporte ' + r.a + (r.h ? ' — ' + r.h : ''));
     this.result = res; this.phase = 'show'; this.wait = live.length > 1 ? 3.6 : 1.8; this.render();
     if (res.some(r => r.w.some(w => w.human))) Audio.play('cash', 0.8);
     this.o.onShow && this.o.onShow(this, res);
@@ -12413,12 +12416,12 @@ body.pk-on #hud,body.pk-on #touchui,body.pk-on #weapon,body.pk-on #crosshair{dis
       if (maxTo > this.curBet) bar += minTo < maxTo ? `<input id="pkr" type="range" min="${minTo}" max="${maxTo}" step="5" value="${this.raiseVal}"><button data-pk="raise">Relancer à <span id="pkrl">${this.raiseVal}</span></button>` : '';
       bar += `<button class="ai" data-pk="allin">Tapis (${me.stack} $)</button>`;
     } else if (this.phase === 'bet' || this.phase === 'run') bar += `<span style="opacity:.75;font-weight:700">${this.P[this.turn] ? this.P[this.turn].name + ' réfléchit…' : '…'}</span>`;
-    else if (this.phase === 'show' && this.result) bar += `<span style="font-weight:800;color:#ffd23f">${this.result.map(r => r.w.map(w => w.name).join(' & ') + ' +' + r.a + (r.h ? ' (' + r.h + ')' : '')).join(' · ')}</span>`;
+    else if (this.phase === 'show' && this.result) bar += `<span style="font-weight:800;color:#ffd23f">${this.result.filter(r => !r.back).map(r => '🏆 ' + r.w.map(w => w.name).join(' & ') + ' +' + r.a + (r.h ? ' (' + r.h + ')' : '')).join(' · ')}${this.result.filter(r => r.back).map(r => `<small style="opacity:.7;font-weight:600"> · ${r.w[0].name} récupère ${r.a} non suivis</small>`).join('')}</span>`;
     bar += `<button data-pk="quit" style="margin-left:auto;background:#30202a">Quitter</button>`;
     h += `<div class="bar">${bar}</div>`;
     if (this.phase === 'won') h += `<div class="end"><h2>🏆 TU AS GAGNÉ LA PARTIE</h2><p>Tous les jetons sont à toi.</p><button data-pk="end" style="padding:10px 20px;border-radius:10px;border:0;background:#ffd23f;font-weight:900;cursor:pointer">Continuer</button></div>`;
     if (this.phase === 'lost') h += `<div class="end"><h2 style="color:#ff6b6b">À SEC</h2><p>${this.o.loseText || 'Tu as perdu tous tes jetons.'}</p><button data-pk="retry" style="padding:10px 20px;border-radius:10px;border:0;background:#ffd23f;font-weight:900;cursor:pointer">${this.o.retryText || 'Rejouer'}</button></div>`;
-    el.innerHTML = h; document.body.classList.add('pk-on'); this.place();
+    el.innerHTML = h; document.body.classList.add('pk-on'); try { this.place(); } catch (e) { }
     const br = el.querySelector('.bar'); if (br) el.style.setProperty('--pkb', (br.offsetHeight + 10) + 'px');
   },
   click(a) {
@@ -12513,17 +12516,40 @@ const PokerMission = {
   // au 2e tour, Paco fait tapis avec une main pourrie… et l'ex-flic a de quoi le payer
   rig(T) {
     // le King n'a presque plus rien : son boss l'appelle en urgence (les Kings se font attaquer)
-    const king = T.P[4]; if (T.hand > 2 && king && !king.out && king.stack > 0 && king.stack < 160) {
+    const king = T.P[4]; if (T.hand >= 20 && king && !king.out) {
       king.out = true; king.stack = 0; king.last = 'parti (appel urgent)'; T.addLog('📱 Le King reçoit un appel… et quitte la table.');
       Subs.say([SAY('', '<i>Le téléphone du King vibre.</i>', { dur: 1.6 }), SAY('kingP', 'Allô ? …QUOI ?! On se fait attaquer ?! Par une meuf en rose ?!', { dur: 2.8 }), SAY('kingP', 'J\'arrive ! …Gardez mes jetons, j\'ai plus le temps !', { dur: 2.4 })]);
       const q = king.ped; if (q && q.model) { q.sitG = false; q.yOff = 0; setTimeout(() => { if (q.model) q.model.root.visible = false; }, 3500); }
+    }
+    // l'ordre de la soirée : Paco (main 2), le Viper (main 10), le King s'en va (main 20), puis toi contre Kowalski
+    if (T.hand === 1) this.vipDone = false;
+    const vip = T.P[3], cop0 = T.P[2];
+    for (const q of [cop0, vip, king]) if (q && !q.out && this.prot(T, q) && q.stack < T.bb * 4) { q.stack += T.bb * 6; }
+    if (T.hand >= 10 && vip && !vip.out && !cop0.out && !this.vipDone) {
+      this.vipDone = true; const take = (r, s) => { const i = T.deck.findIndex(c => c.r === r && c.s === s); return i >= 0 ? T.deck.splice(i, 1)[0] : T.deck.pop(); };
+      vip.cards = [take(8, 3), take(3, 1)]; cop0.cards = [take(13, 0), take(13, 2)]; this.stackBoard(T, [[14, 0], [10, 2], [5, 0], [12, 2], [2, 1]]);
+      { const mx = Math.max(...T.P.filter(o => !o.out && o !== cop0).map(o => o.stack)); if (cop0.stack < mx + 120) cop0.stack = mx + 120; } // Kowalski couvre toute la table : il ne saute pas sur ce coup
+      const h = T.hand; vip.forceAllIn = T2 => T2.hand === h; cop0.forceAllIn = T2 => T2.hand === h;
     }
     if (T.hand !== 2) return; const paco = T.P[1], cop = T.P[2]; if (paco.out || cop.out) return;
     const take = (r, s) => { const i = T.deck.findIndex(c => c.r === r && c.s === s); return i >= 0 ? T.deck.splice(i, 1)[0] : T.deck.pop(); };
     paco.cards = [take(7, 3), take(2, 2)]; cop.cards = [take(14, 0), take(14, 1)];
     cop.callPaco = true;
+    // Kowalski part à tapis lui aussi, et il couvre Paco : Paco perd tout
+    cop.forceAllIn = T2 => T2.hand === 2; { const mx = Math.max(...T.P.filter(o => !o.out && o !== cop).map(o => o.stack)); if (cop.stack < mx + 120) cop.stack = mx + 120; }
+    this.stackBoard(T, [[13, 0], [9, 1], [4, 0], [11, 1], [3, 0]]); // rien sur le tableau pour sauver Paco
   },
-  copCall(T, p) { return p.key === 'kowal' && p.callPaco && T.hand === 2; },
+  // protégé = ne se fait pas sortir par toi avant son tour dans l'histoire
+  prot(T, q) { if (!q || q.out) return false; if (q.key === 'viperP') return !this.vipDone; if (q.key === 'kingP') return T.hand < 20; if (q.key === 'kowal') return T.P.filter(o => !o.out && !o.human && o !== q).length > 0; return false; },
+  // on fixe le tableau (flop, turn, river) d'une main truquée
+  stackBoard(T, bd) {
+    const has = (c, r, su) => c.r === r && c.s === su; const rest = T.deck.filter(c => !bd.some(([r, su]) => has(c, r, su)));
+    const n = 2 * T.P.filter(o => !o.out && !o.cards.length).length; const hole = rest.splice(rest.length - n, n);
+    const card = ([r, su]) => ({ r, s: su }), burn = () => rest.shift();
+    const tail = [card(bd[4]), burn(), card(bd[3]), burn(), card(bd[2]), card(bd[1]), card(bd[0]), burn()];
+    T.deck = [...rest, ...tail, ...hole];
+  },
+  copCall(T, p) { return false; },
   defs() {
     const S = this.S = {}; const PL = () => PokerSet;
     const beats1 = () => {
@@ -12594,7 +12620,13 @@ STEPS.pokerGame = {
       onQuit: () => { Missions.fail('Tu as quitté la table.'); },
     });
     // l'ex-flic paie le tapis de Paco à la main 2
-    const _ai = Poker.ai.bind(Poker); Poker.ai = function (p) { if (PokerMission.copCall(this, p) && this.curBet > p.bet) { p.callPaco = false; return this.act(p, 'call'); } return _ai(p); };
+    const _ai = Poker.ai.bind(Poker); Poker.ai = function (p) { if (PokerMission.copCall(this, p) && this.curBet > p.bet) { p.callPaco = false; return this.act(p, 'call'); } if (!(p.forceAllIn && p.forceAllIn(this)) && PokerMission.prot(this, p)) {
+      const toCall = this.curBet - p.bet; if (toCall >= p.stack * 0.45) return this.act(p, toCall > 0 ? 'fold' : 'check');
+      const _act = this.act; this.act = function (q, a, to) { if (q === p && a === 'allin') { a = toCall > 0 ? 'call' : 'check'; } if (q === p && a === 'raise' && to - p.bet > p.stack * 0.45) to = Math.round((this.curBet + this.minRaise) / 5) * 5; return _act.call(this, q, a, to); };
+      try { return _ai(p); } finally { this.act = _act; }
+    }
+    return _ai(p); };
+    PokerMission.vipDone = false;
     c.unhook = () => { Poker.ai = _ai; };
     go();
   },
