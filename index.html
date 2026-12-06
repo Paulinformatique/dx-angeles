@@ -15157,8 +15157,8 @@ const Funeral = {
       { shot: stone, min: 3, act: () => { const q = E.jo; if (q.moveT) { q.x = q.moveT.x; q.z = q.moveT.z; q.moveT = null; } q.state = 'knocked'; q.knockT = 9999; q.sitUp = true; face(q, this.C.x, this.C.z); Cemetery.key.visible = true; Audio.play('pick', 0.4); }, lines: [L('', '<i>Il pose la clé du taxi sur la tombe.</i>', { dur: 2.6 })] },
       { shot: () => C3.on(E.jo, { d: 1.3, side: 0.4, h: 1.05, lh: 0.85 }), min: 1, lines: [L('josephy', 'Repose-toi, frérot.'), L('josephy', 'Je m\'occupe du reste. De tout le reste.', { dur: 3 })] },
       { shot: () => { const k = E.kow, a = w(-6, 2); return { from: [a.x, 1.7, a.z], to: [a.x - 0.3, 1.7, a.z - 0.2], look: [k.x, 1.5, k.z], dur: 99 }; }, min: 3.2, act: () => { face(E.kow, this.C.x, this.C.z); E.kow.punch = 0.001; }, lines: [L('', '<i>Au loin, sous un arbre, Kowalski. Il soulève son chapeau… et repart.</i>', { dur: 3 })] },
-      { shot: () => S(E.guido, { side: -0.3 }), min: 1, act: () => face(E.guido, player.x, player.z), lines: [L('enzo', 'Le zig. Une dernière chose.'), L('enzo', 'Le van de Raph est à la fourrière de la police. Ce van, c\'était toute sa vie.')] },
-      { shot: () => S(E.guido, { side: 0.3, d: 1.3 }), min: 1, lines: [L('enzo', 'Toi, Paco et Jo, vous irez le récupérer.'), L('enzo', 'Moi, j\'ai une autre affaire à régler. De l\'autre côté de la ville.')] },
+      { shot: () => { face(E.guido, player.x, player.z); return C3.over(player, E.guido, { side: 0.55, h: 1.75 }); }, min: 1, lines: [L('enzo', 'Le zig. Une dernière chose.'), L('enzo', 'Le van de Raph est à la fourrière de la police. Ce van, c\'était toute sa vie.')] },
+      { shot: () => C3.over(player, E.guido, { side: -0.55, h: 1.75 }), min: 1, lines: [L('enzo', 'Toi, Paco et Jo, vous irez le récupérer.'), L('enzo', 'Moi, j\'ai une autre affaire à régler. De l\'autre côté de la ville.')] },
       { shot: () => S(E.paco, { side: -0.3 }), min: 1, act: () => face(E.paco, player.x, player.z), lines: [L('paco', 'On le ramène, le van. Pour Raph.')] },
       { shot: wide, min: 3, lines: [L('', '<i>Le vent se lève sur Woodlawn.</i>', { dur: 2.6 })] },
     ];
