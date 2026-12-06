@@ -13245,7 +13245,7 @@ const Planque = {
     const L = (O, c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.5); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); return l; };
     // --- le magasin : allées de canapés, lits, tables ; en haut à droite une trappe
     const R = this.shop = mkRoot(this.O), add = adder(R), O = this.O;
-    add(new THREE.PlaneGeometry(16, 14), M('#d9cfbf', 0.6)).rotation.x = -Math.PI / 2;
+    add(new THREE.PlaneGeometry(16, 14), M('#d9cfbf', 0.6), 0, 0.005, 0).rotation.x = -Math.PI / 2;
     const wl = M('#f1ead9', 0.9); add(new THREE.BoxGeometry(16, 4, 0.3), wl, 0, 2, -7); add(new THREE.BoxGeometry(16, 4, 0.3), wl, 0, 2, 7); add(new THREE.BoxGeometry(0.3, 4, 14), wl, -8, 2, 0); add(new THREE.BoxGeometry(0.3, 4, 14), wl, 8, 2, 0); add(new THREE.BoxGeometry(16, 0.2, 14), M('#ffffff', 0.9), 0, 4.1, 0);
     const cols = ['#c0392b', '#2c3e50', '#8e5a2a', '#16a085', '#7f8c8d', '#d35400'];
     for (let i = 0; i < 6; i++) { const x = -5.5 + (i % 3) * 4, z = i < 3 ? -2.5 : 2; add(new THREE.BoxGeometry(2.2, 0.45, 0.95), M(cols[i], 0.9), x, 0.35, z); add(new THREE.BoxGeometry(2.2, 0.6, 0.22), M(cols[i], 0.9), x, 0.75, z - 0.4); for (const sx of [-1.05, 1.05]) add(new THREE.BoxGeometry(0.2, 0.55, 0.95), M(cols[i], 0.9), x + sx, 0.5, z); const tag = add(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: Room.texText('$' + (299 + i * 150), { color: '#111111', bg: '#ffd23f', size: 60, w: 256, h: 128 }) }), x + 0.8, 0.9, z + 0.49); tag.castShadow = false; }
@@ -13260,7 +13260,7 @@ const Planque = {
     const B = this.bunker = mkRoot(this.BO), ba = adder(B), BO = this.BO;
     const conc = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6a6762'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = 85 + Math.random() * 35; g.fillStyle = `rgba(${v},${v},${v - 4},.5)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }); conc.repeat && conc.repeat.set(3, 2);
     const cw = M('#ffffff', 0.95, 0, { map: conc });
-    ba(new THREE.PlaneGeometry(12, 10), M('#3a3733', 0.8)).rotation.x = -Math.PI / 2; const rug = ba(new THREE.PlaneGeometry(4, 3), M('#5a1622', 0.95), 0, 0.01, 0.6); rug.rotation.x = -Math.PI / 2; rug.castShadow = false;
+    ba(new THREE.PlaneGeometry(12, 10), M('#3a3733', 0.8), 0, 0.005, 0).rotation.x = -Math.PI / 2; const rug = ba(new THREE.PlaneGeometry(4, 3), M('#5a1622', 0.95), 0, 0.01, 0.6); rug.rotation.x = -Math.PI / 2; rug.castShadow = false;
     ba(new THREE.BoxGeometry(12, 3.2, 0.3), cw, 0, 1.6, -5); ba(new THREE.BoxGeometry(12, 3.2, 0.3), cw, 0, 1.6, 5); ba(new THREE.BoxGeometry(0.3, 3.2, 10), cw, -6, 1.6, 0); ba(new THREE.BoxGeometry(0.3, 3.2, 10), cw, 6, 1.6, 0); ba(new THREE.BoxGeometry(12, 0.2, 10), M('#2a2826', 0.9), 0, 3.3, 0);
     // escalier qui remonte (au fond à droite)
     for (let i = 0; i < 6; i++) ba(new THREE.BoxGeometry(1.4, 0.18, 0.35), M('#7a7670', 0.8), 5.0, 0.09 + i * 0.36, 3.2 - i * 0.35);
@@ -13478,7 +13478,7 @@ const LoucaApt = {
     const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
     const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
     const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
-    add(new THREE.PlaneGeometry(8, 7), M('#6b4a32', 0.7)).rotation.x = -Math.PI / 2;
+    add(new THREE.PlaneGeometry(8, 7), M('#6b4a32', 0.7), 0, 0.005, 0).rotation.x = -Math.PI / 2;
     const wl = M('#c9c2b0', 0.95); add(new THREE.BoxGeometry(8, 3, 0.2), wl, 0, 1.5, -3.5); add(new THREE.BoxGeometry(8, 3, 0.2), wl, 0, 1.5, 3.5); add(new THREE.BoxGeometry(0.2, 3, 7), wl, -4, 1.5, 0); add(new THREE.BoxGeometry(0.2, 3, 7), wl, 4, 1.5, 0);
     // le lit éventré, le frigo ouvert, une table renversée, des papiers partout
     add(new THREE.BoxGeometry(1.5, 0.3, 2.0), M('#d8d0bc', 1), -2.6, 0.3, -2.2, 0.2); add(new THREE.BoxGeometry(0.6, 0.15, 0.4), M('#efe8d8', 1), -2.4, 0.5, -3.0, 0.5);
@@ -13633,7 +13633,7 @@ const Depot = {
     const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
     const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
     const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
-    add(new THREE.PlaneGeometry(22, 16), M('#4a4743', 0.9)).rotation.x = -Math.PI / 2;
+    add(new THREE.PlaneGeometry(22, 16), M('#4a4743', 0.9), 0, 0.005, 0).rotation.x = -Math.PI / 2;
     const wl = M('#7d756a', 0.95, 0.1); add(new THREE.BoxGeometry(22, 6, 0.3), wl, 0, 3, -8); add(new THREE.BoxGeometry(0.3, 6, 16), wl, -11, 3, 0); add(new THREE.BoxGeometry(0.3, 6, 16), wl, 11, 3, 0);
     add(new THREE.BoxGeometry(8, 6, 0.3), wl, -7, 3, 8); add(new THREE.BoxGeometry(8, 6, 0.3), wl, 7, 3, 8); add(new THREE.BoxGeometry(6, 1.8, 0.3), M('#6a645c', 0.6, 0.4), 0, 5.1, 8);
     for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.2, 0.3, 16), M('#3a3a3a', 0.5, 0.6), -9 + i * 3.6, 5.9, 0);
@@ -14673,7 +14673,7 @@ const ArsSet = {
     const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
     const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
     const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
-    add(new THREE.PlaneGeometry(24, 18), M('#55575a', 0.9)).rotation.x = -Math.PI / 2;
+    add(new THREE.PlaneGeometry(24, 18), M('#55575a', 0.9), 0, 0.005, 0).rotation.x = -Math.PI / 2;
     const wl = M('#8a939a', 0.8, 0.3); add(new THREE.BoxGeometry(24, 7, 0.3), wl, 0, 3.5, -9); add(new THREE.BoxGeometry(0.3, 7, 18), wl, -12, 3.5, 0); add(new THREE.BoxGeometry(0.3, 7, 18), wl, 12, 3.5, 0);
     add(new THREE.BoxGeometry(9.5, 7, 0.3), wl, -7.25, 3.5, 9); add(new THREE.BoxGeometry(9.5, 7, 0.3), wl, 7.25, 3.5, 9); add(new THREE.BoxGeometry(5, 3.4, 0.2), M('#a8641e', 0.5, 0.5), 0, 5.3, 9);
     for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.25, 0.35, 18), M('#3a3a3a', 0.5, 0.6), -10 + i * 4, 6.8, 0);
@@ -15110,8 +15110,8 @@ const Cemetery = {
     const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
     const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
     const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
-    const grass = add(new THREE.PlaneGeometry(60, 50), M('#4f6b3a', 0.95)); grass.rotation.x = -Math.PI / 2; grass.castShadow = false;
-    const path = add(new THREE.PlaneGeometry(2.2, 50), M('#9a8f7c', 0.9), -6, 0.01, 0); path.rotation.x = -Math.PI / 2; path.castShadow = false;
+    const grass = add(new THREE.PlaneGeometry(60, 50), M('#3d5a2c', 0.95), 0, 0.02, 0); grass.rotation.x = -Math.PI / 2; grass.castShadow = false;
+    const path = add(new THREE.PlaneGeometry(2.2, 50), M('#7d7362', 0.9), -6, 0.035, 0); path.rotation.x = -Math.PI / 2; path.castShadow = false;
     // les tombes
     const stone = M('#8f8f94', 0.8), stone2 = M('#6d6d72', 0.85);
     for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { const x = -18 + i * 5.2 + (j % 2) * 1.2, z = -14 + j * 6.5; if (Math.abs(x) < 4 && Math.abs(z) < 5) continue; if (Math.abs(x + 6) < 1.8) continue; const h = 0.7 + ((i * 7 + j * 3) % 4) * 0.12; add(new THREE.BoxGeometry(0.75, h, 0.16), (i + j) % 2 ? stone : stone2, x, h / 2, z); add(new THREE.BoxGeometry(0.9, 0.08, 1.7), stone2, x, 0.04, z + 0.9); }
@@ -15126,7 +15126,7 @@ const Cemetery = {
     // la clé du taxi, posée plus tard par Jo
     this.key = add(new THREE.BoxGeometry(0.12, 0.03, 0.06), M('#f2c200', 0.3, 0.7), 0.15, 0.24, -0.95); this.key.visible = false;
     const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.2); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); };
-    L(0xe8ecff, 0, 8, 2, 30, 40); L(0xe8ecff, -10, 8, -6, 18, 30);
+    L(0xe8ecff, 0, 8, 2, 3, 30);
   },
   show(on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
 };
