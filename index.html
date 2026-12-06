@@ -16959,6 +16959,7 @@ STEPS.dogchase = {
 const QgDog = {
   d: null, t: 0,
   tick(dt) {
+    if (this.off) return;
     const D = StoryD(), want = D && D.rec && D.rec.lamotta && Fronts.ready('qg') && !G.set && !G.inside && !(Missions.active && Missions.active.def.title === 'Le meilleur de tous');
     if (!want) { if (this.d) { this.d.remove(); this.d = null; } return; }
     const door = Fronts.door('qg'), h = Fronts.h('qg'), dist = Math.hypot(player.x - door.x, player.z - door.z);
@@ -16985,7 +16986,7 @@ const RecNews = {
     if (!document.getElementById('journalcss')) { const st = document.createElement('style'); st.id = 'journalcss'; st.textContent = '@keyframes jz{from{transform:rotate(-14deg) scale(.2);opacity:0}to{transform:rotate(-2deg) scale(1);opacity:1}}'; document.head.appendChild(st); }
     document.body.appendChild(el);
   },
-  clear() { const S = this.S || {}; this.paper(false); Tw.rm([S.smoker, S.jo, S.kow, ...(S.cops || []), ...(S.press || [])]); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
+  clear() { const S = this.S || {}; this.paper(false); Tw.rm([S.smoker, S.jo, S.kow, ...(S.cops || []), ...(S.press || []), ...(S.gw || [])]); if (S.dog) S.dog.remove(); player.sitG = false; player.seatY = 0; if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
   def() {
     const S = this.S = { cops: [], press: [] }, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.8, h: 1.75, lh: 1.65 }, o));
     const setupPolice = () => {
@@ -17003,19 +17004,8 @@ const RecNews = {
           { shot: () => on(S.smoker, { side: 0.35, d: 2.2 }), min: 1, act: () => { save.story.known = save.story.known || {}; save.story.known.smoker = true; }, lines: [L('smoker', 'Je suis le commandant Smoker. C\'est moi qui dirige la police d\'Angeles, à partir d\'aujourd\'hui.', { dur: 3.6 })] },
           { shot: () => on(S.smoker, { side: -0.3, d: 1.7 }), min: 1, lines: [L('smoker', 'Les flics qui touchaient l\'argent du DX… c\'est fini. Ils sont en cellule.', { dur: 3.2 }), L('smoker', 'Cette ville a une deuxième chance. Je compte pas la gâcher.', { dur: 3 })] },
           { shot: () => C3.on(S.smoker, { d: 2.6, side: 0.8, h: 2.2, lh: 1.6 }), min: 6, act: () => { this.paper(true); Audio.play('pass', 0.5); }, lines: [L('', '<i>Le lendemain, en une de tous les journaux.</i>', { dur: 5.6 })] },
-          // au QG, devant la baie vitrée
-          { shot: () => C3.at(QgRoom.O, [-2.2, 1.6, -1.6], [-2.1, 1.6, -1.7], [0.4, 1.55, -3.4]), min: 3, act: () => Room.fade(() => {
-              this.paper(false); Tw.rm([S.smoker, ...S.cops, ...S.press]); S.cops = []; S.press = []; QgRoom.show(true); timeOfDay = 19.5; const w = QgRoom.w.bind(QgRoom);
-              const p = w(0.5, -3.4); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.model.root.visible = true; Cam.init = false;
-              const a = w(-0.9, -3.3); S.jo = c3npc(a.x, a.z, JO_LOOK, Math.PI); S.jo.pin = { x: a.x, z: a.z }; const k = w(3.4, -0.6); S.kow = c3npc(k.x, k.z, COP_LOOK, -1.2); S.kow.sitG = true; S.kow.yOff = 0.2; S.kow.pin = { x: k.x, z: k.z };
-            }), lines: [L('', '<i>Le soir, au QG. Kowalski lit le journal, les pieds sur le bureau.</i>', { dur: 3 })] },
-          { shot: () => C3.at(QgRoom.O, [2.4, 1.5, 0.9], [2.45, 1.5, 0.8], [3.4, 1.1, -0.6]), min: 1, lines: [L('kowal', '« La démission surprise d\'un certain inspecteur K. » Hé hé. Pile à temps.', { dur: 3.2 })] },
-          { shot: () => C3.at(QgRoom.O, [0.2, 1.7, -1.4], [0.15, 1.7, -1.55], [-0.4, 1.6, -4.2]), min: 1, act: () => { face(S.jo, player.x, player.z); face(player, S.jo.x, S.jo.z); }, lines: [L('heros', 'Jo. On n\'a pas besoin d\'un énorme secteur.', { dur: 2.8 }), L('heros', 'Kujota. Nos rues, nos gens. Ça suffit.', { dur: 2.8 })] },
-          { shot: () => C3.on(S.jo, { d: 1.5, side: 0.35, h: 1.6, lh: 1.5 }), min: 1, lines: [L('josephy', '…T\'as raison, le zig.', { dur: 2.2 })] },
-          { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Par contre… il reste quelqu\'un dehors.', { dur: 2.6 })] },
-          { shot: () => C3.on(S.jo, { d: 1.3, side: -0.3, h: 1.6, lh: 1.55, push: 0.1 }), min: 1, act: () => Aura.drone(5), lines: [L('josephy', '…Pink.', { dur: 2.4 })] },
-          { shot: () => C3.on(player, { d: 1.5, side: 0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On va la retrouver. Toi, moi… et Bernie au volant.', { dur: 3 })] },
-          { shot: () => C3.at(QgRoom.O, [0, 2.2, 3.9], [0, 2.0, 3.4], [0, 1.5, -4.2]), min: 1, act: () => { face(S.jo, QgRoom.w(0, -6).x, QgRoom.w(0, -6).z); face(player, QgRoom.w(0, -6).x, QgRoom.w(0, -6).z); }, lines: [L('josephy', 'Pour Raph.', { dur: 2.6 })] },
+          // au QG : la scène façon Golden Wind (voir 48_qg.js)
+          ...QgGW.beats(S),
         ] },
       ],
       onComplete: () => { const D = Ch2.D; D.ph = 55; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('RETROUVER PINK', 'Pour Raph', 4, '#ff5fb7'), 1500); },
@@ -17052,6 +17042,227 @@ const REC_LIST = [
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 53) { const r = D.rec || {}; const m = D.ph === 53 ? REC_LIST.map(R => (r[R.k] ? '✅ ' : '⬜ ') + '<b>' + R.who + '</b> (idée de ' + R.idea + ') — ' + R.where).join('<br>') : D.ph === 54 ? '<b>Kowalski :</b> T\'as vu le journal ? Hé hé.' : '<b>Josephsson :</b> Pink. On la retrouve. Pour Raph.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">La bande</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { Sheriff.tick(dt); QgDog.tick(dt); } catch (e) { if (!Sheriff.err) { Sheriff.err = true; console.error('recrues', e); } } }; }
 Object.assign(window.__game, { Sheriff, LaMotta, RecTiago, RecKow, RecBernie, RecDog, RecNews, QgDog, REC_LIST });
+// ==== 48_qg.js ====
+// =====================================================================
+//  LE QG DE LA BANDE (Kujota, à côté de chez toi) — on peut y entrer
+//  RDC : le hall · 1er : le lounge (cosy) · 2e : le bureau (coffre de l'équipe, râtelier, garde-robe)
+//  LaMotta vit dedans (au 1er ou au 2e). Des fois, la bande traîne là. Des fois, un visiteur.
+//  + la scène façon Golden Wind après les recrues.
+// =====================================================================
+QgDog.off = true; // LaMotta ne campe plus dehors : il vit dedans
+// le joueur peut s'asseoir sur une chaise (pas seulement par terre)
+{ const _spm = syncPlayerModel; syncPlayerModel = function (dt, st) { _spm(dt, st); if (player.seatY && player.sitG) player.model.root.position.y += player.seatY; }; }
+
+const qgMat = (c, r = 0.8, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e || {}));
+// un canapé (dossier vers -z local), une chaise, une plante, une lampe
+function qgSofa(add, x, z, ry, w = 2.2, col = '#7a3b2e') { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; const m = qgMat(col, 0.9); const p = (geo, px, py, pz) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.castShadow = me.receiveShadow = true; g.add(me); }; p(new THREE.BoxGeometry(w, 0.42, 0.85), 0, 0.21, 0); p(new THREE.BoxGeometry(w, 0.5, 0.2), 0, 0.65, -0.33); p(new THREE.BoxGeometry(0.2, 0.32, 0.85), -w / 2 + 0.1, 0.55, 0); p(new THREE.BoxGeometry(0.2, 0.32, 0.85), w / 2 - 0.1, 0.55, 0); for (let i = 0; i < Math.round(w / 0.75); i++) p(new THREE.BoxGeometry(0.62, 0.12, 0.62), -w / 2 + 0.45 + i * 0.68, 0.48, 0.05); return g; }
+function qgChair(x, z, ry, col = '#141414') { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; const m = qgMat(col, 0.4, 0.2); const p = (geo, px, py, pz) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.castShadow = true; g.add(me); }; p(new THREE.BoxGeometry(0.62, 0.12, 0.6), 0, 0.5, 0); p(new THREE.BoxGeometry(0.62, 0.9, 0.12), 0, 1.0, -0.3); p(new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), 0, 0.24, 0); p(new THREE.BoxGeometry(0.5, 0.04, 0.5), 0, 0.03, 0); return g; }
+function qgPlant(x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.45, 12), qgMat('#c8b49a', 0.9)); pot.position.y = 0.22; g.add(pot); for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 5), qgMat('#2f6b34', 0.9)); const a = i / 7 * Math.PI * 2; l.position.set(Math.sin(a) * 0.12, 0.85, Math.cos(a) * 0.12); l.rotation.set(Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4); g.add(l); } return g; }
+function qgLamp(x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), qgMat('#222222', 0.4, 0.7)); st.position.y = 0.75; g.add(st); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.3, 14, 1, true), qgMat('#f2d8a8', 0.8, 0, { emissive: '#ffcf80', emissiveIntensity: 0.9, side: THREE.DoubleSide })); sh.position.y = 1.55; g.add(sh); return g; }
+function qgStairs(add, M, x, z, up = true) { for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(1.6, 0.22 * (i + 1), 0.36), M('#5b4a3c', 0.8), x, 0.11 * (i + 1), z + (up ? -i * 0.36 : i * 0.36)); }
+
+// ---------- le hall (RDC) ----------
+const QgHall = risSet({ x: 76000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(12, 9), M('#ffffff', 0.5, 0.1, { map: Room.texTiles('#d8d0c4', '#c4b9a8', 10) }), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#efe6d6', 0.95); add(new THREE.BoxGeometry(12, 3.6, 0.2), wl, 0, 1.8, -4.5); add(new THREE.BoxGeometry(0.2, 3.6, 9), wl, -6, 1.8, 0); add(new THREE.BoxGeometry(0.2, 3.6, 9), wl, 6, 1.8, 0); add(new THREE.BoxGeometry(4.6, 3.6, 0.2), wl, -3.7, 1.8, 4.5); add(new THREE.BoxGeometry(4.6, 3.6, 0.2), wl, 3.7, 1.8, 4.5); add(new THREE.BoxGeometry(12, 0.2, 9), M('#e8e0d2', 0.9), 0, 3.7, 0);
+  add(new THREE.BoxGeometry(2.8, 3.0, 0.1), M('#20262c', 0.1, 0.5, { transparent: true, opacity: 0.7 }), 0, 1.5, 4.5);
+  add(new THREE.PlaneGeometry(3.2, 1.1), text('QG', { color: '#ffffff', glow: '#ff2d55', size: 110, w: 512, h: 160 }), 0, 2.6, -4.38).castShadow = false;
+  // l'accueil
+  add(new THREE.BoxGeometry(3, 1.05, 0.8), M('#2a2c30', 0.4, 0.4), 3.2, 0.52, -2.4); add(new THREE.BoxGeometry(3.1, 0.06, 0.9), M('#c9a227', 0.3, 0.8), 3.2, 1.07, -2.4);
+  // le petit mur des souvenirs : la photo de Raph, une bougie
+  add(new THREE.BoxGeometry(0.9, 1.1, 0.05), M('#3a2a1e', 0.6), -2.6, 1.8, -4.38); add(new THREE.PlaneGeometry(0.7, 0.9), text('RAPH', { color: '#ffd23f', bg: '#1b1b1b', size: 70, w: 256, h: 330, border: '#ffd23f' }), -2.6, 1.8, -4.35).castShadow = false;
+  add(new THREE.BoxGeometry(0.6, 0.9, 0.35), M('#3a2a1e', 0.6), -2.6, 0.45, -4.1); add(new THREE.CylinderGeometry(0.04, 0.04, 0.14, 8), M('#f4f0e6', 0.8, 0, { emissive: '#ffcf80', emissiveIntensity: 1.2 }), -2.6, 0.97, -4.1);
+  for (const [x, z] of [[-5.3, 3.8], [5.3, 3.8], [5.3, -3.8]]) R.add(qgPlant(x, z));
+  const bench = qgSofa(add, 0, 2.6, Math.PI, 2.2, '#3a4a5a'); bench.position.set(-3.2, 0, 2.6); bench.rotation.y = Math.PI / 2; R.add(bench);
+  qgStairs(add, M, -4.6, -1.2, true); add(new THREE.PlaneGeometry(1.4, 0.4), text('⬆ 1er · LOUNGE', { color: '#ffffff', bg: '#16651f', size: 50, w: 512, h: 128 }), -4.6, 3.2, -4.38).castShadow = false;
+  for (const [a, b, c, d] of [[-6, -4.5, 6, -4.5], [-6, 4.5, 6, 4.5], [-6, -4.5, -6, 4.5], [6, -4.5, 6, 4.5], [1.7, -2.8, 4.7, -2.8], [1.7, -2.0, 4.7, -2.0]]) wall(a, b, c, d);
+  L(0xffe6c8, 0, 3.3, 0, 12, 14); L(0xff2d55, 0, 2.6, -3.8, 4, 5); L(0xffb060, -2.6, 1.2, -3.8, 2, 3);
+});
+// ---------- le lounge (1er) ----------
+const QgLounge = risSet({ x: 78000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(12, 9), M('#ffffff', 0.85, 0, { map: Room.texWood(26, 32) }), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#6b4a3a', 0.95); add(new THREE.BoxGeometry(12, 3.4, 0.2), wl, 0, 1.7, -4.5); add(new THREE.BoxGeometry(0.2, 3.4, 9), wl, -6, 1.7, 0); add(new THREE.BoxGeometry(0.2, 3.4, 9), wl, 6, 1.7, 0); add(new THREE.BoxGeometry(12, 3.4, 0.2), wl, 0, 1.7, 4.5); add(new THREE.BoxGeometry(12, 0.2, 9), M('#3a2a20', 0.9), 0, 3.5, 0);
+  const rug = add(new THREE.PlaneGeometry(4.2, 3.2), M('#ffffff', 0.95, 0, { map: Room.texRug('#7a2e2e', '#e8c36a', '#1d3557') }), 1, 0.02, 0.3); rug.rotation.x = -Math.PI / 2; rug.castShadow = false;
+  R.add(qgSofa(add, 1, -1.2, 0, 2.6, '#7a3b2e')); const s2 = qgSofa(add, -1.2, 0.6, Math.PI / 2, 2.0, '#7a3b2e'); R.add(s2);
+  add(new THREE.BoxGeometry(1.4, 0.4, 0.8), M('#3a2a1e', 0.5), 1.2, 0.2, 0.6); add(new THREE.BoxGeometry(0.3, 0.1, 0.2), M('#c0392b', 0.5), 1.0, 0.45, 0.6);
+  // la télé, le bar, le frigo, le juke-box
+  add(new THREE.BoxGeometry(2.2, 1.25, 0.08), M('#0b0b0b', 0.2, 0.5, { emissive: '#1a3a6a', emissiveIntensity: 0.5 }), 1.2, 1.5, 4.38); add(new THREE.BoxGeometry(2.4, 0.5, 0.4), M('#2a1e16', 0.6), 1.2, 0.25, 4.2);
+  add(new THREE.BoxGeometry(0.8, 1.05, 3.2), M('#3a2a1e', 0.5), 5.2, 0.52, -1.6); add(new THREE.BoxGeometry(0.9, 0.06, 3.3), M('#c9a227', 0.3, 0.8), 5.2, 1.07, -1.6);
+  for (const z of [-2.8, -1.6, -0.4]) { add(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12), M('#7a3b2e', 0.8), 4.4, 0.78, z); add(new THREE.CylinderGeometry(0.03, 0.03, 0.76, 6), M('#222222', 0.4, 0.7), 4.4, 0.38, z); }
+  for (let i = 0; i < 8; i++) add(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), M(['#2e7d32', '#8d6e63', '#c62828', '#f1c40f'][i % 4], 0.2, 0.2), 5.85, 1.9, -3.2 + i * 0.4);
+  add(new THREE.BoxGeometry(0.8, 1.8, 0.7), M('#dfe6ea', 0.4, 0.5), 5.4, 0.9, 1.2);
+  add(new THREE.BoxGeometry(0.9, 1.6, 0.6), M('#5a1e5a', 0.4, 0.3, { emissive: '#ff3da8', emissiveIntensity: 0.35 }), -5.4, 0.8, -3.6);
+  for (const [x, z] of [[-5.3, 3.8], [3.2, -3.8]]) R.add(qgPlant(x, z)); for (const [x, z] of [[-2.8, -1.4], [3.2, 1.8]]) R.add(qgLamp(x, z));
+  // le coussin de LaMotta
+  const cush = add(new THREE.CylinderGeometry(0.45, 0.5, 0.14, 16), M('#c0392b', 0.95), -3.6, 0.07, 3.4); cush.castShadow = false;
+  qgStairs(add, M, -4.6, 2.6, false); qgStairs(add, M, -4.6, -1.0, true);
+  add(new THREE.PlaneGeometry(1.4, 0.4), text('⬆ 2e · BUREAU', { color: '#ffffff', bg: '#16651f', size: 50, w: 512, h: 128 }), -4.6, 3.0, -4.38).castShadow = false;
+  for (const [a, b, c, d] of [[-6, -4.5, 6, -4.5], [-6, 4.5, 6, 4.5], [-6, -4.5, -6, 4.5], [6, -4.5, 6, 4.5], [4.8, -3.2, 4.8, 0], [5.6, -3.2, 5.6, 0], [-0.3, -1.6, 2.3, -1.6], [-1.6, -0.6, -1.6, 1.6]]) wall(a, b, c, d);
+  L(0xffc890, -1, 3.1, 0, 8, 12); L(0xffa060, 3, 2.4, 2, 5, 8); L(0xff3da8, -5, 2, -3, 2, 4); L(0x6a9aff, 1.2, 1.6, 3.6, 2, 4);
+});
+// ---------- le bureau (2e) : on meuble QgRoom ----------
+const QgOffice = {
+  g: null,
+  build() {
+    if (this.g) return; QgRoom.build(); const R = QgRoom.root, O = QgRoom.O; const g = new THREE.Group(); R.add(g); this.g = g;
+    const add = (geo, m, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = me.receiveShadow = true; g.add(me); return me; };
+    const rug = add(new THREE.PlaneGeometry(5, 3.6), qgMat('#ffffff', 0.95, 0, { map: Room.texRug('#1d1d2a', '#c9a227', '#3a0a12') }), 0, 0.02, -0.6); rug.rotation.x = -Math.PI / 2; rug.castShadow = false;
+    // le grand bureau, le fauteuil du boss (dos à la baie vitrée), la chaise du visiteur
+    add(new THREE.BoxGeometry(2.4, 0.08, 1.0), qgMat('#2a160c', 0.35, 0.2), 0, 0.8, -1.0); add(new THREE.BoxGeometry(2.3, 0.76, 0.9), qgMat('#1c0f08', 0.5, 0.1), 0, 0.4, -1.0);
+    add(new THREE.CylinderGeometry(0.06, 0.1, 0.35, 10), qgMat('#c9a227', 0.3, 0.8), 0.8, 1.0, -1.1); add(new THREE.CylinderGeometry(0.12, 0.18, 0.12, 14, 1, true), qgMat('#0e5a2a', 0.3, 0.2, { emissive: '#0e5a2a', emissiveIntensity: 0.8, side: THREE.DoubleSide }), 0.8, 1.2, -1.1);
+    add(new THREE.BoxGeometry(0.3, 0.02, 0.4), qgMat('#e8e0d0', 0.8), -0.4, 0.85, -1.0);
+    const boss = qgChair(0, -2.0, 0, '#120808'); boss.scale.setScalar(1.15); g.add(boss); this.boss = boss;
+    const vis = qgChair(0, 0.3, Math.PI, '#3a2a1e'); g.add(vis);
+    const couch = qgSofa(add, -4.6, 0.8, Math.PI / 2, 2.4, '#2a2f3a'); g.add(couch);
+    // le coffre de l'équipe, le râtelier, la garde-robe
+    add(new THREE.BoxGeometry(0.9, 1.1, 0.8), qgMat('#3d4a52', 0.3, 0.85), 4.9, 0.55, -3.5); add(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), qgMat('#c9a227', 0.3, 0.9), 4.9, 0.7, -3.08).rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.15, 1.6, 1.8), qgMat('#3a3a3a', 0.5, 0.6), 5.85, 1.5, 1.2); for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.08, 0.12, 0.9), qgMat('#151515', 0.4, 0.7), 5.7, 1.1 + i * 0.4, 1.2);
+    add(new THREE.BoxGeometry(0.7, 2.0, 1.4), qgMat('#5a3a22', 0.6), -5.6, 1.0, -2.4);
+    add(new THREE.PlaneGeometry(0.7, 0.3), text('COFFRE', { color: '#ffd23f', bg: '#111111', size: 60, w: 256, h: 96 }), 4.9, 1.3, -3.08).castShadow = false;
+    g.add(qgPlant(-5.3, 3.8)); g.add(qgPlant(5.3, 3.8)); g.add(qgLamp(-3.2, -3.6));
+    add(new THREE.BoxGeometry(1.7, 0.02, 1.9), qgMat('#0c0a08', 0.9), -4.6, 0.015, 3.5); add(new THREE.BoxGeometry(0.05, 0.9, 1.9), qgMat('#c9a227', 0.4, 0.7), -3.72, 0.45, 3.5); add(new THREE.BoxGeometry(0.05, 0.05, 1.9), qgMat('#c9a227', 0.4, 0.7), -3.72, 0.92, 3.5);
+    const W = (a, b, c, d) => thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.3);
+    W(-1.2, -1.5, 1.2, -1.5); W(-1.2, -0.5, 1.2, -0.5); W(4.45, -3.9, 4.45, -3.1); W(-5.95, -3.1, -5.25, -3.1); W(-5.25, -3.1, -5.25, -1.7);
+    this.light = new THREE.PointLight(0xffe2b0, 0, 12, 1.5); this.light.position.set(O.x, GROUND_Y + 3, O.z); this.light.visible = false; scene.add(this.light); QgRoom.lights.push(this.light); this.light._I = 6;
+  },
+  tick() { if (!QgRoom.on) return; this.build(); const A = Missions.active; this.g.visible = !(A && A.def.title === 'Notre QG'); },
+};
+
+// ---------- le coffre de l'équipe ----------
+function qgSafePanel() {
+  save.qgSafe = save.qgSafe || 0;
+  const amt = [1000, 10000, 50000];
+  openPanel(`<h2>💰 Le coffre de l'équipe</h2><p>Dans le coffre : <b>${fmtMoney(save.qgSafe)}</b><br>Sur toi : <b>${fmtMoney(save.money)}</b></p>
+    <h3>Déposer</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${amt.map(a => `<button class="btn" data-a="d${a}">+${fmtMoney(a)}</button>`).join('')}<button class="btn" data-a="dall">Tout</button></div>
+    <h3>Retirer</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${amt.map(a => `<button class="btn" data-a="w${a}">−${fmtMoney(a)}</button>`).join('')}<button class="btn" data-a="wall">Tout</button></div>
+    <p style="font-size:12px;opacity:.7">L'argent du coffre ne se perd pas si tu te fais mettre K.O.</p>`, (a) => {
+    if (!a) return; const dep = a[0] === 'd', v = a.slice(1) === 'all' ? (dep ? save.money : save.qgSafe) : +a.slice(1);
+    const n = Math.min(v, dep ? save.money : save.qgSafe); if (n <= 0) { notify(dep ? 'Tu n\'as rien sur toi.' : 'Le coffre est vide.', '#ff9f1a'); return; }
+    if (dep) { money(-n, 'coffre'); save.qgSafe += n; } else { save.qgSafe -= n; money(n, 'coffre'); } persist(); Audio.play('cash'); qgSafePanel();
+  });
+}
+
+// ---------- la vie dans le QG ----------
+const QG_CREW = [
+  { k: 'jo', look: () => JO_LOOK, ok: () => true, lines: ['Le zig. Tu bosses trop, assieds-toi deux minutes.', 'Pink est quelque part. Je le sens.', 'Raph aurait mis la musique trop fort ici. Exprès.'] },
+  { k: 'risotto', look: () => RISOTTO_LOOK, ok: () => Coherence.alive('risotto'), lines: ['…', 'La vue est mieux que sur les toits. À peine.', 'Je surveille l\'entrée.'] },
+  { k: 'paco', look: () => PACO_L, ok: () => Coherence.alive('paco'), lines: ['J\'ai installé la machine à café ! …Elle marche pas.', 'Mes points ? Ça va. Ça tire un peu quand je ris.', 'LaMotta m\'a encore piqué mon sandwich.'] },
+  { k: 'tiago', look: () => TIAGO_LOOK, ok: () => !!(Ch2.D.rec && Ch2.D.rec.tiago), lines: ['Ici c\'est chez nous. Personne y touche.', 'Le chef m\'a envoyé une carte postale de San Diego.', 'Je m\'entraîne. Tu veux voir ?'] },
+  { k: 'kow', look: () => COP_LOOK, ok: () => !!(Ch2.D.rec && Ch2.D.rec.kow), lines: ['Hé hé. J\'ai entendu des trucs, gamin. Ça coûte rien… pour toi.', 'Smoker ? Un bon flic. Ça existe, faut croire.', 'Touche pas au chapeau.'] },
+  { k: 'bernie', look: () => BERNIE_LOOK, ok: () => !!(Ch2.D.rec && Ch2.D.rec.bernie), lines: ['Le van est plein, les pneus sont gonflés. On va où, patron ?', 'Vingt-deux ans de ligne 7… Et je me suis jamais senti aussi utile.', 'Ceinture, tout le monde. Même le chien.'] },
+];
+// endroits où ils traînent : [x, z, assis ?, yOff, regarde vers x, z]
+const QG_SPOTS = {
+  0: [[3.2, -3.1, false, 0, 3.2, 0], [-1.2, 1.6, false, 0, 0, 3], [1.2, -0.4, false, 0, 0, 3]],
+  1: [[0.4, -1.2, true, 0.12, 1, 2], [1.6, -1.2, true, 0.12, 1, 2], [-1.2, 0.3, true, 0.12, 2, 0.3], [4.2, -1.6, false, 0, 6, -1.6], [-2.6, 2.4, false, 0, 0, 0]],
+  2: [[-3.2, -3.6, false, 0, -3.2, -6], [-4.5, 1.2, true, 0.12, 0, 1.2], [3.6, 2.2, false, 0, 0, 0], [2.6, -3.4, false, 0, 2.6, -6]],
+};
+const QgIn = {
+  on: false, fl: 0, crew: [], dog: null, dogFl: 1, visitor: null,
+  sets() { return [QgHall, QgLounge, QgRoom]; },
+  ok() { const D = StoryD(); return !!(D && D.ph >= 53 && D.qgBought); },
+  show(fl) {
+    this.sets().forEach((S, i) => { if (i !== fl && S.on) S.show(false); }); const S = this.sets()[fl]; S.show(true); if (fl === 2) QgOffice.build();
+    this.fl = fl; this.populate();
+  },
+  place(fl, x, z, h) { const S = this.sets()[fl], p = S.w(x, z); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = h; player.vx = player.vz = 0; Cam.init = false; },
+  enter() {
+    if (Missions.active) return; player.sitG = false; player.seatY = 0;
+    this.dogFl = Math.random() < 0.5 ? 1 : 2; this.on = true; this.mood = Math.random();
+    Room.fade(() => { this.show(0); this.place(0, 0, 3.4, Math.PI); timeOfDay = timeOfDay; });
+  },
+  leave() { Room.fade(() => { this.clearPeople(); for (const S of this.sets()) if (S.on) S.show(false); this.on = false; player.sitG = false; player.seatY = 0; Fronts.out('qg'); G.set = false; }); },
+  go(fl, x, z, h) { Room.fade(() => { player.sitG = false; player.seatY = 0; this.show(fl); this.place(fl, x, z, h); }); },
+  clearPeople() { Tw.rm(this.crew); this.crew = []; if (this.dog) { this.dog.remove(); this.dog = null; } if (this.visitor && !this.visitor.removed) this.visitor.remove(); this.visitor = null; },
+  populate() {
+    this.clearPeople(); const fl = this.fl, S = this.sets()[fl], spots = QG_SPOTS[fl].slice().sort(() => Math.random() - 0.5);
+    const pool = QG_CREW.filter(c => c.ok()).sort(() => Math.random() - 0.5), n = Math.min(spots.length, pool.length, Math.floor(Math.random() * (fl === 1 ? 4 : 3)));
+    for (let i = 0; i < n; i++) { const c = pool[i], [x, z, sit, yo, lx, lz] = spots[i], p = S.w(x, z); const q = c3npc(p.x, p.z, c.look(), 0); q.pin = { x: p.x, z: p.z }; if (sit) { q.sitG = true; q.yOff = yo; } const L2 = S.w(lx, lz); face(q, L2.x, L2.z); q.qg = c; this.crew.push(q); }
+    // des fois, un visiteur attend dans le hall (quelqu'un du quartier qui a besoin d'aide)
+    if (fl === 0 && Math.random() < 0.35) { const p = S.w(-3.2, 2.4); const v = c3npc(p.x, p.z, {}, 0); v.sitG = true; v.yOff = 0.12; v.pin = { x: p.x, z: p.z }; face(v, S.w(0, 2.4).x, S.w(0, 2.4).z); v.qg = { k: 'visit', lines: ['Bonjour… C\'est bien ici, la bande qui a fait tomber le DX ? Je reviendrai.', 'On m\'a dit que vous aidiez les gens du quartier. Merci, vraiment.', 'Mon fils dit que vous êtes des héros. Moi je dis juste merci.'] }; this.visitor = v; }
+    // LaMotta : toujours là, au 1er ou au 2e
+    if (fl === this.dogFl) { const p = fl === 1 ? S.w(-3.6, 3.4) : S.w(-2.2, 2.6); this.dog = LaMotta.make(p.x, p.z, Math.PI); this.dog.sit = true; this.dog.wait = rnd(2, 5); }
+  },
+  spots() {
+    const fl = this.fl, S = this.sets()[fl], near = (x, z, r = 1.3) => { const p = S.w(x, z); return Math.hypot(player.x - p.x, player.z - p.z) < r; };
+    for (const q of [...this.crew, this.visitor]) if (q && !q.removed && Math.hypot(player.x - q.x, player.z - q.z) < 1.9) { const c = q.qg, nm = c.k === 'visit' ? 'le visiteur' : (STORY.characters[{ jo: 'josephy', kow: 'kowal' }[c.k] || c.k] || {}).name || c.k; return { label: '💬 Parler à ' + nm, fn: () => { face(q, player.x, player.z); Subs.say([SAY(c.k === 'visit' ? '' : ({ jo: 'josephy', kow: 'kowal' }[c.k] || c.k), (c.k === 'visit' ? 'Le visiteur : ' : '') + pick(c.lines), { dur: 3 })]); } }; }
+    if (this.dog && Math.hypot(player.x - this.dog.x, player.z - this.dog.z) < 1.4) return { label: '🐕 Caresser LaMotta', fn: () => { notify(pick(['🐕 LaMotta grogne. Puis se laisse faire.', '🐕 « Wouf. » (il a l\'air content, au fond)', '🐕 LaMotta te mordille la manche. C\'est de l\'amour.']), '#ffd23f'); Audio.play('blip', 0.3); } };
+    if (fl === 0) { if (near(0, 3.8, 1.6)) return { label: '🚪 Sortir du QG', fn: () => this.leave() }; if (near(-4.6, -1.6, 1.5)) return { label: '⬆ Monter au 1er (le lounge)', fn: () => this.go(1, -3.3, 1.7, Math.PI) }; }
+    if (fl === 1) {
+      if (near(-4.6, 2.8, 1.4)) return { label: '⬇ Descendre au RDC', fn: () => this.go(0, -3.3, -0.2, 0) };
+      if (near(-4.6, -1.4, 1.4)) return { label: '⬆ Monter au 2e (le bureau)', fn: () => this.go(2, -3.2, 2.0, Math.PI) };
+      if (near(5.4, 0.7, 1.3)) return { label: '🍺 Le frigo : se requinquer', fn: () => { player.hp = 100; Audio.play('pick', 0.5); notify('🍺 Une bière, un sandwich (celui de Paco). Tu es en pleine forme.', '#8dffae'); } };
+      if (near(-5.4, -3.0, 1.4)) return { label: '🎵 Le juke-box', fn: () => { notify(pick(['🎵 Un vieux funk. Paco danse tout seul quelque part.', '🎵 Un morceau italien. Risotto ne dit rien, mais il ne zappe pas.', '🎵 Une ballade. Jo quitte la pièce.']), '#ff3da8'); try { Audio.tone(392, 0.2, 'triangle', 0.15); setTimeout(() => Audio.tone(494, 0.2, 'triangle', 0.15), 220); setTimeout(() => Audio.tone(587, 0.3, 'triangle', 0.15), 440); } catch (e) { } } };
+      if (near(1.0, -0.9, 1.2) || near(-1.0, 0.6, 1.2)) return { label: player.sitG ? '🛋 Se lever' : '🛋 S\'affaler sur le canapé', fn: () => { if (player.sitG) { player.sitG = false; player.seatY = 0; return; } const p = near(1.0, -0.9, 1.2) ? S.w(1.0, -1.25) : S.w(-1.2, 0.6); player.x = p.x; player.z = p.z; player.h = near(1.0, -0.9, 1.2) ? 0 : Math.PI / 2; player.sitG = true; player.seatY = 0.12; } };
+    }
+    if (fl === 2) {
+      if (near(-4.6, 3.6, 1.4)) return { label: '⬇ Descendre au 1er', fn: () => this.go(1, -3.3, -0.4, 0) };
+      if (near(4.9, -2.6, 1.3)) return { label: '💰 Le coffre de l\'équipe (' + fmtMoney(save.qgSafe || 0) + ')', fn: () => qgSafePanel() };
+      if (near(5.3, 1.2, 1.4)) return { label: '🔫 Le râtelier : recharger les armes', fn: () => { save.arms = save.arms || {}; save.ammo = save.ammo || {}; for (const [w, n] of [['pistol', 60], ['smg', 150], ['shotgun', 24]]) { save.arms[w] = true; save.ammo[w] = Math.max(save.ammo[w] || 0, n); } persist(); Audio.play('blip'); notify('🔫 Pistolet (2) · Mitraillette (3) · Fusil à pompe (4) : rechargés.', '#ffd36b'); } };
+      if (near(-5.0, -2.4, 1.4)) return { label: '👕 La garde-robe', fn: () => clothesPanel('👕 La garde-robe du QG', false) };
+      if (near(0, -2.0, 1.1)) return { label: player.sitG ? '🪑 Se lever' : '🪑 S\'asseoir au bureau du boss', fn: () => { if (player.sitG) { player.sitG = false; player.seatY = 0; return; } const p = S.w(0, -2.0); player.x = p.x; player.z = p.z; player.h = 0; player.sitG = true; player.seatY = 0.42; notify('🪑 Le fauteuil du boss. Il te va bien.', '#ffd23f'); } };
+    }
+    return null;
+  },
+  tick(dt) {
+    if (!this.on) return; QgOffice.tick();
+    if (player.sitG && (Math.abs(player.vx) > 0.1 || Math.abs(player.vz) > 0.1)) { player.sitG = false; player.seatY = 0; }
+    for (const q of this.crew) if (q.model && Math.hypot(q.x - player.x, q.z - player.z) < 3 && !q.sitG) face(q, player.x, player.z);
+    // LaMotta se promène, s'assoit, se recouche
+    const d = this.dog; if (d) { const S = this.sets()[this.fl]; d.wait -= dt; if (d.wait <= 0 && !d.tgt) { d.tgt = S.w(rnd(-4.5, 4), rnd(-3.5, 3.5)); d.sit = false; } if (d.tgt) { if (d.moveTo(d.tgt.x, d.tgt.z, 1.6, dt) < 0.3) { d.tgt = null; d.sp = 0; d.sit = true; d.wait = rnd(4, 9); } } d.tick(dt); if ((d.bark -= dt) <= 0 && Math.hypot(d.x - player.x, d.z - player.z) < 3) { d.bark = rnd(8, 14); notifyOnce('lmin', '🐕 « Wouf. »', 6); } }
+  },
+};
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  if (QgIn.on) return Missions.active ? null : QgIn.spots();
+  if (QgIn.ok() && !Missions.active && !G.set && !G.inside && !player.vehicle && Fronts.ready('qg')) { const d = Fronts.door('qg'); if (Math.hypot(player.x - d.x, player.z - d.z) < 2.6) return { label: '🏢 Entrer dans le QG', fn: () => QgIn.enter() }; }
+  return _nb();
+}; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { QgIn.tick(dt); } catch (e) { if (!QgIn.err) { QgIn.err = true; console.error('qg', e); } } }; }
+
+// =====================================================================
+//  LA SCÈNE FAÇON GOLDEN WIND (après les recrues)
+//  Toi dans le fauteuil du boss, dos à la ville. Jo à la fenêtre. Risotto près de l'escalier.
+//  Un homme du quartier, assis en face, t'explique ses problèmes.
+// =====================================================================
+const QgGW = {
+  beats(S) {
+    const L = SAY, O = QgRoom.O, w = QgRoom.w.bind(QgRoom), A = (from, look, x) => C3.at(O, from, [from[0] * 0.98, from[1], from[2] * 0.98 + 0.04], look, x);
+    const setup = () => {
+      try { RecNews.paper(false); } catch (e) { } Tw.rm([S.smoker, ...(S.cops || []), ...(S.press || [])]); S.cops = []; S.press = []; S.gw = [];
+      QgRoom.show(true); QgOffice.build(); QgOffice.g.visible = true; timeOfDay = 18.8;
+      const p = w(0, -2.0); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = 0; player.sitG = true; player.seatY = 0.42; player.lock = true; player.model.root.visible = true; Cam.init = false;
+      const mk = (x, z, look, sit, yo) => { const a = w(x, z); const q = c3npc(a.x, a.z, look, 0); q.pin = { x: a.x, z: a.z }; if (sit) { q.sitG = true; q.yOff = yo; } S.gw.push(q); return q; };
+      S.jo = mk(-3.0, -3.7, JO_LOOK); face(S.jo, w(-3.0, -8).x, w(-3.0, -8).z);
+      S.ris = mk(-4.4, 2.9, RISOTTO_LOOK); face(S.ris, w(0, 0).x, w(0, 0).z);
+      S.kow = mk(-4.6, 0.8, COP_LOOK, true, 0.12); face(S.kow, w(0, 0.8).x, w(0, 0.8).z);
+      S.tia = mk(3.8, -3.2, TIAGO_LOOK); face(S.tia, w(0, 0).x, w(0, 0).z);
+      S.ber = mk(4.2, 2.0, BERNIE_LOOK); face(S.ber, w(0, 0).x, w(0, 0).z);
+      S.pac = mk(2.6, 3.2, PACO_L); face(S.pac, w(0, 0).x, w(0, 0).z);
+      S.vis = mk(0, 0.3, { female: false, shirt: '#8a6a4a', pants: '#3a3a3a', hairStyle: 'short' }, true, 0.42); S.vis.h = Math.PI; face(S.vis, player.x, player.z);
+      const dp = w(-1.6, 1.2); S.dog = LaMotta.make(dp.x, dp.z, 0.8); S.dog.sit = true;
+    };
+    return [
+      { shot: () => A([0, 1.35, 3.6], [0, 1.3, -3]), min: 4, act: () => Room.fade(setup), tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Quelques semaines plus tard. Le QG.</i>', { dur: 3.6 })] },
+      { shot: () => A([0, 1.3, 1.6], [0, 1.25, -2.2]), min: 4.2, tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', 'Un homme du quartier : Depuis que le DX est tombé, il y a des types qui passent à ma boutique. Ils réclament « la protection ».', { dur: 4.2 })] },
+      { shot: () => A([-1.0, 1.4, 0.9], [-0.1, 1.3, 0.25]), min: 3.2, lines: [L('', 'Un homme du quartier : Ma fille a peur de rentrer seule. Je ne sais plus à qui demander…', { dur: 3.2 })] },
+      { shot: () => A([-3.6, 1.7, -2.6], [-3.0, 1.6, -4.2]), min: 2.6, lines: [L('', '<i>Jo, à la fenêtre, regarde Kujota s\'allumer.</i>', { dur: 2.6 })] },
+      { shot: () => A([-3.2, 1.7, 1.6], [-4.4, 1.65, 2.9]), min: 2.4, lines: [L('', '<i>Risotto, près de l\'escalier. Il ne quitte jamais la porte des yeux.</i>', { dur: 2.6 })] },
+      { shot: () => C3.on(player, { d: 1.7, side: 0.0, h: 1.3, lh: 1.25, push: 0.12 }), min: 1, lines: [L('heros', 'Plus personne ne viendra te réclamer quoi que ce soit.', { dur: 3 }), L('heros', 'Tu as ma parole.', { dur: 2.2 })] },
+      { shot: () => A([1.2, 1.4, 1.4], [0, 1.2, 0.3]), min: 2.4, act: () => { const v = S.vis; v.sitG = false; v.yOff = 0; v.pin = null; face(v, player.x, player.z); }, lines: [L('', 'Un homme du quartier : …Merci. Merci, patron.', { dur: 2.6 })] },
+      // le plan large, la musique qu'on imagine : la bande au complet
+      { shot: () => A([0, 2.6, 4.2], [0, 1.2, -2.6]), min: 5, act: () => { Tw.rm([S.vis]); S.vis = null; Aura.drone(6); }, tick: (dt, t) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Le patron de Kujota. Et sa bande.</i>', { dur: 4.6 })] },
+      { shot: () => A([2.4, 1.5, 0.6], [4.6, 1.1, 0.8]), min: 1, act: () => { const k = S.kow; }, lines: [L('kowal', 'Hé hé. « La démission surprise d\'un certain inspecteur K. » Pile à temps.', { dur: 3.2 })] },
+      // Jo et toi, devant la vitre
+      { shot: () => A([-1.6, 1.65, -2.2], [-3.0, 1.6, -3.7]), min: 1, act: () => { player.sitG = false; player.seatY = 0; const p = w(-1.9, -3.6); player.x = p.x; player.z = p.z; face(player, S.jo.x, S.jo.z); face(S.jo, player.x, player.z); }, lines: [L('heros', 'Jo. On n\'a pas besoin d\'un énorme secteur.', { dur: 2.8 }), L('heros', 'Kujota. Nos rues, nos gens. Ça suffit.', { dur: 2.8 })] },
+      { shot: () => C3.on(S.jo, { d: 1.5, side: 0.35, h: 1.6, lh: 1.5 }), min: 1, lines: [L('josephy', '…T\'as raison, le zig.', { dur: 2.2 })] },
+      { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Par contre… il reste quelqu\'un dehors.', { dur: 2.6 })] },
+      { shot: () => C3.on(S.jo, { d: 1.3, side: -0.3, h: 1.6, lh: 1.55, push: 0.1 }), min: 1, act: () => Aura.drone(5), lines: [L('josephy', '…Pink.', { dur: 2.4 })] },
+      { shot: () => C3.on(player, { d: 1.5, side: 0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On va la retrouver. Toi, moi… et Bernie au volant.', { dur: 3 })] },
+      { shot: () => A([0, 2.0, 2.6], [-1.0, 1.5, -4.2]), min: 1, act: () => { face(S.jo, w(-2, -8).x, w(-2, -8).z); face(player, w(-2, -8).x, w(-2, -8).z); }, lines: [L('josephy', 'Pour Raph.', { dur: 2.6 })] },
+    ];
+  },
+};
+Object.assign(window.__game, { QgIn, QgHall, QgLounge, QgOffice, QgGW, qgSafePanel });
 </script>
 </body>
 </html>
