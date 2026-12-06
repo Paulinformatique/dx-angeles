@@ -17265,6 +17265,290 @@ const QgGW = {
   },
 };
 Object.assign(window.__game, { QgIn, QgHall, QgLounge, QgOffice, QgGW, qgSafePanel });
+// ==== 49_pink2.js ====
+// =====================================================================
+//  CHAPITRE 4 (fin) — POUR RAPH : retrouver Pink
+//  ph 55 : 📱 Kowalski a un tuyau → 🎬 au QG : Pink et les « Battes Roses » à la fête foraine du ponton  → ph 56
+//  ph 56 : la nuit, départ du QG : 🎬 Bernie au volant → 🎮 la fête foraine fermée (les Battes Roses)
+//          → 🎬 Pink sur le toit du manège → 🎮 Pink, le retour (checkpoint) → 🎬 Jo, pour Raph          → ph 57
+//  ph 57 : la suite arrive bientôt
+// =====================================================================
+const PinkFair = risSet({ x: 80000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(32, 28), M('#ffffff', 0.9, 0, { map: Room.texWood(28, 22) }), 0, 0.01, 0); f.rotation.x = -Math.PI / 2; rep(f.material, 6, 6);
+  // les barrières tout autour, la mer au fond
+  const fence = M('#3a3f44', 0.6, 0.6); for (const [a, b, c, d] of [[-16, -14, 16, -14], [-16, 14, 16, 14], [-16, -14, -16, 14], [16, -14, 16, 14]]) { const Lg = Math.hypot(c - a, d - b), ang = Math.atan2(c - a, d - b); add(new THREE.BoxGeometry(0.08, 1.1, Lg), fence, (a + c) / 2, 0.55, (b + d) / 2, ang); wall(a, b, c, d); }
+  add(new THREE.PlaneGeometry(200, 60), new THREE.MeshBasicMaterial({ color: 0x0a1430 }), 0, 0.0, -45).rotation.x = -Math.PI / 2;
+  // le manège, au centre (on se bat autour)
+  add(new THREE.CylinderGeometry(3.2, 3.4, 0.5, 24), M('#7a1f3a', 0.6), 0, 0.25, -3); const roof = add(new THREE.ConeGeometry(3.6, 1.6, 24), M('#ff5fb7', 0.5, 0, { emissive: '#5a1030', emissiveIntensity: 0.5 }), 0, 3.9, -3); roof.castShadow = true;
+  add(new THREE.CylinderGeometry(0.35, 0.35, 3.2, 12), M('#c9a227', 0.3, 0.8), 0, 1.9, -3);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, x = Math.sin(a) * 2.6, z = -3 + Math.cos(a) * 2.6; add(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 6), M('#e8e8e8', 0.3, 0.8), x, 1.8, z); add(new THREE.BoxGeometry(0.25, 0.5, 0.8), M(['#ffffff', '#ffd23f', '#3ae3ff'][i % 3], 0.6), x, 1.1, z, a + Math.PI / 2); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, b = (i + 1) / 12 * Math.PI * 2; wall(Math.sin(a) * 3.5, -3 + Math.cos(a) * 3.5, Math.sin(b) * 3.5, -3 + Math.cos(b) * 3.5); }
+  // les stands fermés (rideaux baissés), sur les côtés
+  const awn = (col) => M('#ffffff', 0.8, 0, { map: canvasTex(128, 32, (q, w, h) => { for (let i = 0; i < 8; i++) { q.fillStyle = i % 2 ? '#f4f0e6' : col; q.fillRect(i * 16, 0, 16, h); } }, false) });
+  for (const [x, z, ry, col] of [[-12.5, -8, Math.PI / 2, '#c0392b'], [-12.5, 0, Math.PI / 2, '#2980b9'], [-12.5, 8, Math.PI / 2, '#27ae60'], [12.5, -8, -Math.PI / 2, '#8e44ad'], [12.5, 0, -Math.PI / 2, '#d35400'], [12.5, 8, -Math.PI / 2, '#c0392b']]) {
+    add(new THREE.BoxGeometry(4, 2.4, 2.2), M('#e8dcc8', 0.9), x, 1.2, z, ry); add(new THREE.BoxGeometry(4.2, 0.08, 1.2), awn(col), x + Math.sin(ry) * 1.5, 2.5, z + Math.cos(ry) * 1.5, ry).rotation.x = 0.3;
+    add(new THREE.BoxGeometry(3.6, 1.6, 0.06), M('#6d7378', 0.5, 0.6), x + Math.sin(ry) * 1.12, 1.2, z + Math.cos(ry) * 1.12, ry);
+    const s = x < 0 ? 1 : -1; wall(x - 1.1 * s, z - 2, x - 1.1 * s, z + 2);
+  }
+  // la grande roue, au fond, et les guirlandes
+  const tex = canvasTex(32, 32, (q, w, h) => { const gr = q.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, w, h); }, false);
+  const wheel = new THREE.Group(); wheel.position.set(4, 13, -24); R.add(wheel); this.wheel = wheel;
+  add(new THREE.TorusGeometry(10, 0.25, 8, 48), M('#d9d9d9', 0.4, 0.7), 4, 13, -24); for (let i = 0; i < 12; i++) { const sp = add(new THREE.BoxGeometry(0.15, 20, 0.15), M('#bfbfbf', 0.4, 0.7), 4, 13, -24); sp.rotation.z = i / 12 * Math.PI; }
+  for (const s of [-1, 1]) { const leg = add(new THREE.BoxGeometry(0.4, 14, 0.4), M('#9a9a9a', 0.5, 0.6), 4 + s * 4, 6, -24); leg.rotation.z = s * 0.3; }
+  for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: ['#ff4d6d', '#ffd23f', '#3ae3ff', '#ff5fb7'][i % 4], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); sp.position.set(Math.cos(a) * 10, Math.sin(a) * 10, 0.3); sp.scale.set(1.2, 1.2, 1); wheel.add(sp); }
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 16; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: '#ffe0a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); const a = i / 15; sp.position.set(-14 + a * 28, 4.2 - Math.sin(a * Math.PI) * 0.8, -12 + k * 7); sp.scale.set(0.5, 0.5, 1); R.add(sp); }
+  add(new THREE.PlaneGeometry(7, 1.2), text('FÊTE FORAINE · FERMÉE', { color: '#ffffff', glow: '#ff5fb7', bg: '#140810', size: 64, w: 1024, h: 160 }), 0, 4.2, 13.8, Math.PI).castShadow = false;
+  L(0xff5fb7, 0, 5, -3, 10, 16); L(0xffd8a0, -9, 4, 6, 6, 14); L(0xffd8a0, 9, 4, -6, 6, 14); L(0x8fb4ff, 0, 10, 8, 5, 30);
+});
+PinkFair.tickWheel = function (dt) { if (this.on && this.wheel) this.wheel.rotation.z += dt * 0.08; };
+
+// ---------- 🎬 le tuyau de Kowalski (au QG) ----------
+const PinkIntel = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.kow, S.jo, S.ber]); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY, O = QgRoom.O, w = QgRoom.w.bind(QgRoom), A = (from, look) => C3.at(O, from, [from[0] * 0.98, from[1], from[2] * 0.98 + 0.04], look);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      if (QgIn.on) { QgIn.clearPeople(); for (const s of QgIn.sets()) if (s.on && s !== QgRoom) s.show(false); QgIn.on = false; }
+      QgRoom.show(true); QgOffice.build(); timeOfDay = 20; const p = w(0.6, 1.4); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.sitG = false; player.seatY = 0; player.lock = true; Cam.init = false;
+      const mk = (x, z, look) => { const a = w(x, z); const q = c3npc(a.x, a.z, look, 0); q.pin = { x: a.x, z: a.z }; return q; };
+      S.kow = mk(-0.6, -1.9, COP_LOOK); S.kow.sitG = true; S.kow.yOff = 0.42; S.jo = mk(-2.0, -0.2, JO_LOOK); S.ber = mk(2.2, 0.2, BERNIE_LOOK);
+      for (const q of [S.jo, S.ber]) face(q, S.kow.x, S.kow.z); face(S.kow, player.x, player.z); face(player, S.kow.x, S.kow.z);
+    };
+    return {
+      title: 'Le tuyau', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => A([0.4, 1.9, 3.6], [-0.4, 1.2, -1.8]), min: 3, act: () => Room.fade(setup), lines: [L('', '<i>Le QG. Kowalski s\'est installé dans le fauteuil du boss. Évidemment.</i>', { dur: 3 })] },
+          { shot: () => on(S.kow, { side: 0.3, h: 1.35, lh: 1.25 }), min: 1, lines: [L('kowal', 'Pink. Elle est pas partie, gamin.', { dur: 2.4 }), L('kowal', 'Elle a ramassé ce qui reste du DX. Une dizaine de cinglés avec des battes roses. Les « Battes Roses ».', { dur: 3.6 })] },
+          { shot: () => on(S.kow, { side: -0.3, h: 1.35, lh: 1.25, d: 1.4 }), min: 1, lines: [L('kowal', 'Ils se planquent dans la vieille fête foraine du ponton. Fermée depuis l\'hiver.', { dur: 3.2 }), L('kowal', 'Elle y dort. Elle y rit. Toute la nuit. Hé hé… Même moi ça me file des frissons.', { dur: 3.4 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => { face(S.jo, player.x, player.z); }, lines: [L('josephy', 'J\'ai laissé la clé du taxi de Raph sur sa tombe.', { dur: 2.8 }), L('josephy', 'Ce soir, je lui ramène autre chose.', { dur: 2.6 })] },
+          { shot: () => on(S.ber, { side: -0.35 }), min: 1, act: () => face(S.ber, player.x, player.z), lines: [L('bernie', 'Le van est prêt. Plein fait. Je vous dépose, j\'attends, je vous ramène. C\'est mon métier.', { dur: 3.4 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Cette nuit. Toi, moi… et Bernie au volant.', { dur: 2.8 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 56; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('POUR RAPH', 'La fête foraine du ponton · de nuit (après 21 h)', 4, '#ff5fb7'), 1500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+// ---------- la nuit de la fête foraine ----------
+const PinkHunt = {
+  S: null,
+  clear() {
+    const S = this.S || {}; MuchBoss.bar(false); for (const m of [S.ring, S.laneM]) if (m) scene.remove(m);
+    Tw.rm([S.pink, S.jo, S.ber, ...(S.dx || [])]); if (PinkFair.on) PinkFair.show(false); if (PinkBoss.S === S) PinkBoss.S = null; player.lock = false; this.S = null;
+  },
+  out() { Fronts.out('qg'); G.set = false; },
+  def(retry) {
+    const S = this.S = { dx: [], allies: [] }, L = SAY, O = PinkFair.O, w = PinkFair.w.bind(PinkFair);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    const spawnWave = (n, off) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off, p = w(Math.sin(a) * 9, 2 + Math.cos(a) * 7); const q = recFoe(p.x, p.z, Object.assign({ female: Math.random() < 0.3 }, DXM_LOOK()), 75); try { RedSuit.apply(q); propIn(q, 'bat'); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); } };
+    const setup = () => {
+      if (QgIn.on) { QgIn.clearPeople(); for (const s of QgIn.sets()) if (s.on) s.show(false); QgIn.on = false; }
+      PinkFair.show(true); timeOfDay = 23.5; const p = w(0, 11.5); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.sitG = false; player.seatY = 0; Cam.init = false;
+      const j = w(1.4, 11.8); S.jo = c3npc(j.x, j.z, JO_LOOK, Math.PI); S.allies = [S.jo];
+      if (!retry) spawnWave(4, 0.4);
+    };
+    const pinkIntro = () => [
+      { shot: () => ({ from: [O.x + 3.2, 1.2, O.z + 4.5], to: [O.x + 3.0, 1.3, O.z + 4.2], look: [O.x, 4.8, O.z - 3], dur: 99 }), min: 3.2, act: () => {
+          if (retry) Room.fade(setup);
+          for (const g of S.dx) if (!g.removed) g.remove(); S.dx = [];
+          const t = w(0, -3); S.pink = c3npc(t.x, t.z, PINK_LOOK, 0); S.pink.yOff = 4.7; S.pink.pin = { x: t.x, z: t.z }; if (S.pink.model) S.pink.model.root.traverse(o => { o.frustumCulled = false; }); try { propIn(S.pink, 'bat'); } catch (e) { }
+          face(S.pink, player.x, player.z); Audio.play('blip', 0.4);
+        }, lines: [L('', '<i>Sur le toit du manège, une silhouette. Une batte rose sur l\'épaule.</i>', { dur: 3 }), L('pink', 'HIHIHI !', { dur: 1.6 })] },
+      { shot: () => ({ from: [O.x + 1.6, 4.4, O.z - 0.2], to: [O.x + 1.5, 4.5, O.z - 0.4], look: [O.x, 5.9, O.z - 3], dur: 99 }), min: 1, lines: [L('pink', 'Le jumeau ! T\'es venu jouer ?! J\'adore les fêtes foraines, moi !', { dur: 3 }), L('pink', 'Ton frère aussi, il était drôle. Il criait pas, lui. Il est juste… tombé. HIHI !', { dur: 3.4 })] },
+      { shot: () => on(S.jo, { side: 0.35, d: 1.4, lh: 1.6 }), min: 1, act: () => { face(S.jo, w(0, -3).x, w(0, -3).z); Aura.drone(5); }, lines: [L('josephy', 'Descends.', { dur: 2.2 })] },
+      { shot: () => ({ from: [O.x + 4, 2.0, O.z + 3], to: [O.x + 3.8, 2.0, O.z + 2.8], look: [O.x, 2.5, O.z - 1.5], dur: 99 }), min: 2.2, act: () => { S.jump = 0; S.pink.pin = null; }, tick: (dt) => { if (S.jump == null) return; S.jump = Math.min(1, S.jump + dt / 1.0); const P = S.pink, t = w(0, -3), d = w(0, 1.2); P.x = t.x + (d.x - t.x) * S.jump; P.z = t.z + (d.z - t.z) * S.jump; P.yOff = 4.7 * (1 - S.jump) + Math.sin(S.jump * Math.PI) * 1.2; if (S.jump >= 1 && !S.landed) { S.landed = true; P.yOff = 0; Cam.shake = 0.5; Audio.play('bump', 0.9); } }, lines: [L('', '<i>Elle saute. Atterrit en riant.</i>', { dur: 2 })] },
+      { shot: () => on(S.pink, { side: -0.35 }), min: 1, act: () => { const P = S.pink, d = w(0, 1.2); P.x = d.x; P.z = d.z; P.yOff = 0; face(P, player.x, player.z); }, lines: [L('pink', 'Allez ! On joue ! Le dernier debout gagne une peluche !', { dur: 2.8 })] },
+    ];
+    const steps = [];
+    if (!retry) steps.push(
+      { type: 'c3cine', beats: () => [
+        { shot: () => ({ from: [O.x + 2, 1.7, O.z + 16], to: [O.x + 1.8, 1.8, O.z + 15.4], look: [O.x, 4, O.z - 6], dur: 99 }), min: 3.4, act: () => Room.fade(setup), lines: [L('', '<i>Minuit. Le van jaune s\'arrête devant la fête foraine fermée. Bernie coupe les phares.</i>', { dur: 3.4 })] },
+        { shot: () => on(S.jo, { side: 0.35 }), min: 1, lines: [L('bernie', '<i>(dans le van)</i> Je laisse tourner le moteur. Revenez entiers.', { dur: 2.8 }), L('josephy', 'Pour Raph.', { dur: 2 })] },
+        { shot: () => ({ from: [O.x - 3, 1.8, O.z + 8], to: [O.x - 2.8, 1.8, O.z + 7.6], look: [O.x + 2, 1.4, O.z + 2], dur: 99 }), min: 2.6, act: () => { for (const g of S.dx) face(g, player.x, player.z); }, lines: [L('', 'Une Batte Rose : HIHI ! Des invités ! La patronne va être CONTENTE !', { dur: 2.8 })] },
+      ] },
+      { type: 'recfight', S: () => this.S, title: 'LES BATTES ROSES', sub: 'Jo se bat avec toi', text: 'Les Battes Roses' },
+      { type: 'fn', fn: () => { spawnWave(4, 1.2); for (const g of S.dx) if (!g.vBeaten) { g.go = true; g.state = 'fight'; g.t = 0; } HUD.big('ENCORE !', 'Ils sortent des stands', 2, '#ff5fb7'); } },
+      { type: 'recfight', S: () => this.S, title: '', sub: '', text: 'Encore des Battes Roses' },
+    );
+    steps.push({ type: 'c3cine', beats: pinkIntro }, { type: 'pinkboss2' }, { type: 'c3cine', beats: () => this.endBeats() });
+    return { title: 'Pour Raph', kind: 'story', noCrime: true, silent: true, steps, onComplete: () => this.done(), onFail: () => { try { Cine.kill(); } catch (e) { } const r = Tw.retry; this.clear(); if (!r) this.out(); } };
+  },
+  endBeats() {
+    const S = this.S, L = SAY, O = PinkFair.O, P = S.pink, J = S.jo;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    return [
+      { shot: () => C3.on(P, { d: 2.4, side: 0.6, h: 1.1, lh: 0.8 }), min: 2.8, act: () => { MuchBoss.bar(false); for (const m of [S.ring, S.laneM]) if (m) scene.remove(m); S.ring = S.laneM = null; for (const g of S.dx) if (!g.removed) { g.state = 'knocked'; g.knockT = 9999; } P.state = 'knocked'; P.knockT = 9999; P.sitUp = true; P.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; P.vx = P.vz = 0; Tw.ck = null; }, lines: [L('', '<i>Pink tombe à genoux. Sa batte roule sur les planches.</i>', { dur: 2.8 })] },
+      { shot: () => C3.on(P, { d: 1.6, side: -0.35, h: 1.0, lh: 0.9 }), min: 1, lines: [L('pink', 'Hihi… hi… C\'était… drôle…', { dur: 2.6 })] },
+      { shot: () => C3.two(J, P, { d: 3, h: 1.4, lh: 1.0 }), min: 2.4, act: () => { S.walk = 0; }, tick: (dt) => { if (S.walk == null) return; const d = J.moveTo(P.x + 1.4, P.z + 0.4, 1.1, dt); if (d < 0.2) { J.vx = J.vz = 0; face(J, P.x, P.z); S.walk = null; } }, lines: [L('', '<i>Jo s\'approche. Lentement.</i>', { dur: 2.4 })] },
+      { shot: () => on(J, { side: 0.35, d: 1.5 }), min: 1, act: () => { J.x = P.x + 1.4; J.z = P.z + 0.4; face(J, P.x, P.z); try { S.gun = propIn(J, 'gun'); } catch (e) { } }, lines: [L('josephy', 'Raph conduisait un taxi. Tu es montée. Il t\'a dit bonsoir.', { dur: 3.2 }), L('josephy', 'Il disait bonsoir à tout le monde.', { dur: 2.6 })] },
+      { shot: () => C3.on(P, { d: 1.5, side: 0.35, h: 1.0, lh: 0.9 }), min: 1, act: () => face(P, J.x, J.z), lines: [L('pink', '…Hihi. Et alors ?', { dur: 2.4 })] },
+      { shot: () => on(J, { side: -0.3, d: 1.3, push: 0.1 }), min: 1, act: () => Aura.drone(4), lines: [L('josephy', 'Et alors rien.', { dur: 2.4 })] },
+      // le coup de feu, hors champ : la grande roue, les lumières
+      { shot: () => ({ from: [O.x + 1, 1.2, O.z + 6], to: [O.x + 1, 1.5, O.z + 5.6], look: [O.x + 4, 13, O.z - 24], dur: 99 }), min: 3.4, act: () => { setTimeout(() => { Audio.play('shot', 1); Cam.shake = 0.3; }, 900); }, lines: [L('', '<i>La grande roue tourne. Un coup de feu. Le rire s\'arrête.</i>', { dur: 3.2 })] },
+      { shot: () => on(J, { side: 0.5, d: 2.2, h: 1.3, lh: 1.0 }), min: 2.6, act: () => { Tw.rm([P]); S.pink = null; if (S.gun && S.gun.parent) S.gun.parent.remove(S.gun); J.state = 'knocked'; J.knockT = 9999; J.sitUp = true; J.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; }, lines: [L('', '<i>Jo lâche le flingue. Il s\'assoit sur les planches.</i>', { dur: 2.6 })] },
+      { shot: () => C3.two(player, J, { d: 2.6, h: 1.3, lh: 1.0 }), min: 1, act: () => { player.x = J.x + 0.9; player.z = J.z + 0.6; face(player, J.x, J.z); }, lines: [L('josephy', '…C\'est fini, Raph.', { dur: 3 })] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Viens. On rentre.', { dur: 2.4 })] },
+      { shot: () => ({ from: [O.x, 2.2, O.z + 18], to: [O.x, 2.6, O.z + 19], look: [O.x + 4, 9, O.z - 24], dur: 99 }), min: 3.4, act: () => { setTimeout(() => Audio.play('horn', 0.3), 600); }, lines: [L('bernie', '<i>(au loin)</i> Tout le monde à bord ! Ligne 7, direction : la maison.', { dur: 3.2 })] },
+    ];
+  },
+  done() {
+    const D = Ch2.D; D.ph = 57; D.pinkDead = true; persist(); Tw.ck = null;
+    try { Rep.add(2500, 'Pink'); money(15000, 'Pink'); } catch (e) { }
+    Room.fade(() => { this.clear(); this.out(); });
+    const st = save.stats || {};
+    setTimeout(() => ChapterCard.show({
+      n: 4, title: 'POUR RAPH', cash: 15000, rep: 2500, crew: ['josephy', 'risotto', 'paco', 'tiago', 'kowal', 'bernie'],
+      stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['Pink', 'BOSS ÉLIMINÉ'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
+      next: 'Chapitre 5', teaser: 'Kujota respire. Le QG tourne. La bande est au complet… pour l\'instant.',
+      after: () => { },
+    }), 3200);
+  },
+};
+// Pink, le retour : le même combat que la première fois, en plus dur (on réutilise le moteur du combat de Pink)
+STEPS.pinkboss2 = {
+  start(s, c) { const S = PinkHunt.S; Tw.ck = () => PinkHunt.def(true); PinkBoss.S = S; if (S.jo) S.jo.vf = S.jo.vf || { cd: 0 }; STEPS.pboss.start(s, c); const P = S.pink; P.hp = P.hp0 = 1150; HUD.big('PINK', 'Esquive sa batte (Espace) · Jo se bat avec toi', 3, '#ff5fb7'); },
+  update(s, c, dt) { const S = PinkHunt.S; if (!S) return true; PinkBoss.S = S; const r = STEPS.pboss.update(s, c, dt); if (r) PinkBoss.S = null; return r; },
+};
+// K.O. pendant le combat contre Pink : on reprend quand elle saute du manège
+{ const _w = wasted; wasted = function (cause) {
+  const A = Missions.active, mk = Tw.ck;
+  if (!mk || !A || A.def.title !== 'Pour Raph') return _w(cause);
+  if (player.dead) return; player.dead = true; player.knockT = 99; HUD.big('K.O.', 'Retour au checkpoint…', 3, '#ff4d4d'); Audio.play('fail');
+  Tw.retry = true; setTimeout(() => { Missions.fail('K.O.', true); Tw.retry = false; setTimeout(() => { player.hp = 100; player.dead = false; player.knockT = 0; player.anim = null; player.lock = null; player.model.root.visible = true; Missions.start(mk()); }, 300); }, 2600);
+}; }
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 55) {
+    D.w55 = (D.w55 || 0) + dt;
+    if (D.w55 > 20 && !D.kowSms && !G.ui) { D.kowSms = true; persist(); Phone.text('Kowalski', 'Gamin. J\'ai un tuyau sur Pink. Ça coûte rien… pour toi. Rentre au QG.'); setTimeout(() => notify('📱 Kowalski : un tuyau sur Pink, au QG', '#ffb347'), 1200); }
+    const p = Fronts.door('qg'), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj(D.kowSms ? '<b>Pour Raph</b> : Kowalski a un tuyau sur Pink. <b>Rentre au QG</b> (' + Math.round(d) + ' m)' : '<b>Retrouver Pink</b> : pour Raph…', D.kowSms ? p : null);
+    if (D.kowSms && !Missions.active && !Cine.on && !player.dead && (QgIn.on || Fronts.at('qg', 3, 7))) Missions.start(PinkIntel.def());
+    return;
+  }
+  if (D.ph === 56) {
+    const p = Fronts.door('qg'), d = Math.hypot(player.x - p.x, player.z - p.z), night = pinkNight();
+    Story.setObj(night ? '<b>Pour Raph</b> : Jo et Bernie t\'attendent <b>devant le QG</b> (' + Math.round(d) + ' m)' : '<b>Pour Raph</b> : on y va <b>de nuit</b> (après 21 h) · rendez-vous devant le QG', p);
+    if (night && !Missions.active && !Cine.on && !player.dead && !Tw.retry && !QgIn.on && Fronts.at('qg', 3, 7)) Missions.start(PinkHunt.def(false));
+    return;
+  }
+  if (D.ph >= 57) { Story.setObj('<b>Kujota est à toi.</b> La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 55 && D.ph <= 57) { const m = D.ph === 55 ? (D.kowSms ? '<b>Kowalski :</b> Un tuyau sur Pink. Rentre au QG.' : '<b>Josephsson :</b> Pink. On la retrouve.') : D.ph === 56 ? '<b>Bernie :</b> Le van est prêt. Cette nuit, devant le QG.' : '<b>Josephsson :</b> …Merci, le zig.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+const RaphBat = { tick() { if (this.done || !QgHall.built) return; const D = StoryD(); if (!D || !D.pinkDead) return; this.done = true; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.022, 0.86, 10), new THREE.MeshStandardMaterial({ color: 0xff5fb7, roughness: 0.45 })); m.position.set(-2.2, 0.95, -4.05); m.rotation.z = 1.25; m.castShadow = true; QgHall.root.add(m); } };
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { PinkFair.tickWheel(dt); RaphBat.tick(); } catch (e) { } }; }
+// au QG, après : la batte rose posée devant la photo de Raph
+Object.assign(window.__game, { PinkFair, PinkIntel, PinkHunt });
+// ==== 50_casse.js ====
+// =====================================================================
+//  CHAPITRE 5 — LE CASSE DU MONARQUE (ambiance Ocean's Eleven)
+//  ph 57 : 📱 Kowalski : « J'ai un plan. Un gros. » → 🎬 au QG : le coup, puis l'équipe (cartes façon Ocean's) → ph 58
+//  ph 58 : les repérages au casino Le Monarque (à suivre)
+// =====================================================================
+PLACES.casino = { name: 'Casino Le Monarque', lat: 34.0152, lon: -118.4958, icon: '🎰', color: '#ffd23f', noRing: true };
+Fronts.defs.casino = { kind: 'casino', sizes: [[24, 16], [20, 14], [16, 12]], far: 900 };
+// la façade du casino : dorée, des colonnes, l'enseigne LE MONARQUE, un tapis rouge
+{ const _b = Fronts.build.bind(Fronts); Fronts.build = function (k) {
+  if (this.defs[k].kind !== 'casino') return _b(k);
+  const S = this.spot(k); if (!S) return; const st = this.s(k); st.built = true; st.S = S;
+  const W = S.W, D = S.D, c = Math.cos(S.h), s = Math.sin(S.h), W2 = (x, z) => ({ x: S.x + x * c + z * s, z: S.z - x * s + z * c });
+  const g = new THREE.Group(); g.position.set(S.x, GROUND_Y, S.z); g.rotation.y = S.h; scene.add(g); st.g = g;
+  const M = (col, r = 0.6, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: r, metalness: m }, e || {}));
+  const add = (geo, m, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+  const F = D / 2; WALL_REC = st.segs = [];
+  try {
+    add(new THREE.BoxGeometry(W, 12, D), M('#efe3c8', 0.7), 0, 6, 0); add(new THREE.BoxGeometry(W + 0.6, 0.8, D + 0.6), M('#c9a227', 0.3, 0.8), 0, 12.4, 0);
+    add(new THREE.BoxGeometry(W - 4, 5, 0.1), M('#1a1206', 0.1, 0.6, { emissive: '#ffcf70', emissiveIntensity: 0.45 }), 0, 2.6, F + 0.05);
+    for (let i = 0; i < 6; i++) { const x = -W / 2 + 2 + i * (W - 4) / 5; add(new THREE.CylinderGeometry(0.35, 0.4, 7, 16), M('#f6efe0', 0.5), x, 3.5, F + 1.2); add(new THREE.BoxGeometry(0.9, 0.3, 0.9), M('#c9a227', 0.3, 0.8), x, 7.1, F + 1.2); }
+    add(new THREE.BoxGeometry(W - 1, 0.5, 2.6), M('#c9a227', 0.3, 0.8), 0, 7.45, F + 1.2);
+    add(new THREE.PlaneGeometry(Math.min(W - 4, 12), 2), new THREE.MeshBasicMaterial({ map: Room.texText('LE MONARQUE', { color: '#ffd23f', glow: '#ffb000', bg: '#120c02', size: 110, w: 1024, h: 180 }), transparent: true, toneMapped: false }), 0, 9.4, F + 0.06).castShadow = false;
+    add(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: Room.texText('♛', { color: '#ffd23f', size: 200, w: 256, h: 256 }), transparent: true, toneMapped: false }), 0, 11, F + 0.06).castShadow = false;
+    const carpet = add(new THREE.PlaneGeometry(2.4, 5), M('#8a0f1e', 0.95), 0, 0.03, F + 2.5); carpet.rotation.x = -Math.PI / 2; carpet.castShadow = false;
+    for (const sx of [-1.6, 1.6]) { add(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), M('#c9a227', 0.3, 0.8), sx, 0.45, F + 4.6); }
+    add(new THREE.BoxGeometry(3.2, 0.04, 0.04), M('#8a0f1e', 0.6), 0, 0.82, F + 4.6);
+    const box = (w, d) => { const p = [W2(-w / 2, -d / 2), W2(w / 2, -d / 2), W2(w / 2, d / 2), W2(-w / 2, d / 2)]; for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; thickWall(a.x, a.z, b.x, b.z, 0.4); } }; box(W, D);
+    g.traverse(o => { o.frustumCulled = false; });
+  } catch (e) { console.error('casino', e); } finally { WALL_REC = null; }
+  const d = W2(0, F + 3.2); st.door = d; st.h = S.h; PLACES[k].pos = { x: d.x, z: d.z }; PLACES[k].h = S.h; try { BigMap.base = null; } catch (e) { }
+}; }
+
+// ---------- les cartes « façon Ocean's » : le nom, le rôle ----------
+const OceanCard = {
+  show(name, role, col = '#ffd23f') {
+    this.hide(); const el = document.createElement('div'); el.id = 'oceancard';
+    el.style.cssText = 'position:fixed;left:max(18px,4vw);bottom:max(120px,18vh);z-index:58;pointer-events:none;font-family:Georgia,serif;color:#fff;text-shadow:0 3px 14px #000;animation:ocin .5s ease-out';
+    el.innerHTML = `<div style="font:900 clamp(30px,7vw,64px)/1 Georgia,serif;letter-spacing:3px">${name}</div><div style="width:min(60vw,360px);height:3px;margin:8px 0;background:${col};box-shadow:0 0 12px ${col}"></div><div style="font:italic clamp(14px,3.4vw,22px) Georgia,serif;letter-spacing:4px;color:${col}">${role}</div>`;
+    if (!document.getElementById('oceancss')) { const st = document.createElement('style'); st.id = 'oceancss'; st.textContent = '@keyframes ocin{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}'; document.head.appendChild(st); }
+    document.body.appendChild(el);
+  },
+  hide() { const el = document.getElementById('oceancard'); if (el) el.remove(); },
+};
+
+// ---------- 🎬 le coup, au QG ----------
+const CasseCoup = {
+  S: null,
+  clear() { const S = this.S || {}; OceanCard.hide(); Tw.rm(S.crew || []); if (S.dog) S.dog.remove(); if (S.plan && S.plan.parent) S.plan.parent.remove(S.plan); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = { crew: [] }, L = SAY, O = QgRoom.O, w = QgRoom.w.bind(QgRoom), A = (from, look) => C3.at(O, from, [from[0] * 0.98, from[1], from[2] * 0.98 + 0.04], look);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.5, h: 1.6, lh: 1.5 }, o));
+    const card = (k, name, role, col, o) => ({ shot: () => on(S[k], Object.assign({ side: 0.35, push: 0.12 }, o)), min: 2.6, act: () => { OceanCard.show(name, role, col); face(S[k], player.x, player.z); Audio.play('blip', 0.25); } });
+    const setup = () => {
+      if (QgIn.on) { QgIn.clearPeople(); for (const s2 of QgIn.sets()) if (s2.on && s2 !== QgRoom) s2.show(false); QgIn.on = false; }
+      QgRoom.show(true); QgOffice.build(); timeOfDay = 21; const p = w(0, -1.95); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = 0; player.sitG = false; player.seatY = 0; player.lock = true; Cam.init = false;
+      const mk = (x, z, look, k) => { const a = w(x, z); const q = c3npc(a.x, a.z, look, 0); q.pin = { x: a.x, z: a.z }; S.crew.push(q); S[k] = q; return q; };
+      mk(-1.5, -0.3, COP_LOOK, 'kow'); mk(1.5, -0.4, JO_LOOK, 'jo'); mk(-3.0, -3.1, RISOTTO_LOOK, 'ris'); mk(2.9, 0.7, BERNIE_LOOK, 'ber'); mk(-2.7, 1.0, TIAGO_LOOK, 'tia'); mk(0.5, 1.1, PACO_L, 'pac');
+      const C = w(0, -1); for (const q of S.crew) face(q, C.x, C.z); face(S.ris, w(0, -1).x, w(0, -1).z);
+      const dp = w(1.7, 1.7); S.dog = LaMotta.make(dp.x, dp.z, Math.PI); S.dog.sit = true;
+      // les plans du casino sur le bureau
+      const tex = canvasTex(512, 384, (q, W, H) => { q.fillStyle = '#123a6a'; q.fillRect(0, 0, W, H); q.strokeStyle = 'rgba(255,255,255,.85)'; q.lineWidth = 3; q.strokeRect(30, 30, W - 60, H - 60); q.strokeRect(60, 60, 180, 120); q.strokeRect(270, 60, 180, 200); q.strokeRect(60, 210, 180, 110); q.setLineDash([8, 6]); q.strokeRect(300, 280, 120, 60); q.setLineDash([]); q.fillStyle = '#fff'; q.font = '900 26px monospace'; q.fillText('LE MONARQUE', 160, 25); q.font = '18px monospace'; q.fillText('SALLE DE JEU', 280, 160); q.fillText('ENTRÉE', 100, 125); q.fillText('BUREAUX', 95, 270); q.fillStyle = '#ffd23f'; q.fillText('COFFRE', 318, 318); q.fillText('✕', 352, 300); }, false);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })); pl.rotation.x = -Math.PI / 2; pl.position.set(0, 0.86, -1.0); QgRoom.root.add(pl); S.plan = pl;
+    };
+    return {
+      title: 'Le coup', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => A([0, 2.6, 3.4], [0, 0.9, -1.2]), min: 3.4, act: () => Room.fade(setup), tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Le QG. Toute la bande autour du bureau. Des plans étalés.</i>', { dur: 3.2 })] },
+          { shot: () => ({ from: [O.x + 0.2, GROUND_Y + 1.7, O.z - 0.3], to: [O.x + 0.15, GROUND_Y + 1.65, O.z - 0.4], look: [O.x, GROUND_Y + 0.86, O.z - 1.0], dur: 99 }), min: 2.6, lines: [L('', '<i>Les plans d\'un casino. Une croix rouge sur une pièce : COFFRE.</i>', { dur: 2.6 })] },
+          { shot: () => on(S.kow, { side: -0.35 }), min: 1, act: () => face(S.kow, player.x, player.z), lines: [L('kowal', 'Le Monarque. Le casino le plus chic de LA.', { dur: 2.6 }), L('kowal', 'Pendant dix ans, il a lavé l\'argent du DX. Tout ce que Kaimaxus a pris dort dans son coffre. Votre loyer aussi.', { dur: 4 })] },
+          { shot: () => on(S.kow, { side: 0.3, d: 1.3 }), min: 1, lines: [L('kowal', 'Un million. Personne n\'y est jamais entré.', { dur: 3 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => face(S.jo, S.kow.x, S.kow.z), lines: [L('josephy', 'Smoker peut pas le coffrer ?', { dur: 2.2 }), L('kowal', 'Sur le papier, il est plus propre que moi. Hé hé. Ce qui veut pas dire grand-chose.', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 1.7, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Alors on va chercher ses preuves… et notre argent.', { dur: 3 }), L('heros', 'Mais pour ça, il nous faut une vraie équipe.', { dur: 2.6 })] },
+          // les cartes façon Ocean's
+          { shot: () => C3.on(player, { d: 1.5, side: 0.3, h: 1.6, lh: 1.55, push: 0.12 }), min: 2.6, act: () => { OceanCard.show('TOI', 'Le cerveau', '#ffd23f'); Audio.play('blip', 0.25); }, lines: [L('heros', 'On entre en costard. On sort en riches.', { dur: 2.6 })] },
+          Object.assign(card('kow', 'KOWALSKI', 'L\'informateur', '#ffb347'), { lines: [L('kowal', 'Les caméras, les codes, les horaires des gardes. Je connais un gars.', { dur: 3 })] }),
+          Object.assign(card('ber', 'BERNIE', 'Le chauffeur', '#f4c20d'), { lines: [L('bernie', 'Donnez-moi un volant et trois minutes.', { dur: 2.6 })] }),
+          Object.assign(card('ris', 'RISOTTO', 'Le fantôme', '#b9a8ff', { h: 1.75, lh: 1.65 }), { lines: [L('risotto', 'Le toit.', { dur: 2 })] }),
+          Object.assign(card('tia', 'TIAGO', 'Les muscles', '#2ecc71'), { lines: [L('tiago', 'Si ça tourne mal, je fais du bruit. Beaucoup de bruit.', { dur: 2.8 })] }),
+          Object.assign(card('jo', 'JOSEPHSSON', 'Le sang-froid', '#ff2d55'), { lines: [L('josephy', 'Je reste près de toi, le zig. Comme d\'hab.', { dur: 2.6 })] }),
+          Object.assign(card('pac', 'PACO', 'Le baratin', '#f4d35e'), { lines: [L('paco', 'Moi je parle. Je parle BEAUCOUP. Ça distrait les gens !', { dur: 2.8 })] }),
+          { shot: () => { const g = S.dog, fx = Math.sin(g.h), fz = Math.cos(g.h); return { from: [g.x + fx * 2 + fz * 0.5, GROUND_Y + 0.9, g.z + fz * 2 - fx * 0.5], to: [g.x + fx * 1.8 + fz * 0.5, GROUND_Y + 0.85, g.z + fz * 1.8 - fx * 0.5], look: [g.x, GROUND_Y + 0.35, g.z], dur: 99 }; }, min: 2.6, act: () => { OceanCard.show('LAMOTTA', 'Le chien', '#ffffff'); const g = S.dog; g.h = Math.atan2(player.x - g.x, player.z - g.z); }, tick: (dt) => S.dog.tick(dt), lines: [L('', '<i>« Wouf. »</i>', { dur: 1.6 }), L('paco', 'Il mord les vigiles. On a testé.', { dur: 2.4 })] },
+          { shot: () => A([0, 2.8, 3.8], [0, 1.0, -1.6]), min: 4, act: () => { OceanCard.hide(); OceanCard.show('LE CASSE DU MONARQUE', 'Chapitre 5', '#ffd23f'); Aura.drone(5); }, tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Huit. Dont un chien.</i>', { dur: 3.6 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 58; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('LE CASSE DU MONARQUE', 'D\'abord : les repérages au casino', 4.5, '#ffd23f'), 1500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 57) {
+    D.w57 = (D.w57 || 0) + dt;
+    if (D.w57 > 25 && !D.casseSms && !G.ui && !Missions.active) { D.casseSms = true; persist(); Phone.text('Kowalski', 'Gamin. Passe au QG. J\'ai un plan. Un gros. Hé hé.'); setTimeout(() => notify('📱 Kowalski : un plan, au QG', '#ffb347'), 1200); }
+    const p = Fronts.door('qg'), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj(D.casseSms ? '<b>Le casse</b> : Kowalski a un plan. <b>Rentre au QG</b> (' + Math.round(d) + ' m)' : '<b>Kujota est à toi.</b> Profite…', D.casseSms ? p : null);
+    if (D.casseSms && !Missions.active && !Cine.on && !player.dead && (QgIn.on || Fronts.at('qg', 3, 7))) Missions.start(CasseCoup.def());
+    return;
+  }
+  if (D.ph >= 58) { const p = Fronts.door('casino'), d = Math.hypot(player.x - p.x, player.z - p.z); Story.setObj('<b>Le casse du Monarque</b> : les repérages au casino <b>Le Monarque</b> (' + Math.round(d) + ' m) · la suite arrive bientôt', p); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 57 && (D.ph >= 58 || D.casseSms)) { const m = D.ph === 57 ? '<b>Kowalski :</b> J\'ai un plan. Un gros. Passe au QG.' : '<b>Kowalski :</b> Le Monarque. Va jeter un œil… discrètement.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { CasseCoup, OceanCard });
 </script>
 </body>
 </html>
