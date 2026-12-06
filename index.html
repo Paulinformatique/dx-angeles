@@ -17056,7 +17056,7 @@ QgDog.off = true; // LaMotta ne campe plus dehors : il vit dedans
 const qgMat = (c, r = 0.8, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e || {}));
 // un canapé (dossier vers -z local), une chaise, une plante, une lampe
 function qgSofa(add, x, z, ry, w = 2.2, col = '#7a3b2e') { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; const m = qgMat(col, 0.9); const p = (geo, px, py, pz) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.castShadow = me.receiveShadow = true; g.add(me); }; p(new THREE.BoxGeometry(w, 0.42, 0.85), 0, 0.21, 0); p(new THREE.BoxGeometry(w, 0.5, 0.2), 0, 0.65, -0.33); p(new THREE.BoxGeometry(0.2, 0.32, 0.85), -w / 2 + 0.1, 0.55, 0); p(new THREE.BoxGeometry(0.2, 0.32, 0.85), w / 2 - 0.1, 0.55, 0); for (let i = 0; i < Math.round(w / 0.75); i++) p(new THREE.BoxGeometry(0.62, 0.12, 0.62), -w / 2 + 0.45 + i * 0.68, 0.48, 0.05); return g; }
-function qgChair(x, z, ry, col = '#141414') { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; const m = qgMat(col, 0.4, 0.2); const p = (geo, px, py, pz) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.castShadow = true; g.add(me); }; p(new THREE.BoxGeometry(0.62, 0.12, 0.6), 0, 0.5, 0); p(new THREE.BoxGeometry(0.62, 0.9, 0.12), 0, 1.0, -0.3); p(new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), 0, 0.24, 0); p(new THREE.BoxGeometry(0.5, 0.04, 0.5), 0, 0.03, 0); return g; }
+function qgChair(x, z, ry, col = '#141414', bh = 0.9) { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; const m = qgMat(col, 0.4, 0.2); const p = (geo, px, py, pz) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.castShadow = true; g.add(me); }; p(new THREE.BoxGeometry(0.62, 0.12, 0.6), 0, 0.5, 0); p(new THREE.BoxGeometry(0.62, bh, 0.12), 0, 0.55 + bh / 2, -0.3); p(new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), 0, 0.24, 0); p(new THREE.BoxGeometry(0.5, 0.04, 0.5), 0, 0.03, 0); return g; }
 function qgPlant(x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.45, 12), qgMat('#c8b49a', 0.9)); pot.position.y = 0.22; g.add(pot); for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 5), qgMat('#2f6b34', 0.9)); const a = i / 7 * Math.PI * 2; l.position.set(Math.sin(a) * 0.12, 0.85, Math.cos(a) * 0.12); l.rotation.set(Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4); g.add(l); } return g; }
 function qgLamp(x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), qgMat('#222222', 0.4, 0.7)); st.position.y = 0.75; g.add(st); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.3, 14, 1, true), qgMat('#f2d8a8', 0.8, 0, { emissive: '#ffcf80', emissiveIntensity: 0.9, side: THREE.DoubleSide })); sh.position.y = 1.55; g.add(sh); return g; }
 function qgStairs(add, M, x, z, up = true) { for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(1.6, 0.22 * (i + 1), 0.36), M('#5b4a3c', 0.8), x, 0.11 * (i + 1), z + (up ? -i * 0.36 : i * 0.36)); }
@@ -17112,17 +17112,17 @@ const QgOffice = {
     add(new THREE.CylinderGeometry(0.06, 0.1, 0.35, 10), qgMat('#c9a227', 0.3, 0.8), 0.8, 1.0, -1.1); add(new THREE.CylinderGeometry(0.12, 0.18, 0.12, 14, 1, true), qgMat('#0e5a2a', 0.3, 0.2, { emissive: '#0e5a2a', emissiveIntensity: 0.8, side: THREE.DoubleSide }), 0.8, 1.2, -1.1);
     add(new THREE.BoxGeometry(0.3, 0.02, 0.4), qgMat('#e8e0d0', 0.8), -0.4, 0.85, -1.0);
     const boss = qgChair(0, -2.0, 0, '#120808'); boss.scale.setScalar(1.15); g.add(boss); this.boss = boss;
-    const vis = qgChair(0, 0.3, Math.PI, '#3a2a1e'); g.add(vis);
+    const vis = qgChair(0, 0.3, Math.PI, '#3a2a1e', 0.45); g.add(vis);
     const couch = qgSofa(add, -4.6, 0.8, Math.PI / 2, 2.4, '#2a2f3a'); g.add(couch);
     // le coffre de l'équipe, le râtelier, la garde-robe
     add(new THREE.BoxGeometry(0.9, 1.1, 0.8), qgMat('#3d4a52', 0.3, 0.85), 4.9, 0.55, -3.5); add(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), qgMat('#c9a227', 0.3, 0.9), 4.9, 0.7, -3.08).rotation.x = Math.PI / 2;
     add(new THREE.BoxGeometry(0.15, 1.6, 1.8), qgMat('#3a3a3a', 0.5, 0.6), 5.85, 1.5, 1.2); for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.08, 0.12, 0.9), qgMat('#151515', 0.4, 0.7), 5.7, 1.1 + i * 0.4, 1.2);
     add(new THREE.BoxGeometry(0.7, 2.0, 1.4), qgMat('#5a3a22', 0.6), -5.6, 1.0, -2.4);
     add(new THREE.PlaneGeometry(0.7, 0.3), text('COFFRE', { color: '#ffd23f', bg: '#111111', size: 60, w: 256, h: 96 }), 4.9, 1.3, -3.08).castShadow = false;
-    g.add(qgPlant(-5.3, 3.8)); g.add(qgPlant(5.3, 3.8)); g.add(qgLamp(-3.2, -3.6));
+    g.add(qgPlant(-5.3, 3.8)); g.add(qgPlant(5.3, 3.8)); g.add(qgLamp(-5.3, -3.7));
     add(new THREE.BoxGeometry(1.7, 0.02, 1.9), qgMat('#0c0a08', 0.9), -4.6, 0.015, 3.5); add(new THREE.BoxGeometry(0.05, 0.9, 1.9), qgMat('#c9a227', 0.4, 0.7), -3.72, 0.45, 3.5); add(new THREE.BoxGeometry(0.05, 0.05, 1.9), qgMat('#c9a227', 0.4, 0.7), -3.72, 0.92, 3.5);
     const W = (a, b, c, d) => thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.3);
-    W(-1.2, -1.5, 1.2, -1.5); W(-1.2, -0.5, 1.2, -0.5); W(4.45, -3.9, 4.45, -3.1); W(-5.95, -3.1, -5.25, -3.1); W(-5.25, -3.1, -5.25, -1.7);
+    // (pas de murs de collision ici : ils attireraient la caméra des cinématiques)
     this.light = new THREE.PointLight(0xffe2b0, 0, 12, 1.5); this.light.position.set(O.x, GROUND_Y + 3, O.z); this.light.visible = false; scene.add(this.light); QgRoom.lights.push(this.light); this.light._I = 6;
   },
   tick() { if (!QgRoom.on) return; this.build(); const A = Missions.active; this.g.visible = !(A && A.def.title === 'Notre QG'); },
@@ -17242,15 +17242,15 @@ const QgGW = {
       const dp = w(-1.6, 1.2); S.dog = LaMotta.make(dp.x, dp.z, 0.8); S.dog.sit = true;
     };
     return [
-      { shot: () => A([0, 1.35, 3.6], [0, 1.3, -3]), min: 4, act: () => Room.fade(setup), tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Quelques semaines plus tard. Le QG.</i>', { dur: 3.6 })] },
-      { shot: () => A([0, 1.3, 1.6], [0, 1.25, -2.2]), min: 4.2, tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', 'Un homme du quartier : Depuis que le DX est tombé, il y a des types qui passent à ma boutique. Ils réclament « la protection ».', { dur: 4.2 })] },
+      { shot: () => A([0, 1.65, 3.8], [0, 1.25, -3]), min: 4, act: () => Room.fade(setup), tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Quelques semaines plus tard. Le QG.</i>', { dur: 3.6 })] },
+      { shot: () => A([0.35, 1.6, 1.4], [0, 1.2, -2.2]), min: 4.2, tick: (dt) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', 'Un homme du quartier : Depuis que le DX est tombé, il y a des types qui passent à ma boutique. Ils réclament « la protection ».', { dur: 4.2 })] },
       { shot: () => A([-1.0, 1.4, 0.9], [-0.1, 1.3, 0.25]), min: 3.2, lines: [L('', 'Un homme du quartier : Ma fille a peur de rentrer seule. Je ne sais plus à qui demander…', { dur: 3.2 })] },
       { shot: () => A([-3.6, 1.7, -2.6], [-3.0, 1.6, -4.2]), min: 2.6, lines: [L('', '<i>Jo, à la fenêtre, regarde Kujota s\'allumer.</i>', { dur: 2.6 })] },
       { shot: () => A([-3.2, 1.7, 1.6], [-4.4, 1.65, 2.9]), min: 2.4, lines: [L('', '<i>Risotto, près de l\'escalier. Il ne quitte jamais la porte des yeux.</i>', { dur: 2.6 })] },
       { shot: () => C3.on(player, { d: 1.7, side: 0.0, h: 1.3, lh: 1.25, push: 0.12 }), min: 1, lines: [L('heros', 'Plus personne ne viendra te réclamer quoi que ce soit.', { dur: 3 }), L('heros', 'Tu as ma parole.', { dur: 2.2 })] },
       { shot: () => A([1.2, 1.4, 1.4], [0, 1.2, 0.3]), min: 2.4, act: () => { const v = S.vis; v.sitG = false; v.yOff = 0; v.pin = null; face(v, player.x, player.z); }, lines: [L('', 'Un homme du quartier : …Merci. Merci, patron.', { dur: 2.6 })] },
       // le plan large, la musique qu'on imagine : la bande au complet
-      { shot: () => A([0, 2.6, 4.2], [0, 1.2, -2.6]), min: 5, act: () => { Tw.rm([S.vis]); S.vis = null; Aura.drone(6); }, tick: (dt, t) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Le patron de Kujota. Et sa bande.</i>', { dur: 4.6 })] },
+      { shot: () => A([0, 2.4, 4.0], [0, 1.1, -2.4]), min: 5, act: () => { Tw.rm([S.vis]); S.vis = null; Aura.drone(6); }, tick: (dt, t) => { if (S.dog) S.dog.tick(dt); }, lines: [L('', '<i>Le patron de Kujota. Et sa bande.</i>', { dur: 4.6 })] },
       { shot: () => A([2.4, 1.5, 0.6], [4.6, 1.1, 0.8]), min: 1, act: () => { const k = S.kow; }, lines: [L('kowal', 'Hé hé. « La démission surprise d\'un certain inspecteur K. » Pile à temps.', { dur: 3.2 })] },
       // Jo et toi, devant la vitre
       { shot: () => A([-1.6, 1.65, -2.2], [-3.0, 1.6, -3.7]), min: 1, act: () => { player.sitG = false; player.seatY = 0; const p = w(-1.9, -3.6); player.x = p.x; player.z = p.z; face(player, S.jo.x, S.jo.z); face(S.jo, player.x, player.z); }, lines: [L('heros', 'Jo. On n\'a pas besoin d\'un énorme secteur.', { dur: 2.8 }), L('heros', 'Kujota. Nos rues, nos gens. Ça suffit.', { dur: 2.8 })] },
