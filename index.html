@@ -15076,7 +15076,7 @@ STEPS.pboss = {
 { const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
   if (D.ph === 33) {
     D.w33 = (D.w33 || 0) + dt; const night = pinkNight();
-    Story.setObj(night ? '<b>Pink</b> traîne avec les taxis de nuit…' : '<b>Pink</b> traîne avec les taxis de nuit… Attends la nuit (21 h)<br><small style="opacity:.8">Tu peux dormir chez toi pour avancer le temps</small>');
+    Story.setObj(night ? '<b>Pink</b> traîne avec les taxis de nuit…' : '<b>Pink</b> traîne avec les taxis de nuit… Attends la nuit (21 h)');
     if (D.w33 > 30 && night && !G.set && !G.inside && !Cutscene.active && !player.dead) { player.vx = player.vz = 0; Missions.start(RaphTaxi.def()); }
     return;
   }
@@ -15457,7 +15457,7 @@ STEPS.impfight = {
 { const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
   if (D.ph === 37) {
     const p = ImpMission.door(), d = Math.hypot(player.x - p.x, player.z - p.z), night = timeOfDay >= 21 || timeOfDay < 4;
-    Story.setObj(night ? '<b>La fourrière</b> : récupère le van de Raph avec Paco et Jo (' + Math.round(d) + ' m)' : '<b>La fourrière</b> : on y va <b>de nuit</b> (après 21 h) · ' + Math.round(d) + ' m<br><small style="opacity:.8">Tu peux dormir chez toi pour avancer le temps</small>', p);
+    Story.setObj(night ? '<b>La fourrière</b> : récupère le van de Raph avec Paco et Jo (' + Math.round(d) + ' m)' : '<b>La fourrière</b> : on y va <b>de nuit</b> (après 21 h) · ' + Math.round(d) + ' m', p);
     if (night && d < 14 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; const again = !!D.impSeen; D.impSeen = true; persist(); Missions.start(ImpMission.def(again)); }
     return;
   }
