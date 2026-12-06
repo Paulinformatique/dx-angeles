@@ -17569,7 +17569,7 @@ const CasinoSet = risSet({ x: 82000, z: 0 }, function ({ R, M, add, L, wall }) {
   for (const x of [-4, 4]) { add(new THREE.CylinderGeometry(1.4, 1.4, 0.9, 24), wood, x, 0.45, 0); add(new THREE.CylinderGeometry(1.3, 1.3, 0.04, 24), felt, x, 0.92, 0); const wheel = add(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 20), gold, x, 0.96, 0); wheel.name = 'roul'; }
   for (const x of [-8, 8]) { add(new THREE.BoxGeometry(2.6, 0.9, 1.3), wood, x, 0.45, 3.5); add(new THREE.BoxGeometry(2.5, 0.04, 1.2), felt, x, 0.92, 3.5); }
   add(new THREE.BoxGeometry(2.4, 0.66, 1.0), wood, -9, 0.33, -7); add(new THREE.BoxGeometry(2.3, 0.04, 0.95), M('#3a0a5a', 0.9), -9, 0.68, -7);
-  R.add(qgChair(-9, -5.8, Math.PI, '#3a0a1e')); R.add(qgChair(-9, -8.2, 0, '#f4f0e6'));
+  R.add(qgChair(-9, -5.8, Math.PI, '#3a0a1e')); R.add(qgChair(-9, -8.2, 0, '#f4f0e6', 0.5));
   add(new THREE.PlaneGeometry(3, 0.6), text('SALON PRIVÉ', { color: '#ffd23f', bg: '#120c02', size: 60, w: 512, h: 110 }), -9, 3.4, -10.83).castShadow = false;
   // les machines à sous
   for (const x of [-12.6, 12.6]) for (let z = -1; z <= 8; z += 1.5) { add(new THREE.BoxGeometry(0.8, 1.7, 0.8), M('#1a1a2a', 0.4, 0.5), x, 0.85, z); add(new THREE.PlaneGeometry(0.6, 0.5), M('#000000', 0.2, 0, { emissive: ['#ff3da8', '#3ae3ff', '#ffd23f'][Math.abs(Math.round(z)) % 3], emissiveIntensity: 1.1 }), x + (x < 0 ? 0.41 : -0.41), 1.25, z, x < 0 ? Math.PI / 2 : -Math.PI / 2); }
@@ -17648,7 +17648,7 @@ const CasRecon = {
       { shot: () => on(M, { side: 0.3 }), min: 1, lines: [L('monarque', 'Un nouveau visage. J\'aime les nouveaux visages.', { dur: 2.8 }), L('monarque', 'Je les oublie rarement.', { dur: 2.2 })] },
       { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.3, lh: 1.25 }), min: 1, lines: [L('heros', 'On m\'a dit que c\'était le casino le plus sûr de LA.', { dur: 2.8 })] },
       { shot: () => on(M, { side: -0.3, d: 1.4 }), min: 1, lines: [L('monarque', 'Le plus sûr du monde. Mon coffre ? Trois portes. Deux codes. Et moi.', { dur: 3.4 }), L('monarque', 'Personne n\'y est jamais entré. Personne n\'y entrera jamais.', { dur: 3 })] },
-      { shot: () => ({ from: [M.x + Math.sin(M.h) * 0.9, GROUND_Y + 1.5, M.z + Math.cos(M.h) * 0.9], to: [M.x + Math.sin(M.h) * 0.85, GROUND_Y + 1.48, M.z + Math.cos(M.h) * 0.85], look: [M.x, GROUND_Y + 1.2, M.z], dur: 99 }), min: 2.8, lines: [L('', '<i>Ses doigts jouent avec un pendentif doré, à son cou. Une petite clé.</i>', { dur: 2.8 })] },
+      { shot: () => C3.on(M, { d: 0.95, side: 0.15, h: 1.45, lh: 1.1 }), min: 2.8, lines: [L('', '<i>Ses doigts jouent avec un pendentif doré, à son cou. Une petite clé.</i>', { dur: 2.8 })] },
       { shot: () => on(M, { side: 0.35 }), min: 1, lines: [L('monarque', 'Bonne soirée, jeune homme. Revenez quand vous voulez… perdre.', { dur: 3 })] },
       { shot: () => C3.on(player, { d: 1.6, side: 0.4, h: 1.3, lh: 1.25 }), min: 1, lines: [L('heros', 'Oh, je reviendrai.', { dur: 2.4, think: true })] },
     ];
