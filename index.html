@@ -16730,8 +16730,8 @@ const Sheriff = {
   },
   bandana() {
     const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: 0x1fbf5f, roughness: 0.85 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.022, 8, 24), M); band.rotation.x = Math.PI / 2; band.scale.set(1, 1.12, 1); g.add(band);
-    for (const s2 of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.12), M); t.position.set(s2 * 0.03, -0.04, -0.15); t.rotation.set(0.9, s2 * 0.3, 0); g.add(t); }
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.028, 8, 24), M); band.rotation.x = Math.PI / 2; band.scale.set(1.05, 1.1, 1); g.add(band);
+    const tri = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.14, 3), M); tri.rotation.set(Math.PI, 0, 0); tri.position.set(0, -0.07, 0.085); tri.scale.set(1, 1, 0.35); g.add(tri);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return g;
   },
   put(q) {
@@ -16740,10 +16740,10 @@ const Sheriff = {
     m._hat = true; m.root.updateMatrixWorld(true);
     // le sommet du crâne : le haut du modèle, au-dessus de l'os de la tête
     const hp = head.getWorldPosition(new THREE.Vector3());
-    const top = new THREE.Vector3(hp.x, hp.y + (kind === 'bandana' ? 0.06 : (Sheriff.dy || 0.1)), hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
+    const top = new THREE.Vector3(hp.x, hp.y + (kind === 'bandana' ? -0.09 : (Sheriff.dy || 0.1)), hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
     const hat = kind === 'bandana' ? this.bandana() : this.make(); head.add(hat); hat.position.copy(head.worldToLocal(top.clone()));
     const hq = head.getWorldQuaternion(new THREE.Quaternion()), rq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.h);
-    hat.quaternion.copy(hq.invert().multiply(rq)); hat.rotateX(kind === 'bandana' ? 0.12 : -0.08);
+    hat.quaternion.copy(hq.invert().multiply(rq)); hat.rotateX(kind === 'bandana' ? 0.18 : -0.08);
     const ws = head.getWorldScale(new THREE.Vector3()); hat.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); m._hatObj = hat;
   },
   tick(dt) { if ((this.t -= dt) > 0) return; this.t = 0.4; for (const p of peds) if (!p.removed && p.look3d && (p.look3d.sheriff || p.look3d.acc) && p.model && !p.model._hat) try { this.put(p); } catch (e) { } },
@@ -16880,7 +16880,7 @@ const RecBernie = {
       const C = kujAround({ x: player.x, z: player.z }, 0); S.C = C; const a = recSpot(C, 2), b = recSpot(C, 4);
       S.jo = c3npc(a.x, a.z, JO_LOOK, 0); S.bernie = c3npc(b.x, b.z, BERNIE_LOOK, 0); S.bernie.sitG = true; S.bernie.yOff = 0; face(S.bernie, player.x, player.z); face(S.jo, b.x, b.z); face(player, b.x, b.z);
       const r = roadSpot(C.x, C.z, 6, 20, 1) || { x: C.x + 5, z: C.z, h: 0 };
-      S.van = new Vehicle('suv', r.x, r.z, r.h || 0, { kind: 'abandoned', model: MODEL_BY_ID.k_van && modelAvailable(MODEL_BY_ID.k_van) ? 'k_van' : null, owned: true, locked: false, keep: true }); try { S.van.setColor('#f4c20d'); } catch (e) { }
+      S.van = serviceVehicle('k_van', '#f4c20d', r.x, r.z, r.h || 0); S.van.siren = false; S.van.service = false; S.van.locked = false; S.van.owned = true; S.van.keep = true;
     };
     return {
       title: 'Ligne 7', kind: 'story', noCrime: true, silent: true, steps: [
@@ -16898,7 +16898,7 @@ const RecBernie = {
         { type: 'enterVeh', id: 'van', text: 'Monte dans le van jaune de Bernie' },
         { type: 'goto', dyn: () => Fronts.door('qg'), radius: 12, inVehicle: true, text: 'Ramène le van de Bernie au QG (sans trop l\'abîmer)', timeLimit: 300 },
         { type: 'c3cine', beats: () => [
-          { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 2.6, act: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } const C = kujAround({ x: player.x, z: player.z }, 0), a = recSpot(C, 2), b = recSpot(C, 3); S.bernie = c3npc(a.x, a.z, BERNIE_LOOK, 0); S.jo = c3npc(b.x, b.z, JO_LOOK, 0); for (const q of [S.bernie, S.jo]) face(q, player.x, player.z); }, lines: [L('', '<i>Bernie et Jo sont déjà là. Bernie caresse la carrosserie du van comme un vieux cheval.</i>', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 2.6, act: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } const v = S.van, dq = Fronts.door('qg'); if (v && !v.dead) { const r = roadSpot(dq.x, dq.z, 10, 26, 1); if (r) { v.x = r.x; v.z = r.z; v.h = r.h || v.h; v.vx = v.vz = 0; } } player.x = dq.x; player.z = dq.z; player.h = Fronts.h('qg'); Cam.init = false; const C = kujAround({ x: player.x, z: player.z }, 0), a = recSpot(C, 2), b = recSpot(C, 3); S.bernie = c3npc(a.x, a.z, BERNIE_LOOK, 0); S.jo = c3npc(b.x, b.z, JO_LOOK, 0); for (const q of [S.bernie, S.jo]) face(q, player.x, player.z); }, lines: [L('', '<i>Bernie et Jo sont déjà là. Bernie caresse la carrosserie du van comme un vieux cheval.</i>', { dur: 3.2 })] },
           { shot: () => on(S.bernie, { side: 0.35 }), min: 1, lines: [L('bernie', 'Ligne 7. Terminus : le QG.', { dur: 2.4 }), L('bernie', 'À partir de maintenant, c\'est moi qui conduis. Vous, vous montez.', { dur: 3 })] },
         ] },
       ],
@@ -16919,7 +16919,7 @@ const RecDog = {
       const C = kujAround({ x: player.x, z: player.z }, 0); S.C = C; const a = recSpot(C, 2), b = recSpot(C, 5);
       S.paco = c3npc(a.x, a.z, PACO_L, 0); face(S.paco, player.x, player.z); face(player, a.x, a.z); S.dog = LaMotta.make(b.x, b.z, 0); S.dog.sit = true;
     };
-    const dogShot = (d = 1.8, side = 0.5) => { const g = S.dog, fx = Math.sin(g.h), fz = Math.cos(g.h); return { from: [g.x + fx * d + fz * side, 0.7, g.z + fz * d - fx * side], to: [g.x + fx * (d - 0.2) + fz * side, 0.65, g.z + fz * (d - 0.2) - fx * side], look: [g.x, 0.3, g.z], dur: 99 }; };
+    const dogShot = (d = 2.4, side = 0.6) => { const g = S.dog, fx = Math.sin(g.h), fz = Math.cos(g.h); return { from: [g.x + fx * d + fz * side, 1.0, g.z + fz * d - fx * side], to: [g.x + fx * (d - 0.2) + fz * side, 0.95, g.z + fz * (d - 0.2) - fx * side], look: [g.x, 0.35, g.z], dur: 99 }; };
     return {
       title: 'Le meilleur de tous', kind: 'story', noCrime: true, silent: true, steps: [
         { type: 'c3cine', beats: () => [
