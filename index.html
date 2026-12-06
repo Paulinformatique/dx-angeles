@@ -14208,7 +14208,7 @@ const MuchBoss = {
   },
   setBar(k, rage) { const el = this.bar(true); el.querySelector('i').style.width = (k * 100) + '%'; el.querySelector('u').style.width = (k * 100) + '%'; el.classList.toggle('rage', !!rage); },
   ring(r, col = 0xff2020) { const m = new THREE.Mesh(THREE.RingGeometry ? new THREE.RingGeometry(r * 0.86, r, 40) : new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; scene.add(m); return m; },
-  lane(len) { const g = new THREE.PlaneGeometry(1.5, len); g.translate(0, len / 2, 0); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; const o = new THREE.Group(); o.add(m); scene.add(o); return o; },
+  lane(len) { const g = new THREE.PlaneGeometry(1.5, len); g.translate(0, -len / 2, 0); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.rotation.x = -Math.PI / 2; const o = new THREE.Group(); o.add(m); scene.add(o); return o; },
   // un gros foyer local (la façade du QG qui s'effondre)
   blaze(x, z) {
     const tex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h * 0.6, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,230,140,1)'); gr.addColorStop(0.35, 'rgba(255,120,30,0.8)'); gr.addColorStop(1, 'rgba(255,40,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
@@ -15090,6 +15090,106 @@ STEPS.pboss = {
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 34 && D.ph <= 35) { const m = D.ph === 34 ? '<b>Raphasson :</b> Le zig, ma cliente est chelou. Elle m\'a fait prendre la route du port et là elle sort une bat<br><br><b>Josephsson :</b> Raph répond plus. FONCE.' : '<b>Josephsson :</b> …'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { RaphTaxi, PinkBoss });
+// ==== 41_funeral.js ====
+// =====================================================================
+//  CHAPITRE 3 — POUR RAPH : l'enterrement
+//  ph 35 : (Raph est mort) SMS de Guido : l'enterrement, cimetière de Woodlawn      → ph 36
+//  ph 36 : va au cimetière → 🎬 l'enterrement (Guido parle, Jo pose la clé du taxi,
+//          Kowalski au loin) ; Guido : le van de Raph est à la fourrière             → ph 37
+//  ph 37 : à suivre (la fourrière)
+// =====================================================================
+PLACES.cemetery = { name: 'Cimetière de Woodlawn', lat: 34.0219, lon: -118.4709, icon: '✝', color: '#c8c8d0', noRing: true };
+const FunD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+
+// ---------- le cimetière (hors carte) ----------
+const Cemetery = {
+  O: { x: 60000, z: 0 }, built: false, lights: [], on: false,
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  build() {
+    if (this.built) return; this.built = true; const O = this.O;
+    const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    const grass = add(new THREE.PlaneGeometry(60, 50), M('#4f6b3a', 0.95)); grass.rotation.x = -Math.PI / 2; grass.castShadow = false;
+    const path = add(new THREE.PlaneGeometry(2.2, 50), M('#9a8f7c', 0.9), -6, 0.01, 0); path.rotation.x = -Math.PI / 2; path.castShadow = false;
+    // les tombes
+    const stone = M('#8f8f94', 0.8), stone2 = M('#6d6d72', 0.85);
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { const x = -18 + i * 5.2 + (j % 2) * 1.2, z = -14 + j * 6.5; if (Math.abs(x) < 4 && Math.abs(z) < 5) continue; if (Math.abs(x + 6) < 1.8) continue; const h = 0.7 + ((i * 7 + j * 3) % 4) * 0.12; add(new THREE.BoxGeometry(0.75, h, 0.16), (i + j) % 2 ? stone : stone2, x, h / 2, z); add(new THREE.BoxGeometry(0.9, 0.08, 1.7), stone2, x, 0.04, z + 0.9); }
+    // arbres
+    for (const [x, z, s] of [[-14, -2, 1.2], [12, -10, 1.4], [15, 6, 1.1], [-16, 10, 1.3], [6, 12, 1.0]]) { add(new THREE.CylinderGeometry(0.22 * s, 0.3 * s, 3.2 * s, 8), M('#4a3626', 0.9), x, 1.6 * s, z); add(new THREE.SphereGeometry(1.8 * s, 12, 10), M('#2f4a26', 0.95), x, 3.6 * s, z); }
+    // la tombe de Raphasson
+    add(new THREE.BoxGeometry(1.3, 1.25, 0.24), M('#2b2b30', 0.4, 0.2), 0, 0.62, -1.2);
+    const plate = add(new THREE.PlaneGeometry(1.1, 0.95), new THREE.MeshBasicMaterial({ map: Room.texText('RAPHASSON', { color: '#f4e3b2', bg: '#2b2b30', size: 64, w: 512, h: 160 }), toneMapped: false }), 0, 0.85, -1.07); plate.castShadow = false;
+    const sub = add(new THREE.PlaneGeometry(1.1, 0.3), new THREE.MeshBasicMaterial({ map: Room.texText('« Le plus rapide de Venice »', { color: '#d8d0bf', bg: '#2b2b30', size: 34, w: 512, h: 96 }), toneMapped: false }), 0, 0.42, -1.07); sub.castShadow = false;
+    const dirt = add(new THREE.BoxGeometry(1.1, 0.22, 2.1), M('#4a3524', 0.95), 0, 0.11, 0.1); dirt.castShadow = false;
+    for (let k = 0; k < 9; k++) { const f = add(new THREE.SphereGeometry(0.09, 8, 6), M(['#ff5fb7', '#ffd23f', '#ffffff', '#c0392b'][k % 4], 0.6), -0.4 + (k % 3) * 0.4, 0.28, -0.6 + Math.floor(k / 3) * 0.32); f.castShadow = false; }
+    // la clé du taxi, posée plus tard par Jo
+    this.key = add(new THREE.BoxGeometry(0.12, 0.03, 0.06), M('#f2c200', 0.3, 0.7), 0.15, 0.24, -0.95); this.key.visible = false;
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.2); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); };
+    L(0xe8ecff, 0, 8, 2, 30, 40); L(0xe8ecff, -10, 8, -6, 18, 30);
+  },
+  show(on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
+};
+
+const Funeral = {
+  E: null,
+  clear() { const E = this.E || {}; for (const k in E) if (E[k] && !E[k].removed && E[k].remove) E[k].remove(); this.E = null; if (Cemetery.on) Cemetery.show(false); },
+  setup() {
+    const E = this.E = {}, w = Cemetery.w.bind(Cemetery), C = w(0, -0.4);
+    Cemetery.show(true); Cemetery.key.visible = false; timeOfDay = 10.5;
+    const mk = (x, z, look) => { const p = w(x, z); const q = c3npc(p.x, p.z, look, 0); face(q, C.x, C.z); return q; };
+    E.guido = mk(-0.2, 2.2, ENZO_LOOK); E.paco = mk(-1.5, 2.0, PACO_L); E.jo = mk(1.3, 1.7, JO_LOOK); E.vip = mk(2.6, 2.4, VIPER_L()); E.garde = mk(3.4, 3.2, VIPER_L()); E.kow = mk(-13, -1, COP_LOOK);
+    const p = w(0.2, 3.3); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; face(player, C.x, C.z); player.sitG = false; Cam.init = false; this.C = C;
+  },
+  beats() {
+    const L = SAY, w = Cemetery.w.bind(Cemetery); let E = {}; const e = () => (E = this.E);
+    const S = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    const wide = () => { const a = w(-5, 9), b = w(-4.4, 8.2), l = w(0, 0); return { from: [a.x, 3.6, a.z], to: [b.x, 3.2, b.z], look: [l.x, 0.8, l.z], dur: 99 }; };
+    const stone = () => { const a = w(0.5, 1.2), b = w(0.35, 1.0), l = w(0, -1.1); return { from: [a.x, 1.0, a.z], to: [b.x, 0.95, b.z], look: [l.x, 0.75, l.z], dur: 99 }; };
+    return [
+      { shot: wide, min: 4, act: () => Room.fade(() => this.setup()), lines: [L('', '<i>Le lendemain matin. Cimetière de Woodlawn, Santa Monica.</i>', { dur: 3 }), L('', '<i>Le ciel est gris. Personne ne parle.</i>', { dur: 2.4 })] },
+      { shot: stone, min: 3.4, lines: [L('', '<i>RAPHASSON. « Le plus rapide de Venice ».</i>', { dur: 3 })] },
+      { shot: () => S(e().paco, { side: 0.3 }), min: 1, lines: [L('paco', 'Il conduisait comme un malade. Il rigolait tout le temps.'), L('paco', 'Même quand on perdait. Surtout quand on perdait.')] },
+      { shot: () => S(E.guido, { side: -0.35 }), min: 1, lines: [L('enzo', 'Raphasson est mort pour son frère.'), L('enzo', 'Il n\'y a pas de plus belle façon de partir. Ni de plus injuste.')] },
+      { shot: () => S(E.guido, { side: 0.3, d: 1.3 }), min: 1, lines: [L('enzo', 'Celle qui a fait ça paiera. Je vous le promets.')] },
+      { shot: () => S(E.vip, { side: -0.3 }), min: 1, lines: [L('viperP', 'Les Vipers sont venus. Ton frère était des nôtres, Josephsson. Pour toujours.')] },
+      { shot: () => C3.two(E.jo, E.vip, { d: 2.8, h: 1.6, lh: 1.4 }), min: 2.6, act: () => { const t = w(0.6, 0.6); E.jo.moveT = t; }, tick: (dt) => { const q = E.jo; if (q && q.moveT && q.moveTo(q.moveT.x, q.moveT.z, 1.1, dt) < 0.3) { q.vx = q.vz = 0; q.moveT = null; face(q, this.C.x, this.C.z); q.state = 'knocked'; q.knockT = 9999; q.sitUp = true; } }, lines: [L('', '<i>Josephsson s\'avance seul jusqu\'à la tombe. Il s\'agenouille.</i>', { dur: 2.6 })] },
+      { shot: stone, min: 3, act: () => { const q = E.jo; if (q.moveT) { q.x = q.moveT.x; q.z = q.moveT.z; q.moveT = null; } q.state = 'knocked'; q.knockT = 9999; q.sitUp = true; face(q, this.C.x, this.C.z); Cemetery.key.visible = true; Audio.play('pick', 0.4); }, lines: [L('', '<i>Il pose la clé du taxi sur la tombe.</i>', { dur: 2.6 })] },
+      { shot: () => C3.on(E.jo, { d: 1.3, side: 0.4, h: 1.05, lh: 0.85 }), min: 1, lines: [L('josephy', 'Repose-toi, frérot.'), L('josephy', 'Je m\'occupe du reste. De tout le reste.', { dur: 3 })] },
+      { shot: () => { const k = E.kow, a = w(-6, 2); return { from: [a.x, 1.7, a.z], to: [a.x - 0.3, 1.7, a.z - 0.2], look: [k.x, 1.5, k.z], dur: 99 }; }, min: 3.2, act: () => { face(E.kow, this.C.x, this.C.z); E.kow.punch = 0.001; }, lines: [L('', '<i>Au loin, sous un arbre, Kowalski. Il soulève son chapeau… et repart.</i>', { dur: 3 })] },
+      { shot: () => S(E.guido, { side: -0.3 }), min: 1, act: () => face(E.guido, player.x, player.z), lines: [L('enzo', 'Le zig. Une dernière chose.'), L('enzo', 'Le van de Raph est à la fourrière de la police. Ce van, c\'était toute sa vie.')] },
+      { shot: () => S(E.guido, { side: 0.3, d: 1.3 }), min: 1, lines: [L('enzo', 'Toi, Paco et Jo, vous irez le récupérer.'), L('enzo', 'Moi, j\'ai une autre affaire à régler. De l\'autre côté de la ville.')] },
+      { shot: () => S(E.paco, { side: -0.3 }), min: 1, act: () => face(E.paco, player.x, player.z), lines: [L('paco', 'On le ramène, le van. Pour Raph.')] },
+      { shot: wide, min: 3, lines: [L('', '<i>Le vent se lève sur Woodlawn.</i>', { dur: 2.6 })] },
+    ];
+  },
+  def() {
+    return {
+      title: 'Pour Raph', kind: 'story', silent: true, lock: true, noCrime: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
+      onComplete: () => { const D = Ch2.D; D.ph = 37; persist(); Room.fade(() => { this.clear(); const p = this.door(); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; }); setTimeout(() => HUD.big('POUR RAPH', 'Le van de Raph est à la fourrière', 4.5, '#c8c8d0'), 1600); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = Cemetery.on; this.clear(); if (was) { const p = this.door(); player.x = p.x; player.z = p.z; } },
+    };
+  },
+  door() { const c = ll2w(PLACES.cemetery.lat, PLACES.cemetery.lon); if (this._d) return this._d; const ne = nearestEdge(c.x, c.z, e => e.drive, 300); const w = ne ? walkSpot(ne.px, ne.pz, 0, 10) : null; this._d = w || (ne ? { x: ne.px, z: ne.pz } : c); PLACES.cemetery.pos = this._d; return this._d; },
+};
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 35) {
+    Story.setObj('<b>Pour Raph.</b> …');
+    D.w35 = (D.w35 || 0) + dt; if (D.w35 > 20 && !G.set && !G.ui) { D.ph = 36; persist(); Phone.text('Guido', 'L\'enterrement de Raph. Au cimetière de Woodlawn. Tout le monde sera là.'); setTimeout(() => notify('📱 Guido : l\'enterrement de Raph, cimetière de Woodlawn', '#c8c8d0'), 1200); }
+    return;
+  }
+  if (D.ph === 36) {
+    const p = Funeral.door(), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj('<b>Pour Raph</b> : va à l\'enterrement, au <b>cimetière de Woodlawn</b> (' + Math.round(d) + ' m)', p);
+    if (d < 14 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; Missions.start(Funeral.def()); }
+    return;
+  }
+  if (D.ph === 37) { Story.setObj('<b>La fourrière</b> : récupérer le van de Raph avec Paco et Jo. La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 36 && D.ph <= 37) { const m = D.ph === 36 ? '<b>Guido :</b> L\'enterrement de Raph. Cimetière de Woodlawn.' : '<b>Guido :</b> Le van de Raph est à la fourrière. Toi, Paco et Jo.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { Cemetery, Funeral });
 </script>
 </body>
 </html>
