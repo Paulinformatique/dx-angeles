@@ -5873,6 +5873,11 @@ function drawMinimap() {
   drawFog(g);
   if (Wanted.stars && !Wanted.seen && Wanted.lastSeen) { g.fillStyle = (performance.now() % 800) < 400 ? 'rgba(255,40,40,.18)' : 'rgba(40,90,255,.18)'; g.beginPath(); g.arc(Wanted.lastSeen.x, Wanted.lastSeen.z, 40 + Wanted.stars * 25, 0, TAU); g.fill(); }
   const A = Missions.active; if (A && A.hint) { g.fillStyle = 'rgba(255,210,63,.22)'; g.strokeStyle = 'rgba(255,210,63,.8)'; g.lineWidth = 3 / k; g.beginPath(); g.arc(A.hint.x, A.hint.z, A.hint.r, 0, TAU); g.fill(); g.stroke(); }
+  // les bâtiments de l'histoire (QG, casino, boutiques…) : le contour et la porte d'entrée
+  if (save.fronts) for (const fk in save.fronts) { const F = save.fronts[fk], P = PLACES[fk]; if (!F || !P || !isFinite(F.x) || !F.W) continue; if (Math.abs(F.x - player.x) > 400 || Math.abs(F.z - player.z) > 400) continue;
+    const cc = Math.cos(F.h || 0), ss = Math.sin(F.h || 0), Wp = (x, z) => [F.x + x * cc + z * ss, F.z - x * ss + z * cc], w2 = F.W / 2, d2_ = F.D / 2;
+    g.beginPath(); for (const [x, z] of [[-w2, -d2_], [w2, -d2_], [w2, d2_], [-w2, d2_]]) { const q = Wp(x, z); g.lineTo(q[0], q[1]); } g.closePath(); g.fillStyle = fk === 'qg' ? '#5a5140' : '#4a4f57'; g.fill(); g.lineWidth = 2.4 / k; g.strokeStyle = P.color || '#ffd23f'; g.stroke();
+    const a = Wp(-1.4, d2_), b = Wp(1.4, d2_); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineWidth = 6 / k; g.strokeStyle = '#ffffff'; g.stroke(); }
   if (HUD.route && HUD.route.length > 1) { g.strokeStyle = (A && A.tgt) || (HUD.gps && HUD.gps.story) ? '#ffd23f' : '#c56cf0'; g.lineWidth = 7 / k * 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(HUD.route[0].x, HUD.route[0].z); for (const n of HUD.route) g.lineTo(n.x, n.z); g.stroke(); }
   g.restore();
   // icônes
@@ -15723,7 +15728,7 @@ const Fronts = {
     const s = this.s(k); if (s.door) return s.door;
     // pas encore construit : un point de route approximatif pour le GPS (recalculé de temps en temps)
     const now = performance.now(); if (s.tmp && now - s.tmpT < 2500) return s.tmp;
-    const P = PLACES[k]; if (!P) return { x: player.x, z: player.z }; const c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); s.tmp = ne ? { x: ne.px, z: ne.pz } : c; s.tmpT = now; return s.tmp;
+    let P = PLACES[k]; if (!P && k === 'qg') try { P = qgPlace(); } catch (e) { } if (!P) { const sv = save.fronts && save.fronts[k]; return sv && isFinite(sv.x) ? { x: sv.x, z: sv.z } : { x: player.x, z: player.z }; } const c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); s.tmp = ne ? { x: ne.px, z: ne.pz } : c; s.tmpT = now; return s.tmp;
   },
   h(k) { return this.s(k).h || 0; },
   // le joueur est devant la porte (à pied), ou tout près en voiture (on le fait descendre)
@@ -16486,8 +16491,10 @@ const NURSE_LOOK = { female: true, shirt: '#7fc8a9', pants: '#7fc8a9', hairStyle
 const QG_COST = 150000, QG_PART = 100000; // Jo et Risotto apportent l'autre moitié
 // le futur QG : des bureaux à vendre à Kujota, juste à côté de chez toi
 function qgPlace() {
-  if (PLACES.qg) return PLACES.qg; const H = PLACES.home && PLACES.home.pos; if (!H) return null; const ll = w2ll(H.x, H.z);
-  PLACES.qg = { name: 'Bureaux à vendre (à côté de chez toi)', lat: ll.lat, lon: ll.lon, icon: '🏢', color: '#ffd23f', noRing: true };
+  if (PLACES.qg) return PLACES.qg; const sv = save.fronts && save.fronts.qg; const H = (PLACES.home && PLACES.home.pos) || (sv && isFinite(sv.x) && sv) || (PLACES.home && ll2w(PLACES.home.lat, PLACES.home.lon)); if (!H) return null; const ll = w2ll(H.x, H.z);
+  PLACES.qg = { lat: ll.lat, lon: ll.lon, icon: '🏢', color: '#ffd23f', noRing: true };
+  Object.defineProperty(PLACES.qg, 'name', { get: () => { const D = save.story && save.story.c2; return D && D.qgBought ? 'Le QG' : 'Bureaux à vendre (à côté de chez toi)'; }, enumerable: true });
+  if (sv && isFinite(sv.x)) { const c = Math.cos(sv.h || 0), s2 = Math.sin(sv.h || 0), dz = (sv.D || 10) / 2 + 3; PLACES.qg.pos = { x: sv.x + dz * s2, z: sv.z + dz * c }; } else PLACES.qg.pos = { x: H.x, z: H.z }; try { BigMap.base = null; } catch (e) { }
   Fronts.defs.qg = { kind: 'office', sizes: [[12, 10], [10, 9], [9, 8]] }; return PLACES.qg;
 }
 const QgRoom = risSet({ x: 74000, z: 0 }, function ({ M, add, L, wall }) {
@@ -17696,6 +17703,360 @@ STEPS.casrecon = {
 }; }
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { if (CasinoSet.on && CasinoSet.root) CasinoSet.root.traverse(o => { if (o.name === 'roul') o.rotation.y += dt * 3; }); } catch (e) { } }; }
 Object.assign(window.__game, { CasinoSet, CasRecon, Suspect, casSeen: () => STEPS.casrecon.seen() });
+// ==== 52_prepa.js ====
+// =====================================================================
+//  CHAPITRE 5 — LA PRÉPARATION (ph 59) puis LA VEILLE (ph 60)
+//  4 missions, dans l'ordre qu'on veut :
+//   · Bernie   : le fourgon blindé (le voler au dépôt Brinkman, semer la police, le ramener au QG)
+//   · Kowalski : les codes des caméras (filer Marty, le technicien d'Aegis, et fouiller sa sacoche au café)
+//   · Risotto  : le toit du casino (poser 3 ancrages autour de la verrière sans se faire prendre par les projecteurs)
+//   · Paco     : la diversion (répéter le baratin, avec Tiago en faux vigile, et LaMotta qui vole le badge)
+//  ph 59 → (4/4) → SMS de Kowalski → 🎬 la veille, au QG : le plan, une dernière fois → ph 60 (le jour J, à suivre)
+// =====================================================================
+PLACES.fonds = { name: 'Dépôt Brinkman', lat: 34.0105, lon: -118.4920, icon: '🚚', color: '#9aa4ae', noRing: true };
+Object.assign(STORY.characters, { marty: { name: 'Marty', color: '#7fb3ff' }, convoy: { name: 'Le convoyeur', color: '#c0c6cc' } });
+const MARTY_LOOK = { female: false, shirt: '#2b4d7a', pants: '#2a2a2a', jacket: '#3a4a5a', hairStyle: 'short', glasses: true };
+const CONVOY_LOOK = () => ({ female: false, shirt: '#5d6670', pants: '#2e333a', jacket: '#5d6670', hairStyle: 'short' });
+const prepDone = (k, label) => { const D = Ch2.D; D.prep = D.prep || {}; D.prep[k] = true; persist(); const n = Object.keys(D.prep).length; setTimeout(() => HUD.big(label, n + ' / 4 · la préparation', 4, '#ffd23f'), 1400); Audio.play('pass', 0.7); };
+const prepE = { fn: null }; // l'action E propre à la mission en cours
+const prepOn = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.6, lh: 1.5 }, o));
+const prepEject = () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; };
+
+// ---------- 1. Bernie : le fourgon blindé ----------
+const PrepVan = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.bernie, ...(S.guards || [])]); if (S.van && !S.van.dead && S.van !== player.vehicle) try { S.van.keep = false; } catch (e) { } this.S = null; },
+  spot() { const P = ll2w(PLACES.fonds.lat, PLACES.fonds.lon); return PLACES.fonds.r || (PLACES.fonds.r = roadSpot(P.x, P.z, 0, 80, 1) || P); },
+  def() {
+    try { qgPlace(); } catch (e) { }
+    const S = this.S = { guards: [] }, L = SAY;
+    return {
+      title: 'Le fourgon', kind: 'story', silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 2.6, act: () => { prepEject(); const C = kujAround({ x: player.x, z: player.z }, 0), a = recSpot(C, 2); S.bernie = c3npc(a.x, a.z, BERNIE_LOOK, 0); face(S.bernie, player.x, player.z); face(player, a.x, a.z); }, lines: [L('', '<i>Devant le QG. Bernie t\'attend, adossé au van jaune, un carnet à la main.</i>', { dur: 3 })] },
+          { shot: () => prepOn(S.bernie, { side: 0.35 }), min: 1, lines: [L('bernie', 'Tous les soirs à 23 heures, un fourgon blindé passe au Monarque. Il récupère la recette.', { dur: 3.4 }), L('bernie', 'Les vigiles lui ouvrent la porte de service. Sans poser de questions.', { dur: 3 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Donc si c\'est NOUS le fourgon…', { dur: 2.4 })] },
+          { shot: () => prepOn(S.bernie, { side: -0.35, d: 1.4 }), min: 1, lines: [L('bernie', 'On entre par la grande porte. Il y en a un au dépôt Brinkman, qui attend sa révision.', { dur: 3.2 }), L('bernie', 'Va me le chercher, petit. Et les flics de Smoker, eux, ils sont pas achetés. Sème-les.', { dur: 3.4 })] },
+        ] },
+        { type: 'fn', fn: () => { Tw.rm([S.bernie]); S.bernie = null; } },
+        { type: 'goto', dyn: () => PrepVan.spot(), radius: 16, text: 'Va au dépôt Brinkman (le fourgon blindé)' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => { const r = PrepVan.spot(); return { from: [r.x + 7, GROUND_Y + 2.6, r.z + 6], to: [r.x + 6.6, GROUND_Y + 2.5, r.z + 5.6], look: [r.x, GROUND_Y + 1.2, r.z], dur: 99 }; }, min: 3, act: () => {
+            prepEject(); const r = PrepVan.spot(); S.van = serviceVehicle('k_dvan', '#5d6670', r.x, r.z, r.h || 0); S.van.siren = false; S.van.service = false; S.van.locked = false; S.van.keep = true;
+            const fx = Math.sin(r.h || 0), fz = Math.cos(r.h || 0); for (const k of [-1, 1]) { const q = c3npc(r.x + fz * 3 * k + fx * 2, r.z - fx * 3 * k + fz * 2, CONVOY_LOOK(), 0); face(q, r.x + fx * 6, r.z + fz * 6); S.guards.push(q); }
+            const d = { x: r.x - Math.cos(r.h || 0) * 9, z: r.z + Math.sin(r.h || 0) * 9 }; player.x = d.x; player.z = d.z; face(player, r.x, r.z); Cam.init = false;
+          }, lines: [L('', '<i>Le fourgon blindé. Deux convoyeurs fument une clope, dos au camion. Les clés sont sur le contact.</i>', { dur: 3.4 })] },
+          { shot: () => prepOn(S.guards[0], { side: 0.4, d: 1.8 }), min: 1, lines: [L('convoy', 'Révision demain. Le garagiste dit que les freins sont « limite ».', { dur: 3 }), L('convoy', 'Limite comment ?', { dur: 1.8 })] },
+        ] },
+        { type: 'fn', fn: () => { Missions.active.vehicles.fourgon = S.van; } },
+        { type: 'enterVeh', id: 'fourgon', text: 'Monte dans le fourgon blindé' },
+        { type: 'fn', fn: () => { for (const q of S.guards) c3bubble(q, 'HÉ ! LE FOURGON !', '#ff6b6b', 2.4); notify('📻 Les convoyeurs appellent la police !', '#ff6b6b'); } },
+        { type: 'setWanted', stars: 2 },
+        { type: 'loseWanted', text: 'Sème la police (les flics de Smoker ne rigolent pas)' },
+        { type: 'goto', dyn: () => Fronts.door('qg'), radius: 12, inVehicle: true, text: 'Ramène le fourgon au QG', timeLimit: 420 },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 2.6, act: () => { prepEject(); const v = S.van, dq = Fronts.door('qg'); if (v && !v.dead) { const r = roadSpot(dq.x, dq.z, 10, 26, 1); if (r) { v.x = r.x; v.z = r.z; v.h = r.h || v.h; v.vx = v.vz = 0; } } player.x = dq.x; player.z = dq.z; player.h = Fronts.h('qg'); Cam.init = false; const C = kujAround({ x: player.x, z: player.z }, 0), a = recSpot(C, 2); S.bernie = c3npc(a.x, a.z, BERNIE_LOOK, 0); face(S.bernie, player.x, player.z); }, lines: [L('', '<i>Bernie fait le tour du fourgon. Il tapote les pneus. Il sourit pour la première fois de la semaine.</i>', { dur: 3.2 })] },
+          { shot: () => prepOn(S.bernie, { side: 0.35 }), min: 1, lines: [L('bernie', 'Je le repeins aux couleurs de la société. Je change les plaques. Je refais les freins.', { dur: 3.2 }), L('bernie', 'Le soir J, même les convoyeurs s\'y tromperaient.', { dur: 2.8 })] },
+        ] },
+      ],
+      onComplete: () => { prepDone('fourgon', '🚚 LE FOURGON EST PRÊT'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+// ---------- 2. Kowalski : les codes des caméras ----------
+const PrepCodes = {
+  S: null,
+  clear() { const S = this.S || {}; prepE.fn = null; Tw.rm([S.kow, S.marty]); if (S.cafe && S.cafe.parent) S.cafe.parent.remove(S.cafe); player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY;
+    const setup = () => {
+      prepEject(); const p0 = { x: player.x, z: player.z };
+      const a = walkSpot(p0.x, p0.z, 3, 6) || { x: p0.x + 3, z: p0.z }, b = walkSpot(p0.x, p0.z, 14, 20) || { x: p0.x + 15, z: p0.z };
+      S.kow = c3npc(a.x, a.z, COP_LOOK, 0); S.marty = c3npc(b.x, b.z, MARTY_LOOK, 0); face(S.kow, player.x, player.z); face(player, a.x, a.z); face(S.marty, b.x + 5, b.z + 5);
+      const tgt = walkSpot(b.x, b.z, 70, 95) || { x: b.x + 80, z: b.z }; S.path = RoadPath.find({ x: b.x, z: b.z }, tgt) || [tgt]; S.pi = 0;
+      const last = S.path[S.path.length - 1], cafe = walkSpot(last.x, last.z, 2, 9); S.end = cafe && los(last.x, last.z, cafe.x, cafe.z) ? cafe : last; S.path.push(S.end);
+    };
+    return {
+      title: 'Les codes', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => prepOn(S.kow, { side: 0.35 }), min: 1, act: () => setup(), lines: [L('kowal', 'Gamin. Tu vois le binoclard, là-bas ? Avec la sacoche ?', { dur: 2.8 })] },
+          { shot: () => prepOn(S.marty, { side: -0.4, d: 2.6, h: 1.7, lh: 1.4 }), min: 2.4, lines: [L('kowal', 'Marty. Technicien chez Aegis Sécurité. C\'est lui qui entretient les caméras du Monarque.', { dur: 3.4 })] },
+          { shot: () => prepOn(S.kow, { side: -0.35, d: 1.4 }), min: 1, lines: [L('kowal', 'Les codes de maintenance sont dans sa sacoche. Il me doit rien, et il m\'aime pas. Hé hé.', { dur: 3.4 }), L('kowal', 'Tous les soirs, il va au même café. Suis-le. Pas trop près : il se retourne souvent. Je vous rejoins là-bas.', { dur: 3.8 })] },
+        ] },
+        { type: 'fn', fn: () => { const p = walkSpot(S.kow.x, S.kow.z, 30, 50); if (p) { S.kow.x = p.x; S.kow.z = p.z; } } },
+        { type: 'ptail' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => prepOn(S.marty, { side: 0.6, d: 3.2, h: 2.0, lh: 1.0 }), min: 2.6, act: () => PrepCodes.cafe(), lines: [L('', '<i>Le café. Marty s\'assoit en terrasse. Il pose sa sacoche à ses pieds, comme tous les soirs.</i>', { dur: 3.2 })] },
+          { shot: () => prepOn(S.kow, { side: 0.35, h: 1.3, lh: 1.2 }), min: 1, lines: [L('kowal', 'Marty ! Ça fait une paye ! Tu permets ?', { dur: 2.4 }), L('marty', '…Kowalski. Qu\'est-ce que tu veux ?', { dur: 2.4 })] },
+          { shot: () => prepOn(S.kow, { side: -0.35, h: 1.3, lh: 1.2 }), min: 1, lines: [L('kowal', 'Rien ! Un café. Des nouvelles. Ta femme. Ton chat. Ton chat, surtout.', { dur: 3 })] },
+        ] },
+        { type: 'kowswipe' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => prepOn(player, { side: -0.4, d: 1.4, h: 1.3, lh: 1.0 }), min: 2.6, act: () => { prepE.fn = null; Audio.play('pick', 0.6); }, lines: [L('', '<i>Un carnet. Des codes. Clic, clic, clic. Tu reposes la sacoche exactement où elle était.</i>', { dur: 3 })] },
+          { shot: () => C3.two(S.kow, S.marty, { d: 2.6, h: 1.4, lh: 1.1 }), min: 1, lines: [L('marty', '…et depuis, le chat ne mange plus que du saumon.', { dur: 2.6 }), L('kowal', 'Fascinant. Allez, je t\'offre ton café, Marty. Hé hé.', { dur: 2.6 })] },
+          { shot: () => prepOn(S.kow, { side: 0.35, h: 1.3, lh: 1.2 }), min: 1, act: () => face(S.kow, player.x, player.z), lines: [L('kowal', '<i>(dans l\'oreillette)</i> Avec ça, le soir J, je passe les caméras en boucle. Cinq minutes de salle vide. Pas une de plus.', { dur: 4 })] },
+        ] },
+      ],
+      onComplete: () => { prepDone('codes', '🔢 LES CODES SONT À NOUS'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+  // la terrasse du café, au bout de la filature
+  cafe() {
+    const S = this.S, m = S.marty, e = S.end; m.x = e.x; m.z = e.z; m.vx = m.vz = 0;
+    const g = new THREE.Group(); g.position.set(e.x, GROUND_Y, e.z); scene.add(g); S.cafe = g;
+    const M = (c, r = 0.6, mt = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt });
+    const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 20), M('#e8e2d6')); tb.position.y = 0.74; g.add(tb);
+    const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 8), M('#222222', 0.4, 0.7)); ft.position.y = 0.36; g.add(ft);
+    g.add(qgChair(0, -0.8, 0, '#3a3a3a', 0.5)); g.add(qgChair(0, 0.8, Math.PI, '#3a3a3a', 0.5));
+    const par = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 16), M('#c0392b', 0.8)); par.position.y = 2.4; g.add(par);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), M('#dddddd', 0.4, 0.6)); pole.position.y = 1.2; g.add(pole);
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.14), M('#4a2e1a', 0.7)); bag.position.set(0.62, 0.15, -0.9); g.add(bag); S.bag = { x: e.x + 0.62, z: e.z - 0.9 };
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    m.x = e.x; m.z = e.z - 0.8; m.sitG = true; m.yOff = 0.42; m.pin = { x: m.x, z: m.z }; m.h = 0;
+    const k = S.kow; k.x = e.x; k.z = e.z + 0.8; k.sitG = true; k.yOff = 0.42; k.pin = { x: k.x, z: k.z }; k.h = Math.PI;
+    const p = { x: e.x + 3.4, z: e.z - 3.2 }; player.x = p.x; player.z = p.z; player.vx = player.vz = 0; face(player, S.bag.x, S.bag.z); Cam.init = false;
+  },
+};
+// la filature : pas trop près, pas trop loin, et cache-toi quand il se retourne
+STEPS.ptail = {
+  start(s, c) { c.far = 0; c.close = 0; c.turnT = rnd(6, 8); c.turning = 0; c.caught = 0; c.warn = false; HUD.big('LA FILATURE', 'Suis Marty · recule quand il se retourne', 2.6, '#7fb3ff'); },
+  update(s, c, dt = 1 / 60) {
+    const S = PrepCodes.S; if (!S || !S.marty) return true; if (Cine.on) return false; const q = S.marty;
+    const d = Math.hypot(player.x - q.x, player.z - q.z);
+    if (c.turning > 0) {
+      c.turning -= dt; q.vx = q.vz = 0; face(q, player.x, player.z);
+      if (d < 13 && !player.vehicle && los(q.x, q.z, player.x, player.z)) { c.caught += dt; Missions.objective('⚠ IL REGARDE ! Éloigne-toi ou cache-toi !'); if (c.caught > 0.6) { c3bubble(q, 'Vous me suivez, vous ?!', '#ff6b6b', 2.4); Missions.fail('Marty t\'a repéré. Il a changé de trottoir… et de café.'); return false; } }
+      else Missions.objective('👀 Marty regarde derrière lui… ne bouge pas.');
+      return false;
+    }
+    c.caught = 0; c.turnT -= dt;
+    if (c.turnT < 1.3 && !c.warn) { c.warn = true; c3bubble(q, '…', '#ffd23f', 1.3); notifyOnce('martyturn', '👀 Il va se retourner !', 2); }
+    if (c.turnT <= 0) { c.turning = 1.9; c.turnT = rnd(6, 10); c.warn = false; return false; }
+    const p = S.path[S.pi]; if (!p) return true;
+    const dd = Math.hypot(p.x - q.x, p.z - q.z);
+    c.stk = (c.stk || 0) + dt; if (dd < (c.bd || 1e9) - 0.4) { c.bd = dd; c.stk = 0; } if (c.stk > 2.5) { q.x = p.x; q.z = p.z; c.stk = 0; c.bd = 1e9; } // coincé contre un mur : on le débloque
+    if (dd < 1.2) { S.pi++; c.bd = 1e9; c.stk = 0; if (S.pi >= S.path.length) return true; }
+    else { const v = 2.0, st = Math.min(dd, v * dt); q.x += (p.x - q.x) / dd * st; q.z += (p.z - q.z) / dd * st; q.h = Math.atan2(p.x - q.x, p.z - q.z); q.vx = (p.x - q.x) / dd * v; q.vz = (p.z - q.z) / dd * v; }
+    if (d > 45) { c.far += dt; Missions.objective('⚠ Il s\'éloigne ! Rapproche-toi (' + Math.round(d) + ' m)'); if (c.far > 6) { Missions.fail('Tu as perdu Marty de vue.'); return false; } } else c.far = Math.max(0, c.far - dt);
+    if (d < 4 && !player.vehicle) { c.close += dt; Missions.objective('⚠ Trop près !'); if (c.close > 2) { c3bubble(q, 'Hé ?', '#ff6b6b', 2); Missions.fail('Marty t\'a repéré.'); return false; } } else c.close = Math.max(0, c.close - dt * 0.5);
+    if (d >= 4 && d <= 45) Missions.objective('Suis Marty (' + Math.round(d) + ' m) · pas trop près');
+    return false;
+  },
+};
+// la sacoche : E quand Marty regarde Kowalski
+STEPS.kowswipe = {
+  start(s, c) {
+    PrepCodes.S.sw = c; c.look = 'kow'; c.t2 = rnd(1.8, 2.6); c.sus = 0; c.strike = 0; c.got = false; c.chat = 0; player.lock = false;
+    HUD.big('LA SACOCHE', 'Prends les codes (E) quand Marty regarde Kowalski', 3, '#7fb3ff');
+    prepE.fn = () => { const S = PrepCodes.S; if (!S || !S.bag) return null; if (Math.hypot(player.x - S.bag.x, player.z - S.bag.z) > 1.5) return null;
+      return { label: '👜 Fouiller la sacoche', fn: () => { if (c.look === 'kow') { c.got = true; return; } STEPS.kowswipe.strike(c); } }; };
+  },
+  strike(c) { const S = PrepCodes.S; c.strike++; c.sus = 0; c3bubble(S.marty, 'Hé ?! Ma sacoche…', '#ff6b6b', 2); Audio.play('blip', 0.5); notify('😬 Marty a failli te voir (' + c.strike + ' / 2)', '#ff6b6b'); const p = { x: S.bag.x + 3, z: S.bag.z - 2.6 }; player.x = p.x; player.z = p.z; c.look = 'sac'; c.t2 = 1.2; },
+  update(s, c, dt = 1 / 60) {
+    const S = PrepCodes.S; if (!S) return true; if (Cine.on) return false; if (c.got) return true;
+    if (c.strike >= 2) { prepE.fn = null; Missions.fail('Marty a vu ta main dans sa sacoche. Kowalski fait semblant de pas te connaître.'); return false; }
+    c.t2 -= dt; if (c.t2 <= 0) { if (c.look === 'kow') { c.look = 'sac'; c.t2 = rnd(1.0, 1.6); } else { c.look = 'kow'; c.t2 = rnd(1.6, 2.8); } }
+    const m = S.marty; if (c.look === 'kow') face(m, S.kow.x, S.kow.z); else face(m, S.bag.x, S.bag.z);
+    const near = Math.hypot(player.x - S.bag.x, player.z - S.bag.z) < 2.0;
+    if (c.look === 'sac' && near) { c.sus += dt; if (c.sus > 0.7) STEPS.kowswipe.strike(c); } else c.sus = Math.max(0, c.sus - dt);
+    c.chat -= dt; if (c.chat <= 0) { c.chat = rnd(2.2, 3.4); c3bubble(c.look === 'kow' ? S.kow : m, pick(c.look === 'kow' ? ['Et ton chat, alors ?', 'Raconte, raconte !', 'Non ?! Pas possible !', 'Le saumon, carrément ?'] : ['…', 'Hm ?', 'Où j\'ai mis mon…']), c.look === 'kow' ? '#9fb4d8' : '#7fb3ff', 1.8); }
+    Missions.objective('Prends les codes dans la sacoche (E) · ' + (c.look === 'kow' ? '🟢 Marty regarde Kowalski' : '🔴 Marty regarde sa sacoche'));
+    return false;
+  },
+};
+
+// ---------- 3. Risotto : le toit du casino ----------
+const RoofSet = risSet({ x: 84000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(26, 16), M('#3b3f45', 0.95), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const par = M('#c9b996', 0.8); add(new THREE.BoxGeometry(26, 0.9, 0.4), par, 0, 0.45, -8); add(new THREE.BoxGeometry(26, 0.9, 0.4), par, 0, 0.45, 8); add(new THREE.BoxGeometry(0.4, 0.9, 16), par, -13, 0.45, 0); add(new THREE.BoxGeometry(0.4, 0.9, 16), par, 13, 0.45, 0);
+  wall(-12.6, -7.6, 12.6, -7.6); wall(-12.6, 7.6, 12.6, 7.6); wall(-12.6, -7.6, -12.6, 7.6); wall(12.6, -7.6, 12.6, 7.6);
+  // la verrière, au-dessus du coffre
+  add(new THREE.BoxGeometry(2.8, 0.5, 2.8), M('#6b6f75', 0.5, 0.5), 0, 0.25, 0); const gl = add(new THREE.BoxGeometry(2.5, 0.06, 2.5), M('#7fd0ff', 0.1, 0.3, { transparent: true, opacity: 0.55, emissive: '#1d4a66', emissiveIntensity: 0.6 }), 0, 0.53, 0); gl.castShadow = false;
+  // les climatiseurs, les cheminées
+  for (const [x, z] of [[-7, -3], [6.5, -4.5], [8, 3], [-4.5, 4.5], [3, 5.5]]) { add(new THREE.BoxGeometry(1.6, 1.1, 1.2), M('#9aa0a6', 0.6, 0.4), x, 0.55, z); add(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 16), M('#55595e', 0.5, 0.6), x, 1.15, z); }
+  // l'échelle de secours
+  for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.7, 0.04, 0.04), M('#2a2a2a', 0.5, 0.7), -12.2, 0.2 + i * 0.25, 6.6);
+  // la ville autour, la nuit
+  const win = canvasTex(256, 256, (q, W, H) => { q.fillStyle = '#0b0f18'; q.fillRect(0, 0, W, H); for (let y = 8; y < H; y += 22) for (let x = 6; x < W; x += 18) if (Math.random() < 0.45) { q.fillStyle = Math.random() < 0.7 ? '#ffd98a' : '#9fd3ff'; q.fillRect(x, y, 8, 10); } });
+  for (const [x, z, w, h] of [[-26, -24, 14, 30], [-6, -30, 12, 44], [14, -26, 16, 26], [32, -8, 12, 34], [32, 16, 14, 22], [-32, 10, 12, 28], [-14, 28, 18, 20], [12, 30, 14, 38]]) add(new THREE.BoxGeometry(w, h, w), M('#ffffff', 0.9, 0, { map: win, emissive: '#ffffff', emissiveMap: win, emissiveIntensity: 0.8 }), x, h / 2 - 12, z).castShadow = false;
+  // l'enseigne du Monarque, vue de dos
+  add(new THREE.BoxGeometry(10, 2, 0.3), M('#1a1206', 0.6), 0, 1.9, 7.9); add(new THREE.PlaneGeometry(9.6, 1.6), text('LE MONARQUE', { color: '#ffd23f', glow: '#ffb000', bg: '#120c02', size: 90, w: 1024, h: 170 }), 0, 1.9, 7.74, Math.PI).castShadow = false;
+  L('#ffcf80', 0, 3, 7, 1.2, 14); L('#8fb4ff', 0, 6, 0, 0.5, 30); L('#ffffff', -10, 3, 6, 0.4, 10);
+  // les projecteurs (disque au sol + faisceau)
+  this.spots = [0, 1].map(i => { const d = new THREE.Mesh(new THREE.CircleGeometry(2.3, 32), new THREE.MeshBasicMaterial({ color: '#fff4c0', transparent: true, opacity: 0.38, depthWrite: false })); d.rotation.x = -Math.PI / 2; d.position.y = 0.05; R.add(d);
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 2.3, 18, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4c0', transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide })); b.position.y = 9; R.add(b); d.visible = b.visible = i === 0; return { d, b, ph: i * 2.3 }; });
+  // les 3 points d'ancrage
+  this.anchors = [[-3.4, -3.1], [3.6, -2.4], [0.4, 3.6]].map(([x, z]) => { const b = add(new THREE.CylinderGeometry(0.18, 0.22, 0.25, 12), M('#777b80', 0.4, 0.8), x, 0.13, z); const led = add(new THREE.SphereGeometry(0.06, 8, 8), M('#000000', 0.5, 0, { emissive: '#ff3030', emissiveIntensity: 2 }), x, 0.3, z); return { x, z, b, led, done: false }; });
+});
+const PrepRoof = {
+  S: null,
+  clear() { const S = this.S || {}; prepE.fn = null; Suspect.bar(null); Tw.rm([S.ris, S.ris0]); if (RoofSet.on) { RoofSet.show(false); Fronts.out('casino'); G.set = false; } player.lock = false; this.S = null; },
+  corner() { const st = Fronts.st && Fronts.st.casino; if (!st || !st.S) return Fronts.ready('casino') ? Fronts.door('casino') : placePos('casino'); if (st.corner) return st.corner; const S = st.S, c = Math.cos(S.h), s = Math.sin(S.h), x = S.W / 2 + 2.2, z = S.D / 2 + 2.6; const p = { x: S.x + x * c + z * s, z: S.z - x * s + z * c }; return (st.corner = walkSpot(p.x, p.z, 0, 6) || p); },
+  def() {
+    const S = this.S = { ex: 0, caught: 0 }, L = SAY, w = RoofSet.w.bind(RoofSet), O = RoofSet.O;
+    const start = () => { const p = w(-11.2, 6.4); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI / 2; player.vx = player.vz = 0; Cam.init = false; };
+    const setup = () => {
+      prepEject(); RoofSet.show(true); timeOfDay = 23.2; start();
+      for (const a of RoofSet.anchors) { a.done = false; a.led.material.emissive.set('#ff3030'); }
+      const r = w(-10.6, 5.2); S.ris = c3npc(r.x, r.z, RISOTTO_LOOK, 0); face(S.ris, O.x, O.z);
+    };
+    return {
+      title: 'Le toit', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 3.4, side: 1.2, h: 2.2, lh: 1.2 }), min: 2.6, act: () => { prepEject(); const C = { x: player.x, z: player.z }, a = walkSpot(C.x, C.z, 2, 4) || { x: C.x + 2, z: C.z }; S.ris0 = c3npc(a.x, a.z, RISOTTO_LOOK, 0); face(S.ris0, player.x, player.z); face(player, a.x, a.z); }, lines: [L('', '<i>Au coin du casino, dans l\'ombre de l\'escalier de secours. Risotto est déjà là. Évidemment.</i>', { dur: 3.2 })] },
+          { shot: () => prepOn(S.ris0, { side: 0.35, h: 1.75, lh: 1.65 }), min: 1, lines: [L('risotto', 'Le coffre est sous la verrière. Trente mètres de vide.', { dur: 2.8 }), L('risotto', 'Il me faut trois ancrages pour le câble. Ce soir. Comme ça, le soir J, je descends en dix secondes.', { dur: 3.6 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Et les projecteurs de la tour d\'en face ?', { dur: 2.4 }), L('risotto', 'Ne sois pas dans la lumière. C\'est tout.', { dur: 2.4 })] },
+          { shot: () => C3.at(O, [-6, 6, 9], [-5.8, 5.8, 8.6], [0, 0, 0]), min: 3, act: () => { Tw.rm([S.ris0]); S.ris0 = null; Room.fade(setup); }, lines: [L('', '<i>Le toit du Monarque. 23 heures. La ville entière, en dessous.</i>', { dur: 3 })] },
+        ] },
+        { type: 'roofrun' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [2.4, 2.2, 3.2], [2.3, 2.1, 3.0], [0, 0.4, 0]), min: 2.8, act: () => { prepE.fn = null; Suspect.bar(null); const p = w(1.4, 1.8); player.x = p.x; player.z = p.z; face(player, O.x, O.z); const r = w(-1.4, 1.6); S.ris.x = r.x; S.ris.z = r.z; face(S.ris, O.x, O.z); for (const s2 of RoofSet.spots) s2.d.visible = s2.b.visible = false; }, lines: [L('', '<i>Risotto s\'accroupit au bord de la verrière. En dessous, très loin : la porte du coffre.</i>', { dur: 3 })] },
+          { shot: () => prepOn(S.ris, { side: 0.35, h: 1.75, lh: 1.6 }), min: 1, lines: [L('risotto', 'Trente mètres. Dix secondes.', { dur: 2.4 }), L('risotto', '…Je l\'ai déjà fait avec moins.', { dur: 2.4 })] },
+          { shot: () => C3.on(player, { d: 1.5, side: -0.35, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Moins de mètres ?', { dur: 1.8 }), L('risotto', 'Moins d\'ancrages.', { dur: 2 })] },
+        ] },
+      ],
+      onComplete: () => { prepDone('toit', '🪢 LE TOIT EST PRÊT'); Room.fade(() => this.clear()); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } Room.fade(() => this.clear()); },
+    };
+  },
+};
+STEPS.roofrun = {
+  start(s, c) { const S = PrepRoof.S; c.t = 0; S.ex = 0; S.caught = 0; HUD.big('LE TOIT', 'Pose les 3 ancrages (E) · reste hors des projecteurs', 3, '#b9a8ff');
+    prepE.fn = () => { const R = RoofSet; for (const a of R.anchors) { if (a.done) continue; const p = R.w(a.x, a.z); if (Math.hypot(player.x - p.x, player.z - p.z) < 1.3) return { label: '🪢 Poser l\'ancrage', fn: () => { a.done = true; a.led.material.emissive.set('#30ff70'); Audio.play('pick', 0.6); const n = R.anchors.filter(q => q.done).length; notify('🪢 Ancrage ' + n + ' / 3', '#b9a8ff'); if (n === 2) { R.spots[1].d.visible = R.spots[1].b.visible = true; notify('🔦 Un deuxième projecteur s\'allume !', '#ffd23f'); } } }; } return null; };
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = PrepRoof.S, R = RoofSet; if (!S) return true; if (Cine.on) return false; c.t += dt;
+    const n = R.anchors.filter(q => q.done).length, sp = 1 + n * 0.18; let lit = false;
+    R.spots.forEach((o, i) => { if (!o.d.visible) return; const t = c.t * sp + o.ph; const x = Math.sin(t * (i ? 0.41 : 0.53)) * 9.5, z = Math.sin(t * (i ? 0.67 : 0.79) + i) * 5.6; o.d.position.x = o.b.position.x = x; o.d.position.z = o.b.position.z = z; o.b.position.x = x * 0.8; o.b.position.z = z * 0.8 - 1; o.b.rotation.z = -x * 0.012; o.b.rotation.x = z * 0.012; const p = R.w(x, z); if (Math.hypot(player.x - p.x, player.z - p.z) < 2.3) lit = true; });
+    S.ex = lit ? S.ex + dt * 1.5 : Math.max(0, S.ex - dt * 0.3); Suspect.bar(S.ex);
+    if (lit) notifyOnce('roofl', '🔦 Tu es dans la lumière !', 2);
+    if (S.ex >= 1) { S.caught++; S.ex = 0; Audio.play('blip', 0.6); if (S.caught >= 3) { Missions.fail('Le gardien de la tour d\'en face a appelé la sécurité.'); return false; } notify('🔦 Repéré ! Retour à l\'échelle (' + S.caught + ' / 3)', '#ff6b6b'); const p = R.w(-11.2, 6.4); player.x = p.x; player.z = p.z; player.vx = player.vz = 0; c3bubble(S.ris, 'Plus discret.', '#b9a8ff', 2); }
+    if (n < 3) { Missions.objective('Pose les ancrages (E) : ' + n + ' / 3 · reste hors des projecteurs'); return false; }
+    const v = R.w(0, 0); Missions.objective('Rejoins Risotto à la verrière'); return Math.hypot(player.x - v.x, player.z - v.z) < 2.6;
+  },
+};
+
+// ---------- 4. Paco & LaMotta : la diversion ----------
+const PACO_ROUNDS = [
+  { q: 'Tiago (le faux vigile), bras croisés : <b>« Vous êtes qui, vous ? »</b>', ok: 'Le neveu du Monarque. Il vous a pas prévenu ? Il prévient jamais, tonton.', bad: [['Personne. Je suis pas là.', '…Alors dégage, « personne ».'], ['Un braqueur ! Hé hé… non j\'rigole. Ou pas. Si, j\'rigole.', 'Paco. On a dit QUOI ?']], win: ['tiago', '…Le neveu ? Hm. Il a des neveux, le patron ?'] },
+  { q: 'Tiago : <b>« Le salon privé est fermé. Personne ne passe. »</b>', ok: 'Mon chien a avalé la bague de Madame. Faut qu\'il… fasse ses affaires. Ici. Maintenant.', bad: [['Ah. D\'accord. Bonne soirée alors !', 'Bah voilà. Diversion terminée en quatre secondes.'], ['Je peux vous offrir un verre ? Ou dix ? Ou le bar ?', 'Je bois pas pendant le service. Et toi t\'as pas un rond.']], win: ['tiago', 'La… bague ? Ici ?! Attendez, attendez, je vais chercher un sac…'] },
+  { q: 'Tiago regarde Paco, paniqué. <b>C\'est le moment de LaMotta.</b>', ok: '(un clin d\'œil… et un tout petit sifflement)', bad: [['« LAMOTTA ! LE BADGE ! MAINTENANT ! »', 'J\'ai entendu, Paco. Tout le casino a entendu.'], ['« Oh ! Regardez là-haut ! Un ovni ! »', 'C\'est un lustre, Paco.']], win: ['', '<i>LaMotta file entre les jambes de Tiago. Le badge disparaît de sa ceinture.</i>'] },
+];
+const PrepDiv = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.paco, S.tiago]); if (S.dog) S.dog.remove(); player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY;
+    const setup = () => {
+      prepEject(); const C = { x: player.x, z: player.z }, a = walkSpot(C.x, C.z, 2, 3) || { x: C.x + 2, z: C.z }, b = walkSpot(C.x, C.z, 4, 6) || { x: C.x + 4.5, z: C.z + 1 }, d = walkSpot(a.x, a.z, 1, 2) || { x: a.x + 1, z: a.z };
+      S.paco = c3npc(a.x, a.z, PACO_L, 0); S.tiago = c3npc(b.x, b.z, Object.assign({}, TIAGO_LOOK, { glasses: true }), 0); face(S.paco, b.x, b.z); face(S.tiago, a.x, a.z); face(player, b.x, b.z);
+      S.dog = LaMotta.make(d.x, d.z, 0); S.dog.sit = true; S.dog.h = Math.atan2(b.x - d.x, b.z - d.z);
+    };
+    const dogShot = (d = 2.2, side = 0.6) => { const g = S.dog, fx = Math.sin(g.h), fz = Math.cos(g.h); return { from: [g.x + fx * d + fz * side, 1.0, g.z + fz * d - fx * side], to: [g.x + fx * (d - 0.2) + fz * side, 0.95, g.z + fz * (d - 0.2) - fx * side], look: [g.x, 0.35, g.z], dur: 99 }; };
+    return {
+      title: 'La diversion', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.two(S.paco, S.tiago, { d: 3.2, h: 1.6, lh: 1.3 }), min: 2.6, act: () => setup(), tick: (dt) => S.dog && S.dog.tick(dt), lines: [L('', '<i>Palisades Park. Tiago, des lunettes noires sur le nez, joue le vigile. Il prend ça très au sérieux.</i>', { dur: 3.2 })] },
+          { shot: () => prepOn(S.paco, { side: 0.4 }), min: 1, tick: (dt) => S.dog.tick(dt), lines: [L('paco', 'Le plan : j\'occupe le vigile du salon privé. LaMotta lui pique son badge. Toi, tu passes.', { dur: 3.6 }), L('paco', 'On répète ! Et tu m\'aides, hein, je stresse quand je parle.', { dur: 2.8 })] },
+          { shot: () => prepOn(S.tiago, { side: -0.35 }), min: 1, tick: (dt) => S.dog.tick(dt), lines: [L('tiago', 'Je vous préviens. Je suis un vigile très, très difficile.', { dur: 2.8 })] },
+        ] },
+        { type: 'pacotalk' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => dogShot(2.2, 0.6), min: 2.2, act: () => { const g = S.dog; g.sit = false; }, tick: (dt) => { const g = S.dog; g.moveTo(S.paco.x + 0.8, S.paco.z + 0.5, 4, dt); g.tick(dt); }, lines: [L('', '<i>LaMotta revient en trottinant. Un badge dans la gueule. Fier.</i>', { dur: 2.6 })] },
+          { shot: () => prepOn(S.tiago, { side: 0.35 }), min: 1, act: () => { S.dog.sit = true; S.dog.sp = 0; }, tick: (dt) => S.dog.tick(dt), lines: [L('', '<i>Tiago tâte sa ceinture.</i>', { dur: 1.8 }), L('tiago', '…Il m\'a pris mon badge. QUAND ?!', { dur: 2.4 })] },
+          { shot: () => prepOn(S.paco, { side: -0.35, d: 1.4 }), min: 1, tick: (dt) => S.dog.tick(dt), lines: [L('paco', 'Pendant que t\'écoutais l\'histoire de la bague. Personne résiste à l\'histoire de la bague.', { dur: 3.4 }), L('paco', 'Le soir J, le Monarque est à toi.', { dur: 2.4 })] },
+          { shot: () => dogShot(1.5, -0.3), min: 2, tick: (dt) => S.dog.tick(dt), act: () => notify('🐕 « Wouf. »', '#ffd23f'), lines: [L('', '<i>« Wouf. »</i>', { dur: 1.8 })] },
+        ] },
+      ],
+      onComplete: () => { prepDone('diversion', '🐕 LA DIVERSION EST PRÊTE'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } closePanel(); this.clear(); },
+    };
+  },
+};
+STEPS.pacotalk = {
+  start(s, c) { if (PrepDiv.S) PrepDiv.S.pt = c; c.r = 0; c.done = false; player.lock = true; STEPS.pacotalk.open(c); },
+  open(c) {
+    const R = PACO_ROUNDS[c.r], S = PrepDiv.S; if (!R || !S) { c.done = true; return; }
+    const opts = [{ t: R.ok, ok: true }, ...R.bad.map(b => ({ t: b[0], ok: false, rep: b[1] }))].sort(() => Math.random() - 0.5);
+    openPanel(`<h2>🎭 Le baratin de Paco <small style="opacity:.6">(${c.r + 1} / 3)</small></h2><p>${R.q}</p><p style="opacity:.75;margin-top:-4px">Qu'est-ce que Paco répond ?</p>` + opts.map((o, i) => `<button class="btn" data-a="o${i}" style="text-align:left"><b>${o.t}</b></button>`).join(''), (a) => {
+      const o = opts[+String(a).slice(1)]; if (!o) return; closePanel();
+      if (o.ok) { Subs.say([SAY('paco', o.t, { dur: 2.8 }), SAY(R.win[0], R.win[1], { dur: 2.8 })]); Audio.play('pick', 0.5); c.r++; setTimeout(() => { if (PrepDiv.S) { if (c.r >= PACO_ROUNDS.length) c.done = true; else STEPS.pacotalk.open(c); } }, 6000); }
+      else { Subs.say([SAY('paco', o.t, { dur: 2.4 }), SAY('tiago', o.rep, { dur: 2.6 }), SAY('paco', pick(['Attends, attends, je recommence !', 'Non, non, c\'était un essai. On reprend !', 'Ok. Ok. J\'ai un autre truc.']), { dur: 2.2 })]); Audio.play('blip', 0.4); setTimeout(() => { if (PrepDiv.S) STEPS.pacotalk.open(c); }, 7600); }
+    }, true);
+  },
+  update(s, c, dt = 1 / 60) { const S = PrepDiv.S; if (!S) return true; if (S.dog) S.dog.tick(dt); Missions.objective('La répétition : aide Paco à embobiner Tiago (' + c.r + ' / 3)'); if (c.done) player.lock = false; return c.done; },
+};
+
+// ---------- 🎬 la veille, au QG ----------
+const PrepBrief = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm(S.crew || []); if (S.dog) S.dog.remove(); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = { crew: [] }, L = SAY, O = QgRoom.O, w = QgRoom.w.bind(QgRoom), A = (from, look) => C3.at(O, from, [from[0] * 0.98, from[1], from[2] * 0.98 + 0.04], look);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.5, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      if (QgIn.on) { QgIn.clearPeople(); for (const s2 of QgIn.sets()) if (s2.on && s2 !== QgRoom) s2.show(false); QgIn.on = false; }
+      QgRoom.show(true); QgOffice.build(); timeOfDay = 22; const p = w(0, -1.95); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = 0; player.sitG = false; player.seatY = 0; player.lock = true; Cam.init = false;
+      const mk = (x, z, look, k) => { const a = w(x, z); const q = c3npc(a.x, a.z, look, 0); q.pin = { x: a.x, z: a.z }; S.crew.push(q); S[k] = q; return q; };
+      mk(-1.5, -0.3, COP_LOOK, 'kow'); mk(1.5, -0.4, JO_LOOK, 'jo'); mk(-3.0, -3.1, RISOTTO_LOOK, 'ris'); mk(2.9, 0.7, BERNIE_LOOK, 'ber'); mk(-2.7, 1.0, TIAGO_LOOK, 'tia'); mk(0.5, 1.1, PACO_L, 'pac');
+      const C = w(0, -1); for (const q of S.crew) face(q, C.x, C.z);
+      const dp = w(1.7, 1.7); S.dog = LaMotta.make(dp.x, dp.z, Math.PI); S.dog.sit = true;
+    };
+    const tk = (dt) => { if (S.dog) S.dog.tick(dt); };
+    return {
+      title: 'La veille', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => A([0, 2.6, 3.4], [0, 0.9, -1.2]), min: 3.2, act: () => Room.fade(setup), tick: tk, lines: [L('', '<i>La veille. Le QG. Le plan, une dernière fois.</i>', { dur: 3 })] },
+          { shot: () => on(S.kow, { side: -0.35 }), min: 1, tick: tk, act: () => face(S.kow, player.x, player.z), lines: [L('kowal', '23 heures. Le fourgon de la recette arrive au Monarque. Sauf que ce soir, c\'est Bernie qui conduit.', { dur: 3.6 })] },
+          { shot: () => on(S.ber, { side: 0.35 }), min: 1, tick: tk, act: () => face(S.ber, player.x, player.z), lines: [L('bernie', 'Repeint. Plaqué. Freins neufs. Même les convoyeurs s\'y tromperaient.', { dur: 3 })] },
+          { shot: () => on(S.kow, { side: 0.3, d: 1.3 }), min: 1, tick: tk, lines: [L('kowal', '23 h 02. Les codes de Marty. Les caméras tournent en boucle. Cinq minutes de salle vide.', { dur: 3.6 })] },
+          { shot: () => on(S.ris, { side: 0.35, h: 1.75, lh: 1.65 }), min: 1, tick: tk, act: () => face(S.ris, player.x, player.z), lines: [L('risotto', '23 h 03. Je descends par la verrière. Je vous ouvre de l\'intérieur.', { dur: 3 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, tick: tk, act: () => face(S.jo, S.kow.x, S.kow.z), lines: [L('josephy', 'Et les trois portes ? Les deux codes ?', { dur: 2.4 }), L('kowal', 'Les deux codes, je les ai. La troisième porte… c\'est une clé.', { dur: 3 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, tick: tk, lines: [L('heros', 'Le pendentif du Monarque.', { dur: 2.4 })] },
+          { shot: () => on(S.pac, { side: 0.35 }), min: 1, tick: tk, act: () => face(S.pac, player.x, player.z), lines: [L('paco', 'Et là, c\'est NOUS ! Je baratine le vigile, LaMotta pique le badge, et toi…', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 1.5, side: 0.35, h: 1.6, lh: 1.55, push: 0.1 }), min: 1, tick: tk, lines: [L('heros', 'Et moi, je m\'assois à sa table. Une partie de poker. Et je repars avec sa clé.', { dur: 3.4 })] },
+          { shot: () => on(S.tia, { side: -0.35 }), min: 1, tick: tk, act: () => face(S.tia, S.jo.x, S.jo.z), lines: [L('tiago', 'Et si ça tourne mal ?', { dur: 2 }), L('josephy', 'Ça tournera mal. Ça tourne toujours mal. C\'est pour ça qu\'on est huit.', { dur: 3.2 })] },
+          { shot: () => A([0, 2.8, 3.8], [0, 1.0, -1.6]), min: 4, tick: tk, act: () => { OceanCard.show('DEMAIN SOIR', '23 heures', '#ffd23f'); Aura.drone(5); }, lines: [L('kowal', 'Demain soir. 23 heures. Hé hé.', { dur: 3.4 })] },
+        ] },
+      ],
+      onComplete: () => { OceanCard.hide(); const D = Ch2.D; D.ph = 60; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('LE JOUR J', 'Demain soir, 23 heures', 4.5, '#ffd23f'), 1500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } OceanCard.hide(); this.clear(); },
+    };
+  },
+};
+
+// ---------- l'histoire ----------
+const PREP_LIST = [
+  { k: 'fourgon', who: 'Bernie', what: 'le fourgon blindé', where: 'devant le QG', pos: () => { try { qgPlace(); } catch (e) { } return Fronts.door('qg'); }, def: () => PrepVan.def(), r: 8 },
+  { k: 'codes', who: 'Kowalski', what: 'les codes des caméras', where: 'devant le Royal Club', pos: () => (typeof PokerClub !== 'undefined' && PokerClub.door) || placePos('poker'), def: () => PrepCodes.def(), r: 8 },
+  { k: 'toit', who: 'Risotto', what: 'le toit du casino', where: 'au coin du casino Le Monarque', pos: () => PrepRoof.corner(), def: () => PrepRoof.def(), r: 7 },
+  { k: 'diversion', who: 'Paco & LaMotta', what: 'la diversion', where: 'Palisades Park', pos: () => REC_LIST[3].pos(), def: () => PrepDiv.def(), r: 9 },
+];
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph >= 50 && !PLACES.qg) try { qgPlace(); } catch (e) { }
+  if (D.ph === 59) {
+    D.prep = D.prep || {}; const left = PREP_LIST.filter(R => !D.prep[R.k]);
+    if (!left.length) {
+      if (!D.prepSms && !Missions.active && !G.ui) { D.prepSms = true; persist(); Phone.text('Kowalski', 'Tout est prêt, gamin. Tout le monde au QG. On révise le plan une dernière fois.'); setTimeout(() => notify('📱 Kowalski : tout le monde au QG', '#ffb347'), 1200); }
+      const p = Fronts.door('qg'), d = Math.hypot(player.x - p.x, player.z - p.z);
+      Story.setObj('<b>La préparation</b> : 4 / 4. <b>Rentre au QG</b> pour la réunion (' + Math.round(d) + ' m)', p);
+      if (D.prepSms && !Missions.active && !Cine.on && !player.dead && (QgIn.on || Fronts.at('qg', 3, 7))) Missions.start(PrepBrief.def());
+      return;
+    }
+    let best = null; for (const R of left) { const p = R.pos(); if (!p) continue; const d = Math.hypot(player.x - p.x, player.z - p.z); if (!best || d < best.d) best = { R, p, d }; }
+    Story.setObj('<b>La préparation</b> (' + (4 - left.length) + ' / 4) : ' + left.map(R => R.who + ' — ' + R.where).join(' · '), best && best.p);
+    if (best && best.d < best.R.r && !Missions.active && !G.set && !G.inside && !QgIn.on && !player.dead && !Cine.on) { if (player.vehicle && best.d > 6) return; Missions.start(best.R.def()); }
+    return;
+  }
+  if (D.ph >= 60) { Story.setObj('<b>Le jour J</b> : demain soir, 23 heures, au Monarque · la suite arrive bientôt'); return; }
+  return _gl(dt, D);
+}; }
+{ const _nb = nearbyInteraction; nearbyInteraction = function () { if (Missions.active && prepE.fn && !Cine.on) { const r = prepE.fn(); if (r) return r; } return _nb(); }; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 59) { const r = D.prep || {}; const m = D.ph === 59 ? PREP_LIST.map(R => (r[R.k] ? '✅ ' : '⬜ ') + '<b>' + R.who + '</b> : ' + R.what + ' — ' + R.where).join('<br>') : '<b>Kowalski :</b> Demain soir. 23 heures. Dors bien, gamin.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Le casse</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { enterVehicle, clearWanted, PACO_ROUNDS, PrepVan, PrepCodes, PrepRoof, PrepDiv, PrepBrief, RoofSet, PREP_LIST, prepE });
 </script>
 </body>
 </html>
