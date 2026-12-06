@@ -15190,6 +15190,260 @@ const Funeral = {
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 36 && D.ph <= 37) { const m = D.ph === 36 ? '<b>Guido :</b> L\'enterrement de Raph. Cimetière de Woodlawn.' : '<b>Guido :</b> Le van de Raph est à la fourrière. Toi, Paco et Jo.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { Cemetery, Funeral });
+// ==== 42_fourriere.js ====
+// =====================================================================
+//  CHAPITRE 3 — LA FOURRIÈRE · le piège de Hill Tim · l'entrée de Risotto
+//  ph 37 : va à la fourrière avec Paco et Jo → 🎮 trouve le van de Raph
+//          🎬 piège : Hill Tim, les gardes, un fusil sur ta tête… (long suspense)
+//          🎬 un coup de feu d'en haut. Le silence. La lune. Flashback du Gouffre. RISOTTO.
+//          🎬 Risotto saute et fait du 1 contre 10
+//          🎮 protège Risotto pendant qu'il affronte Hill Tim (2 barres de vie)
+//          🎬 Hill Tim tombe, Risotto disparaît                                           → ph 38
+//  ph 38 : SMS de Guido : retrouver Risotto (à suivre)
+// =====================================================================
+PLACES.impound = { name: 'Fourrière municipale', lat: 34.0016, lon: -118.4572, icon: '🚧', color: '#ffb347', noRing: true };
+const ImpD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+
+// ---------- la fourrière (hors carte) ----------
+const Impound = {
+  O: { x: 62000, z: 0 }, built: false, lights: [], flood: [], on: false,
+  w(x, z) { return { x: this.O.x + x, z: this.O.z + z }; },
+  build() {
+    if (this.built) return; this.built = true; const O = this.O;
+    const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    const fl = add(new THREE.PlaneGeometry(44, 34), M('#3b3d40', 0.95), 0, 0.01, 0); fl.rotation.x = -Math.PI / 2; fl.castShadow = false;
+    // le grand mur du fond (Risotto apparaîtra dessus)
+    add(new THREE.BoxGeometry(44, 6, 0.8), M('#6a6660', 0.95), 0, 3, -15.4);
+    for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.5, 0.25, 0.9), M('#55514c', 0.9), -20 + i * 5, 6.1, -15.4);
+    // grillages sur les côtés et devant
+    const fence = M('#9aa3a8', 0.5, 0.7, { transparent: true, opacity: 0.55 });
+    add(new THREE.BoxGeometry(0.08, 3.2, 30), fence, -21.5, 1.6, 0); add(new THREE.BoxGeometry(0.08, 3.2, 30), fence, 21.5, 1.6, 0);
+    add(new THREE.BoxGeometry(17, 3.2, 0.08), fence, -12.5, 1.6, 15); add(new THREE.BoxGeometry(17, 3.2, 0.08), fence, 12.5, 1.6, 15);
+    for (let i = 0; i < 12; i++) { add(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6), M('#6b7378', 0.5, 0.7), -21.5, 1.7, -14 + i * 2.6); add(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6), M('#6b7378', 0.5, 0.7), 21.5, 1.7, -14 + i * 2.6); }
+    // les voitures en fourrière (rangées)
+    const cols = ['#7b241c', '#1f618d', '#5d6d7e', '#d4ac0d', '#117a65', '#2e2e2e', '#a04000'];
+    const car = (x, z, col, ry) => { add(new THREE.BoxGeometry(1.8, 0.75, 4.2), M(col, 0.45, 0.4), x, 0.55, z, ry); add(new THREE.BoxGeometry(1.6, 0.6, 2.2), M('#1b2630', 0.2, 0.6), x, 1.2, z, ry); for (const [dx, dz] of [[-0.9, -1.3], [0.9, -1.3], [-0.9, 1.3], [0.9, 1.3]]) { const w = add(new THREE.CylinderGeometry(0.36, 0.36, 0.25, 12), M('#111111', 0.8), x + dx * Math.cos(ry) + dz * Math.sin(ry), 0.36, z - dx * Math.sin(ry) + dz * Math.cos(ry), ry); w.rotation.z = Math.PI / 2; } };
+    let k = 0; for (const x of [-16, -11, 11, 16]) for (const z of [-9, -3, 3, 9]) car(x, z, cols[k++ % cols.length], 0);
+    // le van de Raph (jaune, bande noire)
+    add(new THREE.BoxGeometry(2.1, 1.9, 5), M('#f2c200', 0.45, 0.3), 0, 1.15, -11.2); add(new THREE.BoxGeometry(2.12, 0.25, 5.02), M('#111111', 0.5), 0, 1.25, -11.2); add(new THREE.BoxGeometry(1.9, 0.7, 0.05), M('#1b2630', 0.2, 0.6), 0, 1.6, -8.68);
+    // la cabane du gardien
+    add(new THREE.BoxGeometry(3, 2.6, 3), M('#8a7f6a', 0.9), 16.5, 1.3, 12); const cs = add(new THREE.PlaneGeometry(2.4, 0.5), new THREE.MeshBasicMaterial({ map: Room.texText('FOURRIÈRE', { color: '#111111', bg: '#ffb347', size: 60, w: 512, h: 110 }) }), 16.5, 2.3, 10.48); cs.rotation.y = Math.PI; cs.castShadow = false;
+    // projecteurs (mâts)
+    for (const [x, z] of [[-19, -13], [19, -13], [-19, 13], [19, 13]]) { add(new THREE.CylinderGeometry(0.12, 0.15, 8, 8), M('#555555', 0.5, 0.6), x, 4, z); add(new THREE.BoxGeometry(1, 0.5, 0.4), M('#dddddd', 0.3, 0.5, { emissive: '#fff6d0', emissiveIntensity: 0.2 }), x, 8, z); }
+    // la lune, derrière le mur
+    const mt = canvasTex(256, 256, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, w * 0.18, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,252,235,1)'); gr.addColorStop(0.36, 'rgba(255,248,220,1)'); gr.addColorStop(0.42, 'rgba(200,215,255,0.35)'); gr.addColorStop(1, 'rgba(120,140,220,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+    this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, transparent: true, depthWrite: false, fog: false, toneMapped: false })); this.moon.scale.set(26, 26, 1); this.moon.position.set(0, 15, -60); R.add(this.moon);
+    // collisions
+    for (const [a, b, c, d] of [[-21.5, -15, 21.5, -15], [-21.5, -15, -21.5, 15], [21.5, -15, 21.5, 15], [-21.5, 15, -4, 15], [4, 15, 21.5, 15], [-1.05, -13.7, 1.05, -13.7], [-1.05, -8.7, 1.05, -8.7], [-1.05, -13.7, -1.05, -8.7], [1.05, -13.7, 1.05, -8.7]]) thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.3);
+    for (const x of [-16, -11, 11, 16]) for (const z of [-9, -3, 3, 9]) { thickWall(O.x + x - 0.9, O.z + z - 2.1, O.x + x - 0.9, O.z + z + 2.1, 0.2); thickWall(O.x + x + 0.9, O.z + z - 2.1, O.x + x + 0.9, O.z + z + 2.1, 0.2); }
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.4); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; l._I0 = I; scene.add(l); this.lights.push(l); return l; };
+    this.amb = L(0x8fa4d6, 0, 10, 0, 6, 40);
+    for (const [x, z] of [[-19, -13], [19, -13], [-19, 13], [19, 13]]) { const l = L(0xfff2cc, x * 0.9, 7.6, z * 0.9, 0, 34); this.flood.push(l); }
+    this.rim = L(0x8a7dff, 0, 7.5, -14.2, 0, 9);
+  },
+  show(on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
+  floods(on) { for (const l of this.flood) { l._I = on ? 42 : 0; if (this.on) l.intensity = l._I; } },
+  aura(on) { this.rim._I = on ? 22 : 0; if (this.on) this.rim.intensity = this.rim._I; },
+};
+
+// la brume violette autour de Risotto + le battement de coeur
+const Aura = {
+  sprites: [], t: 0,
+  on(q) {
+    this.off(); this.q = q; const tex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(150,120,255,0.55)'); gr.addColorStop(1, 'rgba(60,40,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+    for (let i = 0; i < 8; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.scale.set(1.4, 1.4, 1); scene.add(s); this.sprites.push({ s, a: i * 0.8, r: 0.6 + (i % 3) * 0.25, y: (i * 0.37) % 2 }); }
+  },
+  off() { for (const o of this.sprites) scene.remove(o.s); this.sprites = []; this.q = null; },
+  tick(dt) { const q = this.q; if (!q || q.removed) return; this.t += dt; const y0 = GROUND_Y + (q.yOff || 0); for (const o of this.sprites) { o.a += dt * 0.9; o.y = (o.y + dt * 0.5) % 2.2; o.s.position.set(q.x + Math.sin(o.a) * o.r, y0 + 0.2 + o.y, q.z + Math.cos(o.a) * o.r); o.s.material.opacity = 0.8 * (1 - o.y / 2.2); } },
+  beat(n = 6, gap = 0.9) { try { Audio.init && Audio.init(); for (let i = 0; i < n; i++) { Audio.tone(58, 0.16, 'sine', 0.45, -10, i * gap); Audio.tone(52, 0.2, 'sine', 0.35, -8, i * gap + 0.22); } } catch (e) { } },
+  drone(d = 6) { try { Audio.tone(73, d, 'sawtooth', 0.05, -20, 0); Audio.tone(110, d, 'sine', 0.06, 0, 0.3); } catch (e) { } },
+};
+
+const ImpMission = {
+  S: null,
+  clear() { const S = this.S || {}; Aura.off(); MuchBoss.bar(false); this.rbar(null); for (const q of [S.paco, S.jo, S.hill, S.ris, S.aimer, ...(S.g || []), ...(S.wave || [])]) if (q && !q.removed) q.remove(); this.S = null; document.body.style.filter = ''; if (Impound.on) Impound.show(false); try { if (PrisonSet.cur === 'garden') PrisonSet.show(null); } catch (e) { } },
+  out() { const d = this.door(); Impound.show(false); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.vx = player.vz = 0; player.model.root.visible = true; Cam.init = false; },
+  door() { if (this._d) return this._d; const c = ll2w(PLACES.impound.lat, PLACES.impound.lon); const ne = nearestEdge(c.x, c.z, e => e.drive, 300); const w = ne ? walkSpot(ne.px, ne.pz, 0, 10) : null; this._d = w || (ne ? { x: ne.px, z: ne.pz } : c); PLACES.impound.pos = this._d; return this._d; },
+  // barre de vie de Risotto (en plus de celle de Hill Tim)
+  rbar(k) {
+    let el = document.getElementById('risbar'); if (k == null) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'risbar'; el.style.cssText = 'position:fixed;top:calc(max(54px,env(safe-area-inset-top)) + 84px);left:50%;transform:translateX(-50%);width:min(70vw,360px);z-index:30;pointer-events:none;text-align:center;font:900 12px system-ui;letter-spacing:3px;color:#d8d2ff;text-shadow:0 2px 6px #000'; el.innerHTML = 'RISOTTO<div style="margin-top:3px;height:9px;background:rgba(0,0,0,.6);border:2px solid rgba(200,190,255,.8);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:100%;background:linear-gradient(#b9a8ff,#6a4cff);transition:width .15s"></i></div>'; document.body.appendChild(el); }
+    el.querySelector('i').style.width = Math.max(0, k * 100) + '%';
+  },
+  place(q, x, z, look) { const p = Impound.w(x, z); q.x = p.x; q.z = p.z; if (look) face(q, look.x, look.z); },
+  setup() {
+    const S = this.S, w = Impound.w.bind(Impound);
+    Impound.show(true); Impound.floods(false); Impound.aura(false); timeOfDay = 23.6;
+    const p = w(0.4, 13); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+    const a = w(-0.9, 13.6), b = w(1.6, 13.8); S.paco = c3npc(a.x, a.z, PACO_L, Math.PI); S.jo = c3npc(b.x, b.z, JO_LOOK, Math.PI);
+    for (const q of [S.paco, S.jo]) { q.ally = true; q.nav = true; q.vf = { cd: 0.6 }; }
+  },
+  def(again) {
+    const S = this.S = { g: [], wave: [] }, L = SAY, w = Impound.w.bind(Impound), O = Impound.O;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    const intro = [
+      { shot: () => ({ from: [O.x + 6, 3.2, O.z + 19], to: [O.x + 5, 3.0, O.z + 18], look: [O.x, 1.2, O.z - 10], dur: 99 }), min: 3.6, act: () => Room.fade(() => this.setup()), lines: [L('', '<i>Minuit. La fourrière municipale. Le portail n\'est même pas fermé.</i>', { dur: 3.4 })] },
+      { shot: () => on(S.paco, { side: 0.35 }), min: 1, lines: [L('paco', 'Le van de Raph est tout au fond. On le prend et on se tire.')] },
+      { shot: () => on(S.jo, { side: -0.35 }), min: 1, lines: [L('josephy', 'Pas de gardien. Pas de chien. Rien.'), L('josephy', '…J\'aime pas ça.')] },
+    ];
+    return {
+      title: 'La fourrière', kind: 'story', silent: true, lock: true, noCrime: true, steps: again ? [
+        { type: 'c3cine', beats: () => [{ shot: () => ({ from: [O.x + 8, 3.5, O.z + 4], to: [O.x + 7, 3.2, O.z + 3], look: [O.x, 1.2, O.z - 4], dur: 99 }), min: 2, act: () => Room.fade(() => { this.setup(); this.trapSetup(); this.risDown(); }), lines: [L('hill', 'Encore debout, les rats ? Risotto… cette fois, je t\'enterre.', { dur: 2.6 })] }] },
+        { type: 'impfight' },
+        { type: 'c3cine', beats: () => this.endBeats() },
+      ] : [
+        { type: 'c3cine', beats: () => intro },
+        { type: 'impwalk' },
+        { type: 'c3cine', beats: () => this.trapBeats() },
+        { type: 'impfight' },
+        { type: 'c3cine', beats: () => this.endBeats() },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 38; persist(); Room.fade(() => { this.clear(); this.out(); }); setTimeout(() => HUD.big('RISOTTO', 'Il a disparu… mais il est de votre côté', 4.5, '#b9a8ff'), 1600); setTimeout(() => { Phone.text('Guido', 'Paco m\'a tout raconté. Ce Risotto… je veux le rencontrer. Trouvez-le.'); notify('📱 Guido : trouvez Risotto', '#b9a8ff'); }, 9000); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = Impound.on || (PrisonSet.cur === 'garden'); this.clear(); if (was) this.out(); },
+    };
+  },
+  // les gardes, Hill Tim et le fusil sur ta tête
+  trapSetup() {
+    const S = this.S, w = Impound.w.bind(Impound), c = w(0, -6);
+    Impound.floods(true); const pp = w(0, -7.8); player.x = pp.x; player.z = pp.z; player.vx = player.vz = 0; face(player, c.x, c.z + 6);
+    this.place(S.paco, -1.4, -7.4); this.place(S.jo, 1.5, -7.6); face(S.paco, player.x, player.z + 3); face(S.jo, player.x, player.z + 3);
+    S.g = []; for (let i = 0; i < 10; i++) { const a = -Math.PI * 0.85 + (i / 9) * Math.PI * 1.7, r = 7 + (i % 2) * 1.2, p = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r + 1 }; const q = new Ped(p.x, p.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 80; q.noKill = true; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } face(q, player.x, player.z); S.g.push(q); }
+    const hp = w(4.5, -2.5); S.hill = c3npc(hp.x, hp.z, HILL_LOOK, 0); face(S.hill, player.x, player.z);
+    const ap = w(0.2, -6.9); S.aimer = c3npc(ap.x, ap.z, MATON_LOOK(), 0); face(S.aimer, player.x, player.z); try { S.aimer.aiming = true; S.rifle = propIn(S.aimer, 'gun'); if (S.rifle) S.rifle.scale.set(1, 1, 3.2); } catch (e) { }
+    const rp = w(0, -15.4); S.ris = c3npc(rp.x, rp.z, RISOTTO_LOOK, 0); S.ris.yOff = 6.2; face(S.ris, player.x, player.z); if (S.ris.model) S.ris.model.root.visible = false;
+  },
+  risDown() { const S = this.S, R = S.ris, p = Impound.w(1.2, -4); R.yOff = 0; R.x = p.x; R.z = p.z; if (R.model) R.model.root.visible = true; Impound.aura(true); Aura.on(R); for (const g of S.g) { if (!g.removed) g.remove(); } S.g = []; if (S.aimer && !S.aimer.removed) S.aimer.remove(); face(R, S.hill.x, S.hill.z); face(S.hill, R.x, R.z); save.story.known = save.story.known || {}; save.story.known.risotto = true; },
+  trapBeats() {
+    const S = this.S, L = SAY, O = Impound.O, w = Impound.w.bind(Impound), on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    const wallTop = () => w(0, -15.4);
+    let G0;
+    return [
+      { shot: () => { this.trapSetup(); return C3.on(player, { d: 2.4, side: 0.6, h: 1.8, lh: 1.5 }); }, min: 2.6, act: () => { Audio.play('door', 0.8); setTimeout(() => Audio.play('door', 0.8), 250); setTimeout(() => Audio.play('door', 0.8), 500); Cam.shake = Math.max(Cam.shake || 0, 0.3); }, lines: [L('', '<i>CLAC. CLAC. CLAC. Les projecteurs s\'allument d\'un coup.</i>', { dur: 2.6 })] },
+      { shot: () => ({ from: [O.x + 9, 5, O.z + 2], to: [O.x + 8, 4.6, O.z + 1], look: [O.x, 1, O.z - 6], dur: 99 }), min: 3, lines: [L('', '<i>Des costards rouges sortent de derrière chaque voiture. Dix. Peut-être plus.</i>', { dur: 3 })] },
+      { shot: () => on(S.hill, { side: 0.4, d: 2.2 }), min: 1, tick: (dt) => { const t = w(2.4, -5); if (S.hill.moveTo(t.x, t.z, 1.2, dt) < 0.3) { S.hill.vx = S.hill.vz = 0; face(S.hill, player.x, player.z); } }, lines: [L('', '<i>Des bottes de cowboy. Une étoile de shérif. Hill Tim.</i>', { dur: 2.6 }), L('hill', 'Tiens, tiens. Les petits rats de Venice.')] },
+      { shot: () => on(S.hill, { side: -0.35, d: 1.5 }), min: 1, act: () => { const t = w(2.4, -5); S.hill.x = t.x; S.hill.z = t.z; face(S.hill, player.x, player.z); }, lines: [L('hill', 'Le van, c\'était l\'appât. Je savais que vous viendriez le chercher.'), L('hill', 'Vous êtes sentimentaux. C\'est ça qui vous tue.')] },
+      { shot: () => { const a = S.aimer; return { from: [a.x + 0.9, 1.75, a.z - 0.6], to: [a.x + 0.85, 1.72, a.z - 0.5], look: [player.x, 1.6, player.z], dur: 99 }; }, min: 3, act: () => { Audio.play('unlock', 0.6); }, lines: [L('', '<i>Clic-clac. Le canon d\'un fusil se pose sur ta nuque.</i>', { dur: 3 })] },
+      { shot: () => C3.on(S.paco, { d: 1.3, side: 0.3, h: 1.65, lh: 1.6 }), min: 1, lines: [L('paco', 'Hill Tim… Le jardin du Gouffre.')] },
+      { shot: () => on(S.hill, { side: 0.3, d: 1.3 }), min: 1, lines: [L('hill', 'Tu te souviens, gamin ? Cette nuit-là, la police vous a sauvés.'), L('hill', 'Ce soir… pas de police.')] },
+      { shot: () => C3.on(player, { d: 0.9, side: 0.2, h: 1.68, lh: 1.62, push: 0.1 }), min: 4.2, act: () => Aura.beat(5, 0.85), lines: [L('', '<i>…</i>', { dur: 4 })] },
+      { shot: () => C3.on(S.jo, { d: 1.2, side: -0.3, h: 1.65, lh: 1.6 }), min: 2.4, lines: [L('josephy', 'Le zig… Je suis désolé.', { dur: 2.2 })] },
+      { shot: () => on(S.hill, { side: -0.3, d: 1.1, lh: 1.65 }), min: 1, act: () => Aura.beat(3, 0.7), lines: [L('hill', 'Trois.', { dur: 1.6 }), L('hill', 'Deux.', { dur: 1.6 })] },
+      { shot: () => { const a = S.aimer; return { from: [a.x - 0.5, 1.6, a.z + 0.1], to: [a.x - 0.45, 1.6, a.z + 0.05], look: [a.x + Math.sin(a.h) * 0.6, 1.4, a.z + Math.cos(a.h) * 0.6], dur: 99 }; }, min: 2.2, act: () => Aura.beat(2, 0.6), lines: [L('hill', 'Un.', { dur: 2 })] },
+      { shot: () => C3.on(player, { d: 3, side: 0.8, h: 2, lh: 1.4 }), min: 2.2, act: () => { Audio.play('shot', 1); setTimeout(() => Audio.play('shot', 0.3), 140); try { Particles.blood(S.aimer.x, GROUND_Y + 1.6, S.aimer.z); } catch (e) { } S.aimer.knock(9999, 0, 0); Cam.shake = Math.max(Cam.shake || 0, 0.7); const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:44;pointer-events:none;transition:opacity .6s'; document.body.appendChild(f); requestAnimationFrame(() => setTimeout(() => f.style.opacity = 0, 60)); setTimeout(() => f.remove(), 700); }, lines: [L('', '<i>BANG.</i>', { dur: 2 })] },
+      { shot: () => C3.on(S.aimer, { d: 2.6, side: 0.6, h: 1.4, lh: 0.3 }), min: 3, lines: [L('', '<i>Ce n\'est pas toi qui tombes. C\'est le type au fusil. Une balle en pleine tête.</i>', { dur: 3 })] },
+      { shot: () => on(S.hill, { side: 0.4, d: 1.5 }), min: 1, lines: [L('hill', '…Qui a tiré ?!', { dur: 2 }), L('hill', 'QUI A TIRÉ ?!', { dur: 2 })] },
+      { shot: () => ({ from: [O.x + 3, 1.6, O.z - 3], to: [O.x - 3, 1.7, O.z - 3.5], look: [O.x, 1.6, O.z - 10], dur: 5 }), min: 4, act: () => { for (const g of S.g) face(g, wallTop().x + rnd(-6, 6), wallTop().z); Aura.drone(8); }, lines: [L('', '<i>Silence. Les costards regardent partout. Personne ne bouge.</i>', { dur: 3.6 })] },
+      { shot: () => ({ from: [O.x, 1.4, O.z - 4], to: [O.x, 1.8, O.z - 5], look: [O.x, 9, O.z - 30], dur: 6 }), min: 4.6, lines: [L('', '<i>Puis, un à un… ils lèvent les yeux.</i>', { dur: 4.2 })] },
+      { shot: () => ({ from: [O.x + 0.5, 1.2, O.z - 6], to: [O.x + 0.3, 1.4, O.z - 7], look: [O.x, 10, O.z - 40], dur: 6 }), min: 4.6, act: () => { const R = S.ris; if (R.model) R.model.root.visible = true; R.postFx = () => { if (R.model) { const m = R.model.root; m.traverse(o => { if (o.material && !o._sil) { o._sil = true; o._mat = o.material; o.material = new THREE.MeshBasicMaterial({ color: 0x07070c }); } }); } }; Impound.aura(true); }, lines: [L('', '<i>Là-haut, sur le mur. Devant la lune. Une silhouette, immobile.</i>', { dur: 4.4 })] },
+      // flashback : le jardin du Gouffre
+      { shot: () => { const P = PrisonSet.w('garden', -15.7, -3); return { from: [P.x + 0.75, GROUND_Y + 8 + 1.7, P.z + 0.2], to: [P.x + 0.7, GROUND_Y + 8 + 1.68, P.z + 0.2], look: [P.x, GROUND_Y + 8 + 1.68, P.z], dur: 99 }; }, min: 2.6, act: () => { Room.fade(() => { G0 = { x: player.x, z: player.z }; Impound.show(false); PrisonSet.show('garden'); timeOfDay = 23.8; const P = PrisonSet.w('garden', -15.7, -3); S.fb = c3npc(P.x, P.z, RISOTTO_LOOK, Math.PI / 2); S.fb.yOff = 8; document.body.style.filter = 'sepia(.85) contrast(1.1) brightness(.9)'; }); }, lines: [L('', '<i>FLASHBACK — Le jardin du Gouffre.</i>', { dur: 2.4 })] },
+      { shot: () => { const P = PrisonSet.w('garden', -15.7, -3); return { from: [P.x + 0.7, GROUND_Y + 8 + 1.68, P.z + 0.15], to: [P.x + 3.5, GROUND_Y + 8 + 3.2, P.z + 1.2], look: [P.x, GROUND_Y + 8 + 1.0, P.z], dur: 5.5 }; }, min: 5.2, lines: [L('', '<i>Cette nuit-là. L\'homme en haut du mur. Celui qui regardait. Qui n\'a rien dit.</i>', { dur: 5 })] },
+      // retour : le même plan, sur le mur de la fourrière
+      { shot: () => { const R = S.ris, t = wallTop(); return { from: [t.x + 0.55, GROUND_Y + 6.2 + 1.7, t.z + 0.6], to: [t.x + 0.5, GROUND_Y + 6.2 + 1.7, t.z + 0.55], look: [t.x, GROUND_Y + 6.2 + 1.68, t.z], dur: 99 }; }, min: 2.6, act: () => { Room.fade(() => { if (S.fb && !S.fb.removed) S.fb.remove(); PrisonSet.show(null); Impound.show(true); Impound.floods(true); Impound.aura(true); timeOfDay = 23.6; document.body.style.filter = ''; const R = S.ris; R.postFx = null; if (R.model) R.model.root.traverse(o => { if (o._mat) { o.material = o._mat; o._mat = null; o._sil = false; } }); Aura.on(R); Aura.drone(10); }); }, lines: [L('', '<i>Les cheveux blancs. Le regard vide.</i>', { dur: 2.4 })] },
+      { shot: () => { const t = wallTop(); return { from: [t.x + 0.55, GROUND_Y + 6.2 + 1.7, t.z + 0.6], to: [t.x + 4, GROUND_Y + 6.2 + 0.4, t.z + 7], look: [t.x, GROUND_Y + 6.2 + 1.0, t.z], dur: 6 }; }, min: 6, lines: [L('', '<i>La caméra recule. Le manteau noir. Le fusil à l\'épaule. Debout sur le mur, sous la lune.</i>', { dur: 5.6 })] },
+      { shot: () => on(S.hill, { side: -0.35, d: 1.4, lh: 1.7 }), min: 1, act: () => { const t = wallTop(); face(S.hill, t.x, t.z); save.story.known = save.story.known || {}; save.story.known.risotto = true; }, lines: [L('hill', 'Tiens, tiens…', { dur: 2.4 }), L('hill', '…Risotto.', { dur: 2.6 })] },
+      { shot: () => { const t = wallTop(); return { from: [t.x - 0.9, GROUND_Y + 6.2 + 1.2, t.z + 1.3], to: [t.x - 0.8, GROUND_Y + 6.2 + 1.25, t.z + 1.2], look: [t.x, GROUND_Y + 6.2 + 1.7, t.z], dur: 99 }; }, min: 1, lines: [L('risotto', 'Hill Tim.', { dur: 2.4 }), L('risotto', 'Tu parles trop.', { dur: 2.6 })] },
+      { shot: () => ({ from: [O.x + 6, 2.2, O.z - 3], to: [O.x + 5.5, 2, O.z - 3.5], look: [O.x + 1, 2, O.z - 8], dur: 99 }), min: 2.6, act: () => { S.jump = 0; }, tick: (dt) => { const R = S.ris; if (S.jump == null) return; S.jump += dt; const k = Math.min(1, S.jump / 0.7), t = wallTop(), d = w(1.2, -9); R.x = t.x + (d.x - t.x) * k; R.z = t.z + (d.z - t.z) * k; R.yOff = 6.2 * (1 - k * k); if (k >= 1 && !S.landed) { S.landed = true; R.yOff = 0; Cam.shake = Math.max(Cam.shake || 0, 0.9); Audio.play('crash', 0.6); } }, lines: [L('', '<i>Il saute. Six mètres. Il atterrit sans un bruit.</i>', { dur: 2.4 })] },
+      { shot: () => ({ from: [O.x + 7, 3.2, O.z + 1], to: [O.x + 6, 3, O.z], look: [O.x, 1, O.z - 6], dur: 99 }), min: 5.4, act: () => { S.k = 0; S.kt = 0; }, tick: (dt) => { const R = S.ris; S.kt += dt; const live = S.g.filter(g => !g.removed && g.state !== 'knocked'); if (S.kt > 0.45 && live.length) { S.kt = 0; const g = live[0]; const a = Math.atan2(R.x - g.x, R.z - g.z); R.x = g.x + Math.sin(a) * 0.9; R.z = g.z + Math.cos(a) * 0.9; face(R, g.x, g.z); R.punch = 0.001; R.punchSide = (S.k++) % 2; g.knock(9999, -Math.sin(a) * 6, -Math.cos(a) * 6); Audio.play('punch', 0.9); try { Particles.blood(g.x, GROUND_Y + 1.3, g.z); } catch (e) { } } }, lines: [L('', '<i>Un. Deux. Trois. Quatre. Il ne court pas. Il est juste… déjà là.</i>', { dur: 5 })] },
+      { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => { for (const g of S.g) if (!g.removed && g.state !== 'knocked') g.knock(9999, 0, 0); }, lines: [L('josephy', 'C\'est… c\'est qui, ce type ?!')] },
+      { shot: () => on(S.paco, { side: -0.35 }), min: 1, lines: [L('paco', 'Risotto. Un fantôme. On raconte qu\'il a jamais perdu un combat.')] },
+      { shot: () => C3.two(S.ris, S.hill, { d: 3.4, h: 1.7, lh: 1.5 }), min: 1, act: () => { const R = S.ris, p = w(1.2, -4); R.x = p.x; R.z = p.z; face(R, S.hill.x, S.hill.z); face(S.hill, R.x, R.z); }, lines: [L('hill', 'Tu bosses pour qui, au juste ?! RÉPONDS !'), L('risotto', 'Pour personne.')] },
+      { shot: () => C3.on(player, { d: 1.8, side: 0.5, h: 1.6, lh: 1.5 }), min: 1, act: () => { for (const g of S.g) if (!g.removed) g.remove(); S.g = []; if (S.aimer && !S.aimer.removed) S.aimer.remove(); save.story.known = save.story.known || {}; save.story.known.risotto = true; }, lines: [L('hill', 'LES GARS ! TOUT LE MONDE SUR RISOTTO !', { dur: 2.4 }), L('heros', 'Paco, Jo ! On couvre Risotto !')] },
+    ];
+  },
+  endBeats() {
+    const S = this.S, L = SAY, O = Impound.O, H = S.hill, R = S.ris, on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    return [
+      { shot: () => { MuchBoss.bar(false); this.rbar(null); for (const g of S.wave) if (!g.removed) { g.state = 'knocked'; g.knockT = 9999; } H.state = 'knocked'; H.knockT = 9999; H.sitUp = true; R.vx = R.vz = 0; face(R, H.x, H.z); return on(H, { side: 0.4, d: 2, h: 1.2, lh: 0.9 }); }, min: 1, lines: [L('', '<i>Hill Tim tombe à genoux.</i>', { dur: 2 }), L('hill', 'Impossible… Personne… personne ne me…')] },
+      { shot: () => C3.on(R, { d: 1.5, side: -0.35, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Le Gouffre. Tu te souviens ? J\'étais là.'), L('risotto', 'J\'ai attendu. Longtemps.')] },
+      { shot: () => C3.two(R, H, { d: 3, h: 1.4, lh: 1 }), min: 2.4, act: () => { R.punch = 0.001; setTimeout(() => { Audio.play('punch', 1); Cam.shake = Math.max(Cam.shake || 0, 0.8); H.sitUp = false; H.knock(9999, 0, 0); }, 200); }, lines: [L('', '<i>Un seul coup.</i>', { dur: 2 })] },
+      { shot: () => ({ from: [O.x + 6, 2.4, O.z + 3], to: [O.x + 5.5, 2.3, O.z + 2.5], look: [O.x, 1, O.z - 4], dur: 99 }), min: 3, lines: [L('', '<i>Hill Tim ne se relèvera pas.</i>', { dur: 2.6 })] },
+      { shot: () => on(S.jo, { side: 0.3 }), min: 1, act: () => { face(S.jo, R.x, R.z); }, lines: [L('josephy', 'Hé ! Toi ! Attends, on veut juste…')] },
+      { shot: () => ({ from: [O.x + 4, 2, O.z + 2], to: [O.x + 3.6, 2, O.z + 1.6], look: [R.x, 1.2, R.z], dur: 99 }), min: 3, act: () => { const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:#000;z-index:44;pointer-events:none;transition:opacity .5s'; document.body.appendChild(f); setTimeout(() => { if (!R.removed && R.model) R.model.root.visible = false; Aura.off(); Impound.aura(false); f.style.opacity = 0; }, 250); setTimeout(() => f.remove(), 900); }, lines: [L('', '<i>…Il n\'est plus là. Personne ne l\'a vu partir.</i>', { dur: 2.8 })] },
+      { shot: () => on(S.paco, { side: -0.35 }), min: 1, lines: [L('paco', 'Comme un fantôme. Je vous l\'avais dit.'), L('paco', 'Allez. On prend le van de Raph. On rentre.')] },
+    ];
+  },
+};
+
+// 🎮 trouver le van au fond (Paco et Jo suivent)
+STEPS.impwalk = {
+  start(s, c) { const v = Impound.w(0, -8.4); Missions.target(v, 2.2); Missions.objective('Trouve le van de Raph, tout au fond de la fourrière'); },
+  update(s, c, dt = 1 / 60) {
+    const S = ImpMission.S; if (!S) return true; const v = Impound.w(0, -8.4);
+    [S.paco, S.jo].forEach((q, i) => { if (!q || q.removed) return; const a = player.h + Math.PI + (i ? 0.6 : -0.6), tx = player.x + Math.sin(a) * 1.8, tz = player.z + Math.cos(a) * 1.8, d = Math.hypot(tx - q.x, tz - q.z); if (d > 0.5) q.moveTo(tx, tz, d > 3 ? 4.5 : 2.2, dt); else { q.vx = q.vz = 0; } });
+    if ((c.t = (c.t || 0) + dt) > 6 && !c.said) { c.said = true; Subs.say([SAY('paco', 'Ça sent pas bon, ici. Fais vite.', { dur: 2 })]); }
+    if (Math.hypot(player.x - v.x, player.z - v.z) < 2.6) { Missions.target(null); player.vx = player.vz = 0; return true; }
+    return false;
+  },
+};
+
+// 🎮 protéger Risotto pendant qu'il affronte Hill Tim
+STEPS.impfight = {
+  start(s, c) {
+    const S = ImpMission.S, H = S.hill, R = S.ris; if (!R || !H) return;
+    S.rhp = 1; S.hit = 0; S.cd = 1; S.hcd = 2.5; S.spawned = 0; S.wt = 1; S.wave = []; S.quiet = 0;
+    H.hp = H.hp0 = 650; H.noKill = true; H.state = 'scripted'; H.getUp = function () { this.state = 'scripted'; }; H.knock = function () { }; H.bossFoe = true;
+    const _d = H.damage.bind(H); H.damage = function (n, fx, fz, cause, by) { if (by) n *= 0.5; _d(n, fx, fz, cause, by); }; // c'est le combat de Risotto
+    R.state = 'scripted'; R.ally = true; R.getUp = function () { this.state = 'scripted'; };
+    const el = MuchBoss.bar(true); el.querySelector('b').textContent = 'HILL TIM'; MuchBoss.setBar(1); ImpMission.rbar(1);
+    for (const q of [S.paco, S.jo]) { q.state = 'scripted'; q.vf = q.vf || { cd: 0.6 }; }
+    HUD.big('PROTÈGE RISOTTO', 'Les costards foncent sur lui : intercepte-les !', 3.4, '#b9a8ff'); Missions.objective('Protège Risotto pendant qu\'il affronte Hill Tim');
+  },
+  spawn(S, n) {
+    const gates = [[0, 13.5], [-19, 0], [19, 0], [-12, 12], [12, 12]];
+    for (let i = 0; i < n; i++) { const [x, z] = gates[(S.spawned + i) % gates.length], p = Impound.w(x + rnd(-1, 1), z + rnd(-1, 1)); const q = new Ped(p.x, p.z, { kind: 'gang', state: 'scripted', look: Object.assign({ female: false }, DXM_LOOK()) }); q.keep = true; q.hp = q.hp0 = 70; q.noKill = true; q.nav = true; q.t = 0; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'scripted'; this.t = 0; }; try { RedSuit.apply(q); } catch (e) { } q.cd = rnd(0.5, 1); S.wave.push(q); }
+    S.spawned += n;
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = ImpMission.S; if (!S) return true; if (Cine.on) return false; const H = S.hill, R = S.ris; Aura.tick(dt);
+    // vagues de costards (12 au total)
+    const up = S.wave.filter(g => !g.removed && !g.vBeaten);
+    if ((S.wt -= dt) <= 0 && S.spawned < 12 && up.length < 4) { S.wt = 5.5; this.spawn(S, S.spawned < 3 ? 3 : 2); Subs.idle && Subs.say([SAY('hill', pick(['Sur lui ! SUR RISOTTO !', 'Plantez-le !', 'Encore ! Allez !']), { dur: 1.6 })]); }
+    // les costards foncent sur Risotto ; ceux qui se font taper par toi se battent contre toi
+    for (const g of S.wave) {
+      if (g.removed || g.vBeaten) continue;
+      if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; }
+      if (g.state === 'knocked' || g.flinchT > 0) continue;
+      if (g.hitByPlayer && g.hp < g.hp0 && !g.onMe) { g.onMe = true; }
+      if (g.onMe) { if (g.state !== 'fight') { g.state = 'fight'; g.t = 0; } g.t = Math.min(g.t, 5); continue; }
+      g.state = 'scripted'; const d = g.moveTo(R.x, R.z, 4.6, dt);
+      if (d < 1.2) { g.vx = g.vz = 0; face(g, R.x, R.z); if ((g.cd -= dt) <= 0) { g.cd = rnd(0.9, 1.3); g.punch = 0.001; g.punchSide = g.punchSide ? 0 : 1; S.rhp -= 0.045; S.quiet = 0; Audio.play('punch', 0.5); notifyOnce('rishit', '⚠ Les costards frappent Risotto ! Écarte-les de lui !', 5); } }
+    }
+    // Paco et Jo aident (un peu)
+    for (const q of [S.paco, S.jo]) { if (!q || q.removed || q.state === 'knocked') continue; const t = up.slice().sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0]; if (!t) { const p = { x: R.x + (q === S.jo ? 3 : -3), z: R.z + 3 }; if (q.moveTo(p.x, p.z, 3.5, dt) < 0.5) { q.vx = q.vz = 0; face(q, R.x, R.z); } continue; } const d = q.moveTo(t.x, t.z, 4.6, dt); if (d < 1.15) { q.vx = q.vz = 0; face(q, t.x, t.z); if ((q.vf.cd -= dt) <= 0) { q.vf.cd = rnd(1.0, 1.5); q.punch = 0.001; t.damage(rnd(7, 11), q.x, q.z, 'punch', false); Audio.play('punch', 0.4); } } }
+    // Hill Tim contre Risotto
+    S.quiet += dt; const dH = Math.hypot(H.x - R.x, H.z - R.z);
+    if (dH > 1.4) { R.moveTo(H.x, H.z, 3.6, dt); } else { R.vx = R.vz = 0; face(R, H.x, H.z); }
+    if (dH > 1.2) H.moveTo(R.x, R.z, 2.6, dt); else { H.vx = H.vz = 0; face(H, R.x, R.z); }
+    H.state = 'scripted'; R.state = 'scripted';
+    if ((S.hcd -= dt) <= 0 && dH < 1.8) { S.hcd = rnd(2.4, 3.4); H.punch = 0.001; S.rhp -= 0.022; Audio.play('punch', 0.6); }
+    if ((S.cd -= dt) <= 0 && dH < 1.8) {
+      const flow = S.quiet > 4; S.cd = flow ? 0.45 : 1.15; R.punch = 0.001; R.punchSide = R.punchSide ? 0 : 1; H.hp = Math.max(1, H.hp - (flow ? rnd(16, 22) : rnd(6, 9))); Audio.play('punch', flow ? 0.9 : 0.6);
+      if (flow) { Cam.shake = Math.max(Cam.shake || 0, 0.25); if (!S.flowSaid || Math.random() < 0.08) { S.flowSaid = true; HUD.big('RISOTTO SE DÉCHAÎNE', 'Personne ne le touche : il fait du sale', 1.6, '#b9a8ff'); } try { Particles.sparks(H.x, GROUND_Y + 1.4, H.z, 4); } catch (e) { } }
+    }
+    MuchBoss.setBar(Math.max(0, (H.hp - 1) / (H.hp0 - 1))); ImpMission.rbar(S.rhp);
+    if (S.rhp <= 0) { Missions.fail('Risotto est tombé…'); return false; }
+    if (H.hp <= 1.5) { for (const g of S.wave) if (!g.removed && !g.vBeaten) { g.state = 'knocked'; g.knockT = 9999; } return true; }
+    Missions.objective('Protège Risotto ! ' + (up.length ? up.length + ' costard' + (up.length > 1 ? 's' : '') + ' sur lui' : 'Personne ne le touche… il se déchaîne'));
+    return false;
+  },
+};
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 37) {
+    const p = ImpMission.door(), d = Math.hypot(player.x - p.x, player.z - p.z), night = timeOfDay >= 21 || timeOfDay < 4;
+    Story.setObj(night ? '<b>La fourrière</b> : récupère le van de Raph avec Paco et Jo (' + Math.round(d) + ' m)' : '<b>La fourrière</b> : on y va <b>de nuit</b> (après 21 h) · ' + Math.round(d) + ' m<br><small style="opacity:.8">Tu peux dormir chez toi pour avancer le temps</small>', p);
+    if (night && d < 14 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; const again = !!D.impSeen; D.impSeen = true; persist(); Missions.start(ImpMission.def(again)); }
+    return;
+  }
+  if (D.ph === 38) { Story.setObj('<b>Retrouver Risotto</b> : Guido veut le rencontrer. La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { if (Cine.on) Aura.tick(dt); } catch (e) { } }; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 37 && D.ph <= 38) { const m = D.ph === 37 ? '<b>Guido :</b> Le van de Raph est à la fourrière. Toi, Paco et Jo. De nuit.' : '<b>Guido :</b> Ce Risotto… je veux le rencontrer. Trouvez-le.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { Impound, ImpMission, Aura });
 </script>
 </body>
 </html>
