@@ -15986,7 +15986,7 @@ Stairs.num = function (n, cop) { const g = this.cv && this.cv.getContext('2d'); 
 const Tw = {
   S: null, retry: null,
   guard(x, z, cop) {
-    const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look: cop ? Object.assign({ female: false }, COP_LOOK) : Object.assign({ female: false }, DXM_LOOK()) });
+    const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look: cop ? Object.assign({ female: false }, COP_LOOK, { sheriff: false }) : Object.assign({ female: false }, DXM_LOOK()) });
     q.keep = true; q.hp = q.hp0 = cop ? 80 : 75; q.dmgK = cop ? 0.65 : 0.6; q.noKill = true; q.t = 0; q.go = false;
     q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; };
     if (!cop) try { RedSuit.apply(q); } catch (e) { }
@@ -16504,6 +16504,28 @@ const QgRoom = risSet({ x: 74000, z: 0 }, function ({ M, add, L, wall }) {
   for (const [a, b, c, d] of [[-6, -4.5, 6, -4.5], [-6, 4.5, 6, 4.5], [-6, -4.5, -6, 4.5], [6, -4.5, 6, 4.5]]) wall(a, b, c, d);
   L(0x9fb4ff, 0, 2.6, -3.5, 6, 9); L(0xffe2b0, 0, 3, 2, 4, 10);
 });
+const PacoOut = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.paco, S.jo, S.ris]); this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY;
+    const setup = () => { const Hp = placePos('hospital'), W0 = walkSpot(Hp.x, Hp.z, 0, 8) || Hp, C = kujAround(W0, 0), P = (k) => kujAround(C, k); player.x = C.x; player.z = C.z; player.vx = player.vz = 0; Cam.init = false; const a = P(1), b = P(2), c = P(4); S.jo = c3npc(a.x, a.z, JO_LOOK, 0); S.ris = c3npc(b.x, b.z, RISOTTO_LOOK, 0); S.paco = c3npc(c.x, c.z, PACO_L, 0); for (const q of [S.jo, S.ris, player]) face(q, S.paco.x, S.paco.z); face(S.paco, player.x, player.z); };
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    return {
+      title: 'Paco sort', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 3, act: () => setup(), lines: [L('', '<i>Quelques jours plus tard. Les portes de l\'hôpital s\'ouvrent.</i>', { dur: 3 })] },
+          { shot: () => on(S.paco, { side: 0.35 }), min: 1, lines: [L('', '<i>Paco sort, un énorme bandage sous la chemise.</i>', { dur: 2.6 }), L('paco', 'Hé… Je vous avais dit que j\'étais solide.', { dur: 2.6 })] },
+          { shot: () => on(S.jo, { side: 0.4 }), min: 1, lines: [L('josephy', 'Crétin.', { dur: 1.6 }), L('josephy', '…Content de te revoir.', { dur: 2.2 })] },
+          { shot: () => on(S.ris, { side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'On a l\'argent. Les bureaux de Kujota sont à nous si on veut.', { dur: 3 })] },
+          { shot: () => on(S.paco, { side: -0.3, d: 1.4 }), min: 1, lines: [L('paco', 'Un QG à nous ?! Avec une machine à café ?! Allez, on y va. Tous ensemble.', { dur: 3.2 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 52; persist(); setTimeout(() => this.clear(), 1200); HUD.big('NOTRE QG', 'Les bureaux à vendre, à côté de chez toi', 3.6, '#ffd23f'); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
 const QgBuy = {
   S: null,
   clear() { const S = this.S || {}; Tw.rm([S.paco, S.jo, S.ris, S.agent]); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
@@ -16529,10 +16551,14 @@ const QgBuy = {
           { shot: () => C3.at(QgRoom.O, [-2.6, 1.6, -2.2], [-2.5, 1.6, -2.3], [0.2, 1.5, -3.6]), min: 1, lines: [L('josephy', 'Notre QG. À nous. Raph aurait adoré.', { dur: 2.8 }), L('paco', 'Je mets la machine à café là. Juste là.', { dur: 2.4 })] },
           { shot: () => C3.at(QgRoom.O, [2.9, 1.7, -2.0], [2.8, 1.7, -2.1], [1.2, 1.6, -3.6]), min: 1, lines: [L('risotto', 'Un QG, c\'est des murs. Une bande, c\'est des gens. On est quatre.', { dur: 3 })] },
           { shot: () => C3.at(QgRoom.O, [0.6, 1.8, -0.4], [0.55, 1.8, -0.6], [0, 1.6, -4.2]), min: 1, lines: [L('heros', 'Kujota. Le Gouffre. La tour. Toute la ville.', { dur: 3 }), L('heros', 'On va la remettre dans l\'ordre.', { dur: 3 })] },
-          { shot: () => C3.at(QgRoom.O, [0, 2.2, 3.9], [0, 2.0, 3.4], [0, 1.5, -4.5]), min: 1, lines: [L('heros', 'Et pour ça… on recrute.', { dur: 2.8 })] },
+          { shot: () => C3.at(QgRoom.O, [0, 2.2, 3.9], [0, 2.0, 3.4], [0, 1.5, -4.2]), min: 1, lines: [L('heros', 'Et pour ça… on recrute. Chacun pense à quelqu\'un.', { dur: 3 })] },
+          { shot: () => C3.at(QgRoom.O, [2.9, 1.7, -2.0], [2.8, 1.7, -2.1], [1.2, 1.6, -3.6]), min: 1, lines: [L('risotto', 'Le garde du chef des Vipers. Celui de l\'enterrement de Raph. Il tient debout, lui.', { dur: 3.4 })] },
+          { shot: () => C3.at(QgRoom.O, [0.6, 1.8, -0.4], [0.55, 1.8, -0.6], [0, 1.6, -4.2]), min: 1, lines: [L('heros', 'Moi, je pense à Kowalski. Il sait tout sur tout le monde.', { dur: 3 })] },
+          { shot: () => C3.at(QgRoom.O, [-2.6, 1.6, -2.2], [-2.5, 1.6, -2.3], [0.2, 1.5, -3.6]), min: 1, lines: [L('josephy', 'Je connais un gars. Bernie. Le chauffeur du bus de nuit… celui de la nuit de Kujota.', { dur: 3.4 })] },
+          { shot: () => C3.at(QgRoom.O, [-3.9, 1.6, -1.6], [-3.8, 1.6, -1.7], [-2.8, 1.5, -2.9]), min: 1, lines: [L('paco', 'Et moi je vais vous trouver le MEILLEUR de tous. Vous allez voir.', { dur: 3 })] },
         ] },
       ],
-      onComplete: () => { const D = Ch2.D; D.ph = 52; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('TON QG', 'Kujota · à côté de chez toi', 4, '#ff2d55'), 1500); },
+      onComplete: () => { const D = Ch2.D; D.ph = 53; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('TON QG', 'Kujota · à côté de chez toi', 4, '#ff2d55'), 1500); },
       onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
     };
   },
@@ -16594,17 +16620,13 @@ const TowHosp = {
     return [
       { shot: () => C3.on(player, { d: 3.4, side: 1.2, h: 2.6, lh: 1.0 }), min: 3, act: () => { setup(); this.bar(null); }, lines: [L('', '<i>Les urgences. Deux infirmières attrapent Paco. Un brancard, des cris, des portes battantes.</i>', { dur: 3.4 })] },
       { shot: () => C3.on(S.doc, { d: 1.7, side: 0.35, h: 1.65, lh: 1.55 }), min: 1, act: () => face(S.doc, player.x, player.z), lines: [L('', 'Le médecin : Une balle ?! Au bloc, MAINTENANT !', { dur: 2.4 })] },
-      { shot: () => C3.two(player, S.jo, { d: 3, h: 1.4, lh: 1.1 }), min: 3, act: () => { Tw.rm([S.paco, ...S.nurses]); S.paco = null; S.nurses = []; const j = S.jo; j.state = 'knocked'; j.knockT = 9999; j.sitUp = true; j.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; timeOfDay = 4; }, lines: [L('', '<i>Trois heures plus tard. Le jour se lève sur la salle d\'attente.</i>', { dur: 3 })] },
-      { shot: () => C3.on(S.doc, { d: 1.7, side: -0.35, h: 1.65, lh: 1.55 }), min: 1, act: () => { face(S.doc, player.x, player.z); for (const q of [S.ris, player]) face(q, S.doc.x, S.doc.z); }, lines: [L('', 'Le médecin : Il est tiré d\'affaire.', { dur: 2.4 }), L('', 'Le médecin : La balle est passée à deux centimètres du cœur. Il peut sortir… mais doucement.', { dur: 3.4 })] },
-      // Paco sort de l'hôpital avec eux
-      { shot: () => C3.on(S.paco, { d: 2.2, side: 0.4, h: 1.6, lh: 1.4 }), min: 1, act: () => { const p = kujAround({ x: S.doc.x, z: S.doc.z }, 2); S.paco = c3npc(p.x, p.z, PACO_L, 0); face(S.paco, player.x, player.z); const j = S.jo; j.state = 'scripted'; j.sitUp = false; j.knockT = 0; j.getUp = function () { this.state = 'scripted'; }; for (const q of [S.jo, S.ris, player]) face(q, S.paco.x, S.paco.z); }, lines: [L('', '<i>Les portes s\'ouvrent. Paco sort, un énorme bandage sous la chemise.</i>', { dur: 3 }), L('paco', 'Hé… Je vous avais dit que j\'étais solide.', { dur: 2.6 })] },
-      { shot: () => C3.on(S.jo, { d: 1.5, side: 0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('josephy', 'Crétin.', { dur: 1.6 }), L('josephy', 'Tu fais jamais rien comme tout le monde.', { dur: 2.4 })] },
-      { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 3, act: () => { Tw.rm([S.doc]); S.doc = null; timeOfDay = 6.5; const C = kujAround({ x: player.x, z: player.z }, 0), P = (k) => kujAround(C, k); for (const [q, k] of [[S.paco, 1], [S.jo, 2], [S.ris, 3]]) { const p = P(k); Tw.place(q, p.x, p.z); } for (const q of [S.paco, S.jo, S.ris]) face(q, player.x, player.z); face(player, S.paco.x, S.paco.z); }, lines: [L('', '<i>À la sortie de l\'hôpital. Tous les quatre.</i>', { dur: 2.8 })] },
+      { shot: () => C3.two(player, S.jo, { d: 3, h: 1.4, lh: 1.1 }), min: 3, act: () => { Tw.rm([S.paco, ...S.nurses]); S.paco = null; S.nurses = []; const j = S.jo; j.state = 'knocked'; j.knockT = 9999; j.sitUp = true; j.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; timeOfDay = 4; }, lines: [L('', '<i>Trois heures plus tard. La salle d\'attente.</i>', { dur: 3 })] },
+      { shot: () => C3.on(S.doc, { d: 1.7, side: -0.35, h: 1.65, lh: 1.55 }), min: 1, act: () => { face(S.doc, player.x, player.z); for (const q of [S.ris, player]) face(q, S.doc.x, S.doc.z); }, lines: [L('', 'Le médecin : Il est tiré d\'affaire.', { dur: 2.4 }), L('', 'Le médecin : La balle est passée à deux centimètres du cœur. Il s\'en sortira.', { dur: 3.4 })] },
+      { shot: () => C3.on(S.jo, { d: 1.6, side: 0.4, h: 1.1, lh: 0.9 }), min: 1, lines: [L('', 'Le médecin : Il doit rester ici quelques jours. Repos complet.', { dur: 3 }), L('josephy', '…Ce crétin. Il fait jamais rien comme tout le monde.', { dur: 2.8 })] },
+      { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 3, act: () => { Tw.rm([S.doc]); S.doc = null; timeOfDay = 6.5; const j = S.jo; j.state = 'scripted'; j.sitUp = false; j.knockT = 0; j.getUp = function () { this.state = 'scripted'; }; const C = kujAround({ x: player.x, z: player.z }, 0), P = (k) => kujAround(C, k); for (const [q, k] of [[S.jo, 2], [S.ris, 3]]) { const p = P(k); Tw.place(q, p.x, p.z); } for (const q of [S.jo, S.ris]) face(q, player.x, player.z); face(player, S.jo.x, S.jo.z); }, lines: [L('', '<i>À la sortie de l\'hôpital. Le jour se lève. Tous les trois.</i>', { dur: 2.8 })] },
       { shot: () => C3.on(S.ris, { d: 1.7, side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Et maintenant ?', { dur: 2 })] },
       { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Maintenant ? On monte notre propre QG. Notre bande.', { dur: 2.8 }), L('heros', 'Plus personne ne nous manipule. Plus jamais.', { dur: 3 })] },
-      { shot: () => C3.on(S.paco, { d: 1.6, side: 0.35, h: 1.6, lh: 1.5 }), min: 1, lines: [L('paco', 'Un QG à nous ?! Avec une machine à café ?!', { dur: 2.6 })] },
       { shot: () => C3.two(S.jo, S.ris, { d: 3, h: 1.4, lh: 1.2 }), min: 1, lines: [L('josephy', 'Avec quel argent, le zig ?', { dur: 2.2 }), L('risotto', 'Il y a des bureaux à vendre à Kujota. Cent cinquante mille.', { dur: 3 }), L('josephy', '…Ok. Risotto et moi, on s\'arrange pour trouver cinquante mille de notre côté.', { dur: 3.2 }), L('risotto', 'Toi, tu trouves les cent mille autres.', { dur: 2.6 })] },
-      { shot: () => C3.on(S.paco, { d: 1.6, side: -0.35, h: 1.6, lh: 1.5 }), min: 1, lines: [L('paco', 'Et moi je vous encourage. J\'ai un mot du docteur.', { dur: 2.8 })] },
       { shot: () => C3.on(player, { d: 1.5, side: 0.4, h: 1.6, lh: 1.5, push: 0.12 }), min: 1, lines: [L('heros', 'Marché conclu.', { dur: 2.2 })] },
     ];
   },
@@ -16643,7 +16665,7 @@ STEPS.pacodrive = {
 };
 
 // Paco : à l'hôpital pendant sa convalescence, puis de retour
-{ const _a = Coherence.alive.bind(Coherence); Coherence.alive = function (k) { if (k === 'paco') { const D = StoryD(); if (!D) return true; const ph = D.ph || 0; return !D.pacoDead; } return _a(k); }; }
+{ const _a = Coherence.alive.bind(Coherence); Coherence.alive = function (k) { if (k === 'paco') { const D = StoryD(); if (!D) return true; const ph = D.ph || 0; return !D.pacoDead && !(ph >= 48 && ph <= 51); } return _a(k); }; }
 
 { const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
   if (D.ph === 48) {
@@ -16654,21 +16676,375 @@ STEPS.pacodrive = {
   }
   if (D.ph === 50) {
     const m = save.money || 0; Story.setObj('<b>Chapitre 4 — Notre QG</b> : réunis ta part, <b>' + fmtMoney(QG_PART) + '</b> (' + fmtMoney(Math.min(m, QG_PART)) + ' / ' + fmtMoney(QG_PART) + ') · Jo et Risotto trouvent le reste');
-    if (m >= QG_PART && !Missions.active && !G.set && !G.ui && !player.dead) { D.ph = 51; persist(); HUD.big(fmtMoney(QG_PART), 'Ta part du QG est prête', 4, '#8dffae'); Audio.play('cash'); setTimeout(() => Phone.text('Josephsson', 'Risotto et moi on a nos 50 000. T\'as tes 100 000 ? Les bureaux à vendre, à Kujota, juste à côté de chez toi. On t\'attend là-bas.'), 2500); }
+    if (m >= QG_PART && !Missions.active && !G.set && !G.ui && !player.dead) { D.ph = 51; persist(); HUD.big(fmtMoney(QG_PART), 'Ta part du QG est prête', 4, '#8dffae'); Audio.play('cash'); setTimeout(() => Phone.text('Josephsson', 'Risotto et moi on a nos 50 000. Et Paco sort de l\'hôpital aujourd\'hui. On va le chercher ?'), 2500); }
     return;
   }
   if (D.ph === 51) {
+    const Hp = placePos('hospital'), dh = Math.hypot(player.x - Hp.x, player.z - Hp.z); Story.setObj('<b>Paco sort de l\'hôpital</b> : va le chercher avec Jo et Risotto (' + Math.round(dh) + ' m)', Hp);
+    if (dh < 12 && !Missions.active && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } Missions.start(PacoOut.def()); }
+    return;
+  }
+  if (D.ph === 52) {
     const Q = qgPlace(); if (!Q) { Story.setObj('<b>Chapitre 4</b> : il te faut un chez-toi pour que Jo te trouve un QG à côté…'); return; }
     const p = Fronts.door('qg'), d = Math.hypot(player.x - p.x, player.z - p.z);
     Story.setObj('<b>Notre QG</b> : des bureaux à vendre à Kujota, <b>juste à côté de chez toi</b> (' + Math.round(d) + ' m)', p);
     if (!Missions.active && Fronts.at('qg', 3.2, 7)) { if ((save.money || 0) < QG_PART) { notifyOnce('qgcash', 'Il te faut ta part, ' + fmtMoney(QG_PART) + ', sur toi.', 8); return; } Missions.start(QgBuy.def()); }
     return;
   }
-  if (D.ph === 52) { Story.setObj('<b>Chapitre 4</b> : ton QG est prêt. Trouve de <b>nouveaux membres</b> pour ta bande. La suite arrive bientôt…'); return; }
   return _gl(dt, D);
 }; }
-{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 48 && D.ph <= 52) { const m = D.ph === 48 ? '<b>Josephsson :</b> FONCE. L\'hôpital.' : D.ph === 50 ? '<b>Josephsson :</b> Risotto et moi on cherche nos 50 000. Toi, trouve tes 100 000 : vols, courses, poker, jobs… Paco veut une chambre avec vue.' : D.ph === 51 ? '<b>Josephsson :</b> Les bureaux à vendre, à côté de chez toi. On t\'attend.' : '<b>Josephsson :</b> On a les murs. Maintenant, il nous faut du monde.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
-Object.assign(window.__game, { QgRoom, TowHosp, QG_COST, QgBuy, qgPlace, enterVehicle: v => enterVehicle(v) });
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 48 && D.ph <= 52) { const m = D.ph === 48 ? '<b>Josephsson :</b> FONCE. L\'hôpital.' : D.ph === 50 ? '<b>Josephsson :</b> Risotto et moi on cherche nos 50 000. Toi, trouve tes 100 000 : vols, courses, poker, jobs… Paco veut une chambre avec vue.' : D.ph === 51 ? '<b>Josephsson :</b> Paco sort aujourd\'hui. On va le chercher à l\'hôpital ?' : '<b>Josephsson :</b> Les bureaux à vendre, à côté de chez toi. On t\'attend.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { PacoOut, QgRoom, TowHosp, QG_COST, QgBuy, qgPlace, enterVehicle: v => enterVehicle(v) });
+// ==== 47_recrues.js ====
+// =====================================================================
+//  CHAPITRE 4 — LES RECRUES
+//  ph 53 : chacun pense à quelqu'un (dans le désordre) :
+//          Risotto → Tiago, le garde des Vipers (ancien QG des Vipers)
+//          toi     → Kowalski, le shérif (devant le Royal Club)
+//          Jo      → Bernie, le chauffeur du bus de nuit (devant la fourrière)
+//          Paco    → … LaMotta, un chien (Palisades Park)
+//  ph 54 : 🎬 le journal : la ville remise en ordre (Smoker, nouveau chef de la police)
+//          → 🎬 au QG : « pas besoin d'un énorme secteur »… retrouver Pink            → ph 55
+// =====================================================================
+Object.assign(SKINS_LATER, { bernie: 1.78, smoker: 1.95 });
+Object.assign(STORY.characters, { tiago: { name: 'Tiago', color: '#2ecc71' }, bernie: { name: 'Bernie', color: '#f4c20d' }, smoker: { name: 'Commandant Smoker', color: '#dfe6ee' } });
+COP_LOOK.sheriff = true; // Kowalski porte son chapeau de shérif
+const TIAGO_LOOK = Object.assign({ female: false }, GANG_LOOK.vipers());
+const BERNIE_LOOK = { skin3d: 'bernie', female: false, shirt: '#f4f4f4', pants: '#111111', hairStyle: 'short' };
+const SMOKER_LOOK = { skin3d: 'smoker', female: false, shirt: '#dfe6ee', pants: '#1d2b4a', hairStyle: 'short' };
+PLACES.parc = { name: 'Palisades Park', lat: 34.0205, lon: -118.5098, icon: '🌳', color: '#8dffae', noRing: true };
+const RecD = () => { const D = StoryD(); return D && D.ph >= 53 ? D : null; };
+
+// ---------- le chapeau de shérif de Kowalski (accroché à l'os de la tête : il suit les anims) ----------
+const Sheriff = {
+  t: 0,
+  make() {
+    const g = new THREE.Group(), felt = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.8 }), band = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.6 }), gold = new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.25, metalness: 0.9, emissive: 0x3a2a00 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.25, 0.018, 28), felt); brim.scale.set(1, 1, 0.86); g.add(brim);
+    for (const s of [-1, 1]) { const curl = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), felt); curl.rotation.set(Math.PI / 2, 0, s > 0 ? 0 : Math.PI); curl.position.set(s * 0.2, 0.03, 0); curl.rotation.z = s * 0.4; g.add(curl); }
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.125, 0.14, 20), felt); crown.position.y = 0.075; crown.scale.set(1, 1, 0.92); g.add(crown);
+    const dent = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.18), band); dent.position.y = 0.146; g.add(dent);
+    const bd = new THREE.Mesh(new THREE.CylinderGeometry(0.127, 0.127, 0.03, 20), band); bd.position.y = 0.024; bd.scale.set(1, 1, 0.92); g.add(bd);
+    const star = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.008, 5), gold); star.rotation.x = Math.PI / 2; star.position.set(0, 0.07, 0.118); g.add(star);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return g;
+  },
+  put(q) {
+    const m = q.model; if (!m || !m.model || m._hat || !m.handBone) return;
+    let head = null; m.model.traverse(b => { if (!head && b.isBone && /^(mixamorig:?)?Head$/i.test(b.name)) head = b; }); if (!head) return;
+    m._hat = true; m.root.updateMatrixWorld(true);
+    // le sommet du crâne : le haut du modèle, au-dessus de l'os de la tête
+    const box = new THREE.Box3().setFromObject(m.root), hp = head.getWorldPosition(new THREE.Vector3());
+    const top = new THREE.Vector3(hp.x, box.max.y - 0.03, hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
+    const hat = this.make(); head.add(hat); hat.position.copy(head.worldToLocal(top.clone()));
+    const hq = head.getWorldQuaternion(new THREE.Quaternion()), rq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.h);
+    hat.quaternion.copy(hq.invert().multiply(rq)); hat.rotateX(-0.08);
+    const ws = head.getWorldScale(new THREE.Vector3()); hat.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); m._hatObj = hat;
+  },
+  tick(dt) { if ((this.t -= dt) > 0) return; this.t = 0.4; for (const p of peds) if (!p.removed && p.look3d && p.look3d.sheriff && p.model && !p.model._hat) try { this.put(p); } catch (e) { } },
+};
+
+// ---------- LaMotta (le modèle du chien, animé à la main) ----------
+const LaMotta = {
+  src: null, loading: false,
+  async load() {
+    if (this.src || this.loading) return; this.loading = true;
+    try {
+      const r = await fetch('skins/lamotta.txt'); if (!r.ok) return;
+      const raw = atob((await r.text()).replace(/\s+/g, '')), bin = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+      const g = await new Promise((res, rej) => gltfL().parse(bin.buffer, '', res, rej)); const sc = g.scene;
+      const b = new THREE.Box3().setFromObject(sc), s = b.getSize(new THREE.Vector3()), k = 0.48 / (s.y || 1); sc.scale.setScalar(k);
+      const c = b.getCenter(new THREE.Vector3()); sc.position.set(-c.x * k, -b.min.y * k, -c.z * k);
+      sc.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); this.src = sc;
+    } catch (e) { console.warn('lamotta', e); } finally { this.loading = false; }
+  },
+  // un chien : un groupe qu'on déplace et qu'on fait trottiner
+  make(x, z, h = 0) {
+    this.load(); const root = new THREE.Group(), body = new THREE.Group(); root.add(body); scene.add(root);
+    const d = { root, body, x, z, h, ph: 0, sp: 0, sit: false, bark: 0, removed: false, model: null };
+    // en attendant le vrai modèle : un petit chien fait de boîtes
+    const tmp = Dogs.mk(); tmp.scale.setScalar(1.1); body.add(tmp); d.tmp = tmp;
+    d.tick = (dt) => {
+      if (!d.model && LaMotta.src) { d.model = LaMotta.src.clone(true); d.model.rotation.y = LaMotta.yaw; body.remove(d.tmp); body.add(d.model); }
+      d.ph += dt * (3 + d.sp * 3.2);
+      body.position.y = d.sp > 0.2 ? Math.abs(Math.sin(d.ph)) * 0.05 : 0; body.rotation.z = d.sp > 0.2 ? Math.sin(d.ph) * 0.07 : 0; body.rotation.x = d.sit ? -0.25 : (d.sp > 0.2 ? Math.sin(d.ph * 2) * 0.04 : Math.sin(gameClock * 2) * 0.015);
+      if (d.tmp && d.tmp.legs) for (let i = 0; i < 4; i++) d.tmp.legs[i].rotation.x = d.sp > 0.2 ? Math.sin(d.ph + (i % 2 ? Math.PI : 0)) * 0.6 : 0;
+      root.position.set(d.x, GROUND_Y, d.z); root.rotation.y = d.h;
+    };
+    d.moveTo = (tx, tz, sp, dt) => { const dx = tx - d.x, dz = tz - d.z, L = Math.hypot(dx, dz); if (L < 0.1) { d.sp = 0; return L; } d.h = lerpAngle(d.h, Math.atan2(dx, dz), Math.min(1, dt * 8)); const st = Math.min(L, sp * dt); const nx = d.x + Math.sin(d.h) * st, nz = d.z + Math.cos(d.h) * st; if (!collideCircle({ x: nx, z: nz }, 0.25, true)) { d.x = nx; d.z = nz; } else { d.h += 1.2; } d.sp = sp; return L; };
+    d.remove = () => { d.removed = true; scene.remove(root); };
+    d.tick(0); return d;
+  },
+  yaw: 0, // corrige l'orientation du modèle (il doit regarder vers +z)
+};
+
+// ---------- un combat générique (les recrues se battent avec toi) ----------
+STEPS.recfight = {
+  start(s, c) { const S = s.S(); for (const g of S.dx) { g.go = true; g.state = 'fight'; g.t = 0; } if (S.dx[1] && S.allies[0]) S.dx[1].fightTgt = S.allies[0]; if (S.dx[2] && S.allies[1]) S.dx[2].fightTgt = S.allies[1]; HUD.big(s.title || 'BASTON', s.sub || '', 2.4, s.col || '#ff2d55'); },
+  update(s, c, dt = 1 / 60) {
+    const S = s.S(); if (!S) return true; if (Cine.on) return false; const up = Tw.foes(S.dx);
+    S.allies.forEach((q, i) => Tw.ally(q, S.dx, dt, i === 0 ? [11, 16] : [9, 13]));
+    for (const g of S.dx) if (!g.vBeaten) MuchBoss.unstick(g, 14, dt, 5, 10);
+    Missions.objective((s.text || 'Mets-les K.O.') + ' (' + up + ' debout)'); return up === 0;
+  },
+};
+const recSpot = (C, i) => kujAround(C, i);
+const recFoe = (x, z, look, hp = 75) => { const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look }); q.keep = true; q.hp = q.hp0 = hp; q.dmgK = 0.6; q.noKill = true; q.t = 0; q.go = false; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; }; return q; };
+const recDone = (k, who) => { const D = Ch2.D; D.rec = D.rec || {}; D.rec[k] = true; persist(); const n = Object.keys(D.rec).length; setTimeout(() => HUD.big(who + ' REJOINT LA BANDE', n + ' / 4 recrues', 4, '#8dffae'), 1400); Audio.play('pass', 0.7); };
+
+// ---------- 1. Tiago, le dernier Viper (l'idée de Risotto) ----------
+const RecTiago = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.ris, S.tiago, S.chef, ...(S.dx || [])]); this.S = null; },
+  def() {
+    const S = this.S = { dx: [], allies: [] }, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+      const C = kujAround({ x: player.x, z: player.z }, 0); S.C = C; const a = recSpot(C, 1), b = recSpot(C, 4);
+      S.ris = c3npc(a.x, a.z, RISOTTO_LOOK, 0); S.tiago = c3npc(b.x, b.z, TIAGO_LOOK, 0); face(S.tiago, b.x + 3, b.z + 3); face(S.ris, b.x, b.z); face(player, b.x, b.z); S.allies = [S.ris, S.tiago];
+      try { Particles.smoke(b.x + 2, GROUND_Y + 0.5, b.z - 2); } catch (e) { }
+    };
+    return {
+      title: 'Le dernier Viper', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 4, side: 1.6, h: 2.8, lh: 1.0 }), min: 3.2, act: () => setup(), lines: [L('', '<i>L\'ancien QG des Vipers. Des murs noircis. Un seul gars, qui déblaie les gravats à mains nues.</i>', { dur: 3.4 })] },
+          { shot: () => on(S.ris, { side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Lui.', { dur: 1.6 })] },
+          { shot: () => on(S.tiago, { side: 0.35 }), min: 1, act: () => face(S.tiago, player.x, player.z), lines: [L('tiago', 'Vous… Vous étiez à l\'enterrement du chauffeur.', { dur: 2.6 }), L('tiago', 'Qu\'est-ce que vous voulez ?', { dur: 2 })] },
+          { shot: () => on(S.ris, { side: 0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Toi.', { dur: 1.6 })] },
+          { shot: () => on(S.tiago, { side: -0.35, d: 1.4 }), min: 1, lines: [L('tiago', 'Moi ? J\'ai plus rien. Plus de gang, plus de QG. Juste des cendres.', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 4.5, side: -1.5, h: 2.6, lh: 1.1 }), min: 2.4, act: () => { const C = S.C; for (let i = 0; i < 4; i++) { const p = recSpot({ x: C.x + 9, z: C.z + 6 }, i); const q = recFoe(p.x, p.z, Object.assign({ female: false }, GANG_LOOK.canal())); face(q, C.x, C.z); S.dx.push(q); } }, lines: [L('', 'Un pilleur : Hé, le serpent ! Il reste des trucs à piquer là-dedans ?', { dur: 2.8 })] },
+          { shot: () => on(S.tiago, { side: 0.35, d: 1.4 }), min: 1, act: () => face(S.tiago, S.dx[0].x, S.dx[0].z), lines: [L('tiago', 'Dégagez de chez nous.', { dur: 2.2 })] },
+        ] },
+        { type: 'recfight', S: () => this.S, title: 'LES PILLEURS', sub: 'Risotto et Tiago avec toi', text: 'Chasse les pilleurs' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.tiago, { side: 0.35 }), min: 1, act: () => { const p = recSpot(S.C, 6); S.chef = c3npc(p.x, p.z, VIPER_L(), 0); face(S.chef, S.tiago.x, S.tiago.z); face(S.tiago, S.chef.x, S.chef.z); }, lines: [L('', 'Le chef des Vipers : Tiago.', { dur: 1.6 }), L('tiago', '…Chef.', { dur: 1.6 })] },
+          { shot: () => on(S.chef, { side: -0.35 }), min: 1, lines: [L('', 'Le chef des Vipers : Les Vipers, c\'est fini. Moi je pars chez ma sœur, à San Diego.', { dur: 3 }), L('', 'Le chef des Vipers : Toi, t\'as encore de la rage. Va avec eux. Ils sont ta famille maintenant.', { dur: 3.4 })] },
+          { shot: () => on(S.tiago, { side: -0.35, d: 1.4 }), min: 1, act: () => face(S.tiago, player.x, player.z), lines: [L('tiago', '…D\'accord. Je viens.', { dur: 2.4 })] },
+        ] },
+      ],
+      onComplete: () => { recDone('tiago', 'TIAGO'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+// ---------- 2. Kowalski, le shérif (ton idée) ----------
+const RecKow = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.kow, ...(S.dx || [])]); this.S = null; },
+  def() {
+    const S = this.S = { dx: [], allies: [] }, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+      const C = kujAround({ x: player.x, z: player.z }, 0); S.C = C; const a = recSpot(C, 3); S.kow = c3npc(a.x, a.z, COP_LOOK, 0); face(S.kow, player.x, player.z); face(player, a.x, a.z); S.allies = [S.kow];
+    };
+    return {
+      title: 'Le shérif', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.kow, { side: 0.4, d: 2.2, h: 1.8, lh: 1.7 }), min: 2.6, act: () => setup(), lines: [L('', '<i>Devant le Royal Club. Kowalski, son chapeau de shérif sur la tête. Comme toujours.</i>', { dur: 3 })] },
+          { shot: () => on(S.kow, { side: -0.35 }), min: 1, lines: [L('kowal', 'Tiens tiens. Le gamin qui a fait tomber Kaimaxus. Hé hé.', { dur: 2.8 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Rejoins-nous. On remet la ville dans l\'ordre.', { dur: 2.6 })] },
+          { shot: () => on(S.kow, { side: 0.35, d: 1.4 }), min: 1, lines: [L('kowal', 'Moi ? Je bosse pour personne, gamin. Je vends.', { dur: 2.6 })] },
+          { shot: () => C3.two(player, S.kow, { d: 4, h: 2.2, lh: 1.2 }), min: 2.4, act: () => { Audio.play('crash', 0.3); const C = S.C; for (let i = 0; i < 4; i++) { const p = recSpot({ x: C.x - 8, z: C.z + 7 }, i); const q = recFoe(p.x, p.z, Object.assign({ female: false }, DXM_LOOK()), 80); try { RedSuit.apply(q); } catch (e) { } face(q, S.kow.x, S.kow.z); S.dx.push(q); } }, lines: [L('', 'Un costard : KOWALSKI ! C\'est toi qui as vendu l\'entrepôt 7 !', { dur: 2.8 })] },
+          { shot: () => on(S.kow, { side: -0.3, d: 1.4 }), min: 1, act: () => face(S.kow, S.dx[0].x, S.dx[0].z), lines: [L('kowal', '…Ah. Ça, c\'est embêtant.', { dur: 2.2 })] },
+        ] },
+        { type: 'recfight', S: () => this.S, title: 'LES DERNIERS COSTARDS', sub: 'Ils veulent la peau de Kowalski', text: 'Protège Kowalski' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.kow, { side: 0.35 }), min: 1, act: () => face(S.kow, player.x, player.z), lines: [L('', '<i>Kowalski époussette son chapeau.</i>', { dur: 2.2 }), L('kowal', 'Bon. Faut bien que quelqu\'un vous apprenne à pas vous faire griller.', { dur: 3 })] },
+          { shot: () => on(S.kow, { side: -0.35, d: 1.4 }), min: 1, lines: [L('kowal', 'Mais je garde le chapeau.', { dur: 2.2 })] },
+        ] },
+      ],
+      onComplete: () => { recDone('kow', 'KOWALSKI'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+// ---------- 3. Bernie, le chauffeur de la ligne 7 (l'idée de Jo) ----------
+//  22 ans au volant du bus de nuit. La nuit du feu de Kujota, on lui a ordonné de rentrer au dépôt :
+//  il a fait trois allers-retours et sorti des dizaines de familles. Viré le lendemain.
+//  Son vieux van « LIGNE 7 », racheté pour faire des navettes de nuit, est à la fourrière : des amendes bidon.
+const RecBernie = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.jo, S.bernie]); if (S.van && !S.van.dead && S.van !== player.vehicle) try { S.van.keep = false; } catch (e) { } this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+      const C = kujAround({ x: player.x, z: player.z }, 0); S.C = C; const a = recSpot(C, 2), b = recSpot(C, 4);
+      S.jo = c3npc(a.x, a.z, JO_LOOK, 0); S.bernie = c3npc(b.x, b.z, BERNIE_LOOK, 0); S.bernie.sitG = true; S.bernie.yOff = 0; face(S.bernie, player.x, player.z); face(S.jo, b.x, b.z); face(player, b.x, b.z);
+      const r = roadSpot(C.x, C.z, 6, 20, 1) || { x: C.x + 5, z: C.z, h: 0 };
+      S.van = new Vehicle('suv', r.x, r.z, r.h || 0, { kind: 'abandoned', model: MODEL_BY_ID.k_van && modelAvailable(MODEL_BY_ID.k_van) ? 'k_van' : null, owned: true, locked: false, keep: true }); try { S.van.setColor('#f4c20d'); } catch (e) { }
+    };
+    return {
+      title: 'Ligne 7', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 4, side: 1.5, h: 2.6, lh: 1.0 }), min: 3, act: () => setup(), lines: [L('', '<i>Devant la fourrière. Un vieux monsieur en chemise blanche, assis sur le trottoir, fixe un van jaune derrière le grillage.</i>', { dur: 3.6 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, lines: [L('josephy', 'Bernie.', { dur: 1.6 })] },
+          { shot: () => on(S.bernie, { side: -0.35, h: 1.2, lh: 1.0 }), min: 1, lines: [L('bernie', 'Josephsson… Le gamin à l\'écharpe.', { dur: 2.4 })] },
+          { shot: () => C3.two(player, S.jo, { d: 2.8, h: 1.5, lh: 1.3 }), min: 1, lines: [L('josephy', 'La nuit de Kujota, la compagnie lui a dit de rentrer au dépôt.', { dur: 3 }), L('josephy', 'Il a dit non. Trois allers-retours dans les flammes. Il a sorti des dizaines de familles.', { dur: 3.4 })] },
+          { shot: () => on(S.bernie, { side: 0.35, h: 1.2, lh: 1.0 }), min: 1, lines: [L('bernie', 'Vingt-deux ans sur la ligne 7. Viré le lendemain.', { dur: 2.8 }), L('bernie', 'Et mon vieux van, celui des navettes de nuit… à la fourrière. Des amendes bidon. Des flics du DX.', { dur: 3.4 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On a besoin d\'un chauffeur.', { dur: 2.2 })] },
+          { shot: () => on(S.bernie, { side: -0.35, h: 1.2, lh: 1.0 }), min: 1, lines: [L('bernie', 'Un chauffeur sans volant, ça sert à rien, petit.', { dur: 2.6 })] },
+          { shot: () => on(S.jo, { side: -0.35 }), min: 1, lines: [L('josephy', 'Alors on va te le chercher, ton volant. Le zig, le van jaune. Ramène-le au QG.', { dur: 3.2 })] },
+        ] },
+        { type: 'fn', fn: () => { Missions.active.vehicles.van = S.van; Tw.rm([S.jo, S.bernie]); S.jo = S.bernie = null; } },
+        { type: 'enterVeh', id: 'van', text: 'Monte dans le van jaune de Bernie' },
+        { type: 'goto', dyn: () => Fronts.door('qg'), radius: 12, inVehicle: true, text: 'Ramène le van de Bernie au QG (sans trop l\'abîmer)', timeLimit: 300 },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 3.6, side: 1.4, h: 2.4, lh: 1.0 }), min: 2.6, act: () => { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } const C = kujAround({ x: player.x, z: player.z }, 0), a = recSpot(C, 2), b = recSpot(C, 3); S.bernie = c3npc(a.x, a.z, BERNIE_LOOK, 0); S.jo = c3npc(b.x, b.z, JO_LOOK, 0); for (const q of [S.bernie, S.jo]) face(q, player.x, player.z); }, lines: [L('', '<i>Bernie et Jo sont déjà là. Bernie caresse la carrosserie du van comme un vieux cheval.</i>', { dur: 3.2 })] },
+          { shot: () => on(S.bernie, { side: 0.35 }), min: 1, lines: [L('bernie', 'Ligne 7. Terminus : le QG.', { dur: 2.4 }), L('bernie', 'À partir de maintenant, c\'est moi qui conduis. Vous, vous montez.', { dur: 3 })] },
+        ] },
+      ],
+      onComplete: () => { recDone('bernie', 'BERNIE'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+// ---------- 4. Paco et… LaMotta ----------
+const RecDog = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.paco]); if (S.dog) S.dog.remove(); this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+      const C = kujAround({ x: player.x, z: player.z }, 0); S.C = C; const a = recSpot(C, 2), b = recSpot(C, 5);
+      S.paco = c3npc(a.x, a.z, PACO_L, 0); face(S.paco, player.x, player.z); face(player, a.x, a.z); S.dog = LaMotta.make(b.x, b.z, 0); S.dog.sit = true;
+    };
+    const dogShot = (d = 1.8, side = 0.5) => { const g = S.dog, fx = Math.sin(g.h), fz = Math.cos(g.h); return { from: [g.x + fx * d + fz * side, 0.7, g.z + fz * d - fx * side], to: [g.x + fx * (d - 0.2) + fz * side, 0.65, g.z + fz * (d - 0.2) - fx * side], look: [g.x, 0.3, g.z], dur: 99 }; };
+    return {
+      title: 'Le meilleur de tous', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.paco, { side: 0.4 }), min: 1, act: () => setup(), lines: [L('paco', 'T\'es là ! J\'ai cherché TOUTE la journée. Personne. Les gens me fuient, j\'comprends pas.', { dur: 3.4 })] },
+          { shot: () => on(S.paco, { side: -0.35, d: 1.4 }), min: 1, lines: [L('paco', 'Mais regarde qui m\'a trouvé, LUI.', { dur: 2.4 })] },
+          { shot: () => dogShot(), min: 2.4, act: () => { const g = S.dog; g.h = Math.atan2(player.x - g.x, player.z - g.z); }, tick: (dt) => S.dog.tick(dt), lines: [L('', '<i>Un petit chien. L\'air très, très peu commode. Un sandwich dans la gueule.</i>', { dur: 2.8 })] },
+          { shot: () => on(S.paco, { side: 0.35, d: 1.4 }), min: 1, act: () => { S.dog.sit = false; }, tick: (dt) => { const g = S.dog; const a = Math.atan2(g.x - player.x, g.z - player.z); g.moveTo(g.x + Math.sin(a) * 5, g.z + Math.cos(a) * 5, 5.5, dt); g.tick(dt); }, lines: [L('paco', 'HÉ ! MON SANDWICH ! Attrape-le, j\'peux pas courir avec mes points !', { dur: 2.8 })] },
+        ] },
+        { type: 'dogchase' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => dogShot(1.7, -0.4), min: 2.2, act: () => { const g = S.dog; g.sit = true; g.sp = 0; g.h = Math.atan2(player.x - g.x, player.z - g.z); Audio.play('blip', 0.3); }, tick: (dt) => S.dog.tick(dt), lines: [L('', '<i>Le chien s\'assoit. Il te regarde. Il n\'a absolument aucun remords.</i>', { dur: 2.6 })] },
+          { shot: () => on(S.paco, { side: 0.35 }), min: 1, act: () => { const g = S.dog, p = kujAround({ x: g.x + 1.2, z: g.z + 1.2 }, 1); S.paco.x = p.x; S.paco.z = p.z; face(S.paco, player.x, player.z); }, tick: (dt) => S.dog.tick(dt), lines: [L('paco', 'Il s\'appelle LaMotta. Comme le boxeur. Il a un sale caractère.', { dur: 3 }), L('paco', 'Il va garder le QG. Personne n\'osera entrer. Pas vrai, LaMotta ?', { dur: 3 })] },
+          { shot: () => dogShot(1.5, 0.3), min: 2, tick: (dt) => S.dog.tick(dt), act: () => notify('🐕 « Wouf. »', '#ffd23f'), lines: [L('', '<i>« Wouf. »</i>', { dur: 1.8 })] },
+        ] },
+      ],
+      onComplete: () => { recDone('lamotta', 'LAMOTTA'); setTimeout(() => this.clear(), 2500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+STEPS.dogchase = {
+  start(s, c) { c.t = 0; c.C = { x: RecDog.S.dog.x, z: RecDog.S.dog.z }; HUD.big('ATTRAPE LAMOTTA', 'Cours-lui après (à pied)', 2.4, '#ffd23f'); },
+  update(s, c, dt = 1 / 60) {
+    const S = RecDog.S; if (!S) return true; const g = S.dog; c.t += dt;
+    const d = Math.hypot(player.x - g.x, player.z - g.z), sp = Math.max(2.6, 6.4 - c.t * 0.16);
+    if (d < 1.5) return true;
+    if (d < 9) { // il fuit, en zigzag, sans trop s'éloigner de son coin
+      const away = Math.atan2(g.x - player.x, g.z - player.z) + Math.sin(c.t * 1.7) * 0.8, home = Math.atan2(c.C.x - g.x, c.C.z - g.z), far = Math.hypot(g.x - c.C.x, g.z - c.C.z);
+      const a = far > 28 ? home : away; g.moveTo(g.x + Math.sin(a) * 4, g.z + Math.cos(a) * 4, sp, dt);
+    } else { g.sp = 0; g.h = Math.atan2(player.x - g.x, player.z - g.z); }
+    g.tick(dt); if (Math.random() < dt * 0.4) notifyOnce('lmwouf', '🐕 « Wouf ! »', 3);
+    Missions.objective('Attrape LaMotta (il fatigue…) · ' + Math.round(d) + ' m'); return false;
+  },
+};
+
+// ---------- LaMotta campe devant le QG ----------
+const QgDog = {
+  d: null, t: 0,
+  tick(dt) {
+    const D = StoryD(), want = D && D.rec && D.rec.lamotta && Fronts.ready('qg') && !G.set && !G.inside && !(Missions.active && Missions.active.def.title === 'Le meilleur de tous');
+    if (!want) { if (this.d) { this.d.remove(); this.d = null; } return; }
+    const door = Fronts.door('qg'), h = Fronts.h('qg'), dist = Math.hypot(player.x - door.x, player.z - door.z);
+    if (dist > 120) { if (this.d) { this.d.remove(); this.d = null; } return; }
+    if (!this.d) { const p = { x: door.x + Math.cos(h) * 1.6 + Math.sin(h) * 0.6, z: door.z - Math.sin(h) * 1.6 + Math.cos(h) * 0.6 }; this.d = LaMotta.make(p.x, p.z, h); this.d.sit = true; }
+    const g = this.d; if (dist < 6) g.h = lerpAngle(g.h, Math.atan2(player.x - g.x, player.z - g.z), Math.min(1, dt * 3)); g.tick(dt);
+    if ((g.bark -= dt) <= 0 && dist < 4) { g.bark = rnd(5, 9); notifyOnce('lmqg', '🐕 LaMotta garde le QG. « Wouf. »', 6); }
+  },
+};
+
+// ---------- le journal + la scène au QG ----------
+const RecNews = {
+  S: null,
+  paper(on) {
+    let el = document.getElementById('journal'); if (!on) { if (el) el.remove(); return; }
+    if (el) return; el = document.createElement('div'); el.id = 'journal';
+    el.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);pointer-events:none';
+    el.innerHTML = `<div style="width:min(92vw,620px);background:#f3efe4;color:#1a1a1a;padding:22px 24px;transform:rotate(-2deg);box-shadow:0 20px 60px #000;font-family:Georgia,serif;animation:jz .6s ease-out">
+      <div style="text-align:center;border-bottom:3px double #1a1a1a;padding-bottom:6px;font:900 clamp(22px,6vw,40px) Georgia,serif;letter-spacing:1px">LE JOURNAL D'ANGELES</div>
+      <div style="display:flex;justify-content:space-between;font:12px Georgia,serif;margin:4px 0 12px;opacity:.75"><span>Édition du matin</span><span>1 $</span></div>
+      <div style="font:900 clamp(26px,8vw,52px)/1 Georgia,serif;text-align:center;margin:8px 0 10px">LA VILLE REMISE EN ORDRE</div>
+      <div style="font:italic clamp(14px,3.6vw,18px) Georgia,serif;text-align:center;margin-bottom:12px">Chute du DX. La police corrompue démantelée. Le commandant Smoker prend la tête de la police.</div>
+      <div style="columns:2;column-gap:18px;font:clamp(11px,2.8vw,13px)/1.45 Georgia,serif;text-align:justify">Après la mort du mystérieux « Kaimaxus », une vague d'arrestations a frappé le commissariat central : vingt-trois agents, accusés d'avoir touché l'argent du DX, dorment désormais en cellule. « Cette ville a une deuxième chance, a déclaré le commandant Smoker. Je compte pas la gâcher. » Selon plusieurs témoins, une petite bande de Kujota aurait joué un rôle dans la chute du clan. Le commandant n'a pas souhaité commenter. On note par ailleurs la démission surprise, la veille, d'un certain inspecteur K., connu pour son chapeau.</div></div>`;
+    if (!document.getElementById('journalcss')) { const st = document.createElement('style'); st.id = 'journalcss'; st.textContent = '@keyframes jz{from{transform:rotate(-14deg) scale(.2);opacity:0}to{transform:rotate(-2deg) scale(1);opacity:1}}'; document.head.appendChild(st); }
+    document.body.appendChild(el);
+  },
+  clear() { const S = this.S || {}; this.paper(false); Tw.rm([S.smoker, S.jo, S.kow, ...(S.cops || []), ...(S.press || [])]); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = { cops: [], press: [] }, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.8, h: 1.75, lh: 1.65 }, o));
+    const setupPolice = () => {
+      const P = placePos('police') || { x: player.x, z: player.z }, W0 = walkSpot(P.x, P.z, 0, 12) || P, C = kujAround(W0, 0); S.C = C;
+      S.smoker = c3npc(C.x, C.z, SMOKER_LOOK, 0);
+      for (let i = 0; i < 2; i++) { const p = recSpot(C, 1 + i * 2); const q = c3npc(p.x, p.z, Object.assign({}, COP_LOOK, { sheriff: false }), 0); S.cops.push(q); }
+      for (let i = 0; i < 4; i++) { const p = recSpot({ x: C.x + 4.5, z: C.z + 2 }, i); S.press.push(c3npc(p.x, p.z, {}, 0)); }
+      for (const q of S.press) face(q, C.x, C.z); face(S.smoker, S.press[0].x, S.press[0].z); for (const q of S.cops) face(q, S.press[0].x, S.press[0].z);
+      player.x = C.x + 12; player.z = C.z + 8; player.vx = player.vz = 0; player.lock = true; player.model.root.visible = false; Cam.init = false; timeOfDay = 10;
+    };
+    return {
+      title: 'La ville remise en ordre', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => { const C = S.C || { x: player.x, z: player.z }; return { from: [C.x + 7, 2.2, C.z + 5], to: [C.x + 6.6, 2.1, C.z + 4.6], look: [C.x, 1.7, C.z], dur: 99 }; }, min: 3, act: () => Room.fade(setupPolice), lines: [L('', '<i>Quelques jours plus tard. Devant le commissariat, des micros, des flashs.</i>', { dur: 3 })] },
+          { shot: () => on(S.smoker, { side: 0.35, d: 2.2 }), min: 1, act: () => { save.story.known = save.story.known || {}; save.story.known.smoker = true; }, lines: [L('smoker', 'Je suis le commandant Smoker. C\'est moi qui dirige la police d\'Angeles, à partir d\'aujourd\'hui.', { dur: 3.6 })] },
+          { shot: () => on(S.smoker, { side: -0.3, d: 1.7 }), min: 1, lines: [L('smoker', 'Les flics qui touchaient l\'argent du DX… c\'est fini. Ils sont en cellule.', { dur: 3.2 }), L('smoker', 'Cette ville a une deuxième chance. Je compte pas la gâcher.', { dur: 3 })] },
+          { shot: () => C3.on(S.smoker, { d: 2.6, side: 0.8, h: 2.2, lh: 1.6 }), min: 6, act: () => { this.paper(true); Audio.play('pass', 0.5); }, lines: [L('', '<i>Le lendemain, en une de tous les journaux.</i>', { dur: 5.6 })] },
+          // au QG, devant la baie vitrée
+          { shot: () => C3.at(QgRoom.O, [-2.2, 1.6, -1.6], [-2.1, 1.6, -1.7], [0.4, 1.55, -3.4]), min: 3, act: () => Room.fade(() => {
+              this.paper(false); Tw.rm([S.smoker, ...S.cops, ...S.press]); S.cops = []; S.press = []; QgRoom.show(true); timeOfDay = 19.5; const w = QgRoom.w.bind(QgRoom);
+              const p = w(0.5, -3.4); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.model.root.visible = true; Cam.init = false;
+              const a = w(-0.9, -3.3); S.jo = c3npc(a.x, a.z, JO_LOOK, Math.PI); S.jo.pin = { x: a.x, z: a.z }; const k = w(3.4, -0.6); S.kow = c3npc(k.x, k.z, COP_LOOK, -1.2); S.kow.sitG = true; S.kow.yOff = 0.2; S.kow.pin = { x: k.x, z: k.z };
+            }), lines: [L('', '<i>Le soir, au QG. Kowalski lit le journal, les pieds sur le bureau.</i>', { dur: 3 })] },
+          { shot: () => C3.at(QgRoom.O, [2.4, 1.5, 0.9], [2.45, 1.5, 0.8], [3.4, 1.1, -0.6]), min: 1, lines: [L('kowal', '« La démission surprise d\'un certain inspecteur K. » Hé hé. Pile à temps.', { dur: 3.2 })] },
+          { shot: () => C3.at(QgRoom.O, [0.2, 1.7, -1.4], [0.15, 1.7, -1.55], [-0.4, 1.6, -4.2]), min: 1, act: () => { face(S.jo, player.x, player.z); face(player, S.jo.x, S.jo.z); }, lines: [L('heros', 'Jo. On n\'a pas besoin d\'un énorme secteur.', { dur: 2.8 }), L('heros', 'Kujota. Nos rues, nos gens. Ça suffit.', { dur: 2.8 })] },
+          { shot: () => C3.on(S.jo, { d: 1.5, side: 0.35, h: 1.6, lh: 1.5 }), min: 1, lines: [L('josephy', '…T\'as raison, le zig.', { dur: 2.2 })] },
+          { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Par contre… il reste quelqu\'un dehors.', { dur: 2.6 })] },
+          { shot: () => C3.on(S.jo, { d: 1.3, side: -0.3, h: 1.6, lh: 1.55, push: 0.1 }), min: 1, act: () => Aura.drone(5), lines: [L('josephy', '…Pink.', { dur: 2.4 })] },
+          { shot: () => C3.on(player, { d: 1.5, side: 0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On va la retrouver. Toi, moi… et Bernie au volant.', { dur: 3 })] },
+          { shot: () => C3.at(QgRoom.O, [0, 2.2, 3.9], [0, 2.0, 3.4], [0, 1.5, -4.2]), min: 1, act: () => { face(S.jo, QgRoom.w(0, -6).x, QgRoom.w(0, -6).z); face(player, QgRoom.w(0, -6).x, QgRoom.w(0, -6).z); }, lines: [L('josephy', 'Pour Raph.', { dur: 2.6 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 55; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('RETROUVER PINK', 'Pour Raph', 4, '#ff5fb7'), 1500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+// ---------- l'histoire ----------
+const REC_LIST = [
+  { k: 'tiago', who: 'Tiago', idea: 'Risotto', where: 'l\'ancien QG des Vipers', pos: () => placePos('gang_vipers'), def: () => RecTiago.def(), r: 10 },
+  { k: 'kow', who: 'Kowalski', idea: 'toi', where: 'devant le Royal Club', pos: () => (typeof PokerClub !== 'undefined' && PokerClub.door) || placePos('poker'), def: () => RecKow.def(), r: 8 },
+  { k: 'bernie', who: 'Bernie', idea: 'Jo', where: 'devant la fourrière', pos: () => Fronts.door('impound'), def: () => RecBernie.def(), r: 8 },
+  { k: 'lamotta', who: 'Paco', idea: 'Paco', where: 'Palisades Park', pos: () => { const P = ll2w(PLACES.parc.lat, PLACES.parc.lon); return PLACES.parc.pos || (PLACES.parc.pos = walkSpot(P.x, P.z, 0, 60) || P); }, def: () => RecDog.def(), r: 9 },
+];
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 53) {
+    D.rec = D.rec || {}; const left = REC_LIST.filter(R => !D.rec[R.k]);
+    if (!left.length) { if (!Missions.active && !G.set && !G.ui && !player.dead) { D.wN = (D.wN || 0) + dt; if (D.wN > 6) { D.ph = 54; D.wN = 0; persist(); } } Story.setObj('<b>Les recrues</b> : 4 / 4. Ta bande est au complet.'); return; }
+    if (!D.recSms) { D.recSms = true; persist(); setTimeout(() => Phone.text('Paco', 'J\'cherche, j\'cherche… Si je trouve quelqu\'un je t\'appelle. Viens à Palisades Park tout à l\'heure !'), 3000); }
+    let best = null; for (const R of left) { const p = R.pos(); if (!p) continue; const d = Math.hypot(player.x - p.x, player.z - p.z); if (!best || d < best.d) best = { R, p, d }; }
+    Story.setObj('<b>Les recrues</b> (' + (4 - left.length) + ' / 4) : ' + left.map(R => R.who + ' — ' + R.where).join(' · '), best && best.p);
+    if (best && best.d < best.R.r && !Missions.active && !G.set && !G.inside && !player.dead && !Cine.on) { if (player.vehicle && best.d > 6) return; Missions.start(best.R.def()); }
+    return;
+  }
+  if (D.ph === 54) {
+    Story.setObj('<b>Chapitre 4</b> : la ville change…');
+    if (!Missions.active && !G.set && !G.ui && !player.dead && !Cine.on) { D.wN = (D.wN || 0) + dt; if (D.wN > 4) { D.wN = 0; Missions.start(RecNews.def()); } }
+    return;
+  }
+  if (D.ph >= 55) { Story.setObj('<b>Retrouver Pink</b> : pour Raph. La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 53) { const r = D.rec || {}; const m = D.ph === 53 ? REC_LIST.map(R => (r[R.k] ? '✅ ' : '⬜ ') + '<b>' + R.who + '</b> (idée de ' + R.idea + ') — ' + R.where).join('<br>') : D.ph === 54 ? '<b>Kowalski :</b> T\'as vu le journal ? Hé hé.' : '<b>Josephsson :</b> Pink. On la retrouve. Pour Raph.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">La bande</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { Sheriff.tick(dt); QgDog.tick(dt); } catch (e) { if (!Sheriff.err) { Sheriff.err = true; console.error('recrues', e); } } }; }
+Object.assign(window.__game, { Sheriff, LaMotta, RecTiago, RecKow, RecBernie, RecDog, RecNews, QgDog, REC_LIST });
 </script>
 </body>
 </html>
