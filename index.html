@@ -17549,6 +17549,153 @@ const CasseCoup = {
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 57 && (D.ph >= 58 || D.casseSms)) { const m = D.ph === 57 ? '<b>Kowalski :</b> J\'ai un plan. Un gros. Passe au QG.' : '<b>Kowalski :</b> Le Monarque. Va jeter un œil… discrètement.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { CasseCoup, OceanCard });
+// ==== 51_reperages.js ====
+// =====================================================================
+//  CHAPITRE 5 — 2. LES REPÉRAGES AU MONARQUE
+//  ph 58 : entre dans le casino → 🎮 photographie les 5 caméras sans éveiller les soupçons
+//          → 🎬 la table VIP : le Monarque → ph 59 (la préparation, à suivre)
+// =====================================================================
+Object.assign(STORY.characters, { monarque: { name: 'Le Monarque', color: '#ffd23f' } });
+const MONARQUE_LOOK = { skin3d: 'han', female: false, shirt: '#f4f0e6', pants: '#f4f0e6', hairStyle: 'short' };
+const VIGILE_LOOK = () => ({ female: false, shirt: '#111111', pants: '#111111', jacket: '#111111', hairStyle: 'short', glasses: true });
+
+const CasinoSet = risSet({ x: 82000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const carpet = M('#ffffff', 0.95, 0, { map: canvasTex(256, 256, (q, w, h) => { q.fillStyle = '#5a0b14'; q.fillRect(0, 0, w, h); q.strokeStyle = 'rgba(255,210,63,.35)'; q.lineWidth = 3; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { q.beginPath(); q.arc(i * 32 + 16, j * 32 + 16, 9, 0, Math.PI * 2); q.stroke(); } }) });
+  rep(carpet, 7, 6); const f = add(new THREE.PlaneGeometry(28, 22), carpet, 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#2a1a12', 0.7); add(new THREE.BoxGeometry(28, 5, 0.3), wl, 0, 2.5, -11); add(new THREE.BoxGeometry(0.3, 5, 22), wl, -14, 2.5, 0); add(new THREE.BoxGeometry(0.3, 5, 22), wl, 14, 2.5, 0); add(new THREE.BoxGeometry(11, 5, 0.3), wl, -8.5, 2.5, 11); add(new THREE.BoxGeometry(11, 5, 0.3), wl, 8.5, 2.5, 11);
+  for (const x of [-13.8, 13.8]) for (let z = -9; z <= 9; z += 3) add(new THREE.BoxGeometry(0.06, 4, 0.12), M('#c9a227', 0.3, 0.8), x * 0.995, 2.4, z);
+  // les tables : roulettes, blackjack, la table VIP
+  const felt = M('#0f5a2a', 0.9), wood = M('#3a1e0e', 0.5, 0.2), gold = M('#c9a227', 0.3, 0.8);
+  for (const x of [-4, 4]) { add(new THREE.CylinderGeometry(1.4, 1.4, 0.9, 24), wood, x, 0.45, 0); add(new THREE.CylinderGeometry(1.3, 1.3, 0.04, 24), felt, x, 0.92, 0); const wheel = add(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 20), gold, x, 0.96, 0); wheel.name = 'roul'; }
+  for (const x of [-8, 8]) { add(new THREE.BoxGeometry(2.6, 0.9, 1.3), wood, x, 0.45, 3.5); add(new THREE.BoxGeometry(2.5, 0.04, 1.2), felt, x, 0.92, 3.5); }
+  add(new THREE.BoxGeometry(2.4, 0.9, 1.4), wood, -9, 0.45, -7); add(new THREE.BoxGeometry(2.3, 0.04, 1.3), M('#3a0a5a', 0.9), -9, 0.92, -7);
+  R.add(qgChair(-9, -5.8, Math.PI, '#3a0a1e')); R.add(qgChair(-9, -8.2, 0, '#f4f0e6'));
+  add(new THREE.PlaneGeometry(3, 0.6), text('SALON PRIVÉ', { color: '#ffd23f', bg: '#120c02', size: 60, w: 512, h: 110 }), -9, 3.4, -10.83).castShadow = false;
+  // les machines à sous
+  for (const x of [-12.6, 12.6]) for (let z = -1; z <= 8; z += 1.5) { add(new THREE.BoxGeometry(0.8, 1.7, 0.8), M('#1a1a2a', 0.4, 0.5), x, 0.85, z); add(new THREE.PlaneGeometry(0.6, 0.5), M('#000000', 0.2, 0, { emissive: ['#ff3da8', '#3ae3ff', '#ffd23f'][Math.abs(Math.round(z)) % 3], emissiveIntensity: 1.1 }), x + (x < 0 ? 0.41 : -0.41), 1.25, z, x < 0 ? Math.PI / 2 : -Math.PI / 2); }
+  // le bar, au fond
+  add(new THREE.BoxGeometry(6, 1.1, 1), wood, 0, 0.55, -9.2); add(new THREE.BoxGeometry(6.2, 0.06, 1.1), gold, 0, 1.12, -9.2);
+  for (let i = 0; i < 14; i++) add(new THREE.CylinderGeometry(0.06, 0.07, 0.32, 8), M(['#2e7d32', '#8d6e63', '#c62828', '#f1c40f'][i % 4], 0.2, 0.2), -3.2 + i * 0.5, 2.0, -10.7);
+  // la porte du coffre : derrière une grille, gardée
+  add(new THREE.BoxGeometry(4, 4, 0.4), M('#1b1b1b', 0.5, 0.6), 10.5, 2, -10.75); const vd = add(new THREE.CylinderGeometry(1.5, 1.5, 0.35, 32), M('#9aa3ab', 0.25, 0.95), 10.5, 1.9, -10.45); vd.rotation.x = Math.PI / 2;
+  for (let i = 0; i < 6; i++) { const sp = add(new THREE.BoxGeometry(0.12, 1.0, 0.1), gold, 10.5, 1.9, -10.25); sp.rotation.z = i / 6 * Math.PI; }
+  for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(0.06, 3.2, 0.06), M('#444444', 0.4, 0.8), 8.6 + i * 0.48, 1.6, -8.4);
+  add(new THREE.PlaneGeometry(2.4, 0.5), text('ACCÈS RÉSERVÉ', { color: '#ff4d4d', bg: '#140404', size: 54, w: 512, h: 110 }), 10.5, 3.6, -8.35, 0).castShadow = false;
+  // les 5 caméras (on les photographie)
+  this.cams = [];
+  for (const [x, z, ry] of [[-13.6, 8, Math.PI / 2], [13.6, 8, -Math.PI / 2], [-5.4, -10.6, 0], [13.6, -6, -Math.PI / 2], [-13.6, -4, Math.PI / 2]]) {
+    const c = add(new THREE.BoxGeometry(0.35, 0.22, 0.45), M('#111111', 0.4, 0.5), x, 3.6, z, ry); const led = add(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false }), x + Math.sin(ry) * 0.24, 3.6, z + Math.cos(ry) * 0.24); led.castShadow = false;
+    this.cams.push({ x, z, ry, c, led });
+  }
+  // lustres
+  for (const [x, z] of [[-6, 2], [6, 2], [0, -5]]) { add(new THREE.CylinderGeometry(0.9, 0.5, 0.5, 12), M('#f6e7b0', 0.3, 0.6, { emissive: '#ffcf70', emissiveIntensity: 0.9 }), x, 4.4, z); L(0xffd8a0, x, 4, z, 9, 14); }
+  L(0x9a50ff, -9, 3, -7, 4, 6); L(0x3ae3ff, 12.6, 2, 3, 3, 8); L(0xff3da8, -12.6, 2, 3, 3, 8);
+  for (const [a, b, c, d] of [[-14, -11, 14, -11], [-14, 11, 14, 11], [-14, -11, -14, 11], [14, -11, 14, 11], [8.4, -8.4, 12.8, -8.4], [-3, -8.7, 3, -8.7]]) wall(a, b, c, d);
+  for (const x of [-4, 4]) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, b = (i + 1) / 10 * Math.PI * 2; wall(x + Math.sin(a) * 1.45, Math.cos(a) * 1.45, x + Math.sin(b) * 1.45, Math.cos(b) * 1.45); }
+});
+
+// la jauge de soupçon
+const Suspect = {
+  bar(k) {
+    let el = document.getElementById('susbar'); if (k == null) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'susbar'; el.style.cssText = 'position:fixed;top:calc(max(54px,env(safe-area-inset-top)) + 40px);left:50%;transform:translateX(-50%);width:min(74vw,360px);z-index:30;pointer-events:none;text-align:center;font:900 12px system-ui;letter-spacing:3px;color:#ffd0d0;text-shadow:0 2px 6px #000'; el.innerHTML = '👁 SOUPÇONS<div style="margin-top:3px;height:9px;background:rgba(0,0,0,.6);border:2px solid rgba(255,120,120,.85);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:0%;background:linear-gradient(#ffb0b0,#e03030);transition:width .2s"></i></div>'; document.body.appendChild(el); }
+    el.querySelector('i').style.width = Math.max(0, Math.min(1, k)) * 100 + '%';
+  },
+};
+
+const CasRecon = {
+  S: null,
+  clear() { const S = this.S || {}; Suspect.bar(null); Tw.rm([S.mon, ...(S.guards || []), ...(S.crowd || [])]); if (CasinoSet.on) CasinoSet.show(false); player.lock = false; player.sitG = false; player.seatY = 0; this.S = null; },
+  out() { Fronts.out('casino'); G.set = false; },
+  def() {
+    const S = this.S = { guards: [], crowd: [], snap: [false, false, false, false, false], sus: 0 }, L = SAY, O = CasinoSet.O, w = CasinoSet.w.bind(CasinoSet);
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); }
+      CasinoSet.show(true); timeOfDay = 22; const p = w(0, 9.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      for (const c of CasinoSet.cams) c.led.visible = true;
+      const G0 = (x, z, h, patrol) => { const a = w(x, z); const q = c3npc(a.x, a.z, VIGILE_LOOK(), h); q.h0 = h; q.ph = Math.random() * 6; if (patrol) q.patrol = patrol.map(([px, pz]) => w(px, pz)), q.pi = 0; S.guards.push(q); return q; };
+      G0(-2.2, 9.6, Math.PI); G0(2.2, 9.6, Math.PI); G0(10.5, -7.6, 0); G0(-7, -9.4, 0);
+      G0(-6, 5.5, 0, [[-6, 5.5], [6, 5.5]]); G0(6, -4, 0, [[6, -4], [-6, -4], [-6, -1], [6, -1]]);
+      const sit = (x, z, lx, lz) => { const a = w(x, z); const q = c3npc(a.x, a.z, {}, 0); q.sitG = true; q.yOff = 0.3; q.pin = { x: a.x, z: a.z }; const L2 = w(lx, lz); face(q, L2.x, L2.z); S.crowd.push(q); };
+      for (const x of [-4, 4]) for (const a of [0.4, 1.9, 3.4]) sit(x + Math.sin(a) * 1.9, Math.cos(a) * 1.9, x, 0);
+      for (const x of [-8, 8]) for (const dx of [-0.8, 0.8]) sit(x + dx, 4.7, x, 3.5);
+      for (const z of [0.5, 3.5, 6.5]) { const a = w(-11.8, z); const q = c3npc(a.x, a.z, {}, 0); q.pin = { x: a.x, z: a.z }; face(q, w(-13, z).x, w(-13, z).z); S.crowd.push(q); }
+      const m = w(-9, -8.2); S.mon = c3npc(m.x, m.z, MONARQUE_LOOK, 0); S.mon.sitG = true; S.mon.yOff = 0.42; S.mon.pin = { x: m.x, z: m.z }; face(S.mon, w(-9, -5).x, w(-9, -5).z);
+    };
+    return {
+      title: 'Les repérages', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [9, 3.4, 9.6], [8.6, 3.2, 9.2], [-2, 1, -4]), min: 3.4, act: () => Room.fade(setup), lines: [L('', '<i>Le Monarque. Moquette rouge, lustres dorés, le bruit des jetons. Toi, en costard.</i>', { dur: 3.4 })] },
+          { shot: () => C3.on(player, { d: 1.8, side: -0.5, h: 1.65, lh: 1.55 }), min: 1, lines: [L('kowal', '<i>(dans l\'oreillette)</i> Cinq caméras, gamin. Prends-les en photo. Discrètement.', { dur: 3.2 }), L('kowal', '<i>(dans l\'oreillette)</i> Si un vigile te voit faire… on rentre à la maison. Hé hé.', { dur: 3 })] },
+          { shot: () => C3.at(O, [11.5, 2.2, -4], [11.3, 2.2, -4.3], [10.5, 1.9, -10.4]), min: 2.6, lines: [L('', '<i>Au fond, derrière une grille : la porte du coffre.</i>', { dur: 2.6 })] },
+        ] },
+        { type: 'casrecon' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 1.7, side: 0.45, h: 1.65, lh: 1.55 }), min: 1, act: () => Suspect.bar(null), lines: [L('kowal', '<i>(dans l\'oreillette)</i> Joli. Maintenant, le salon privé. Le Monarque y joue tous les soirs.', { dur: 3.2 })] },
+        ] },
+        { type: 'goto', dyn: () => CasinoSet.w(-9, -5.4), radius: 1.6, text: 'Approche-toi de la table du salon privé' },
+        { type: 'c3cine', beats: () => this.vipBeats() },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 59; persist(); Room.fade(() => { this.clear(); this.out(); }); setTimeout(() => { HUD.big('LES REPÉRAGES', 'Les caméras, le coffre… et le pendentif', 4, '#ffd23f'); Phone.text('Kowalski', 'Les photos sont nickel. Et le pendentif… t\'as vu ? Hé hé. On se retrouve au QG pour la suite.'); }, 1600); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = CasinoSet.on; this.clear(); if (was) this.out(); },
+    };
+  },
+  vipBeats() {
+    const S = this.S, L = SAY, O = CasinoSet.O, w = CasinoSet.w.bind(CasinoSet), M = S.mon;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.25, lh: 1.2 }, o));
+    return [
+      { shot: () => C3.at(O, [-6.8, 1.7, -4.4], [-7.0, 1.7, -4.6], [-9, 1.1, -7.6]), min: 2.8, act: () => { const p = w(-9, -5.8); player.x = p.x; player.z = p.z; player.h = Math.PI; player.sitG = true; player.seatY = 0.42; player.lock = true; face(M, player.x, player.z); }, lines: [L('', '<i>Le salon privé. Un homme en costume blanc, une chevalière à chaque doigt.</i>', { dur: 3 })] },
+      { shot: () => on(M, { side: 0.3 }), min: 1, lines: [L('monarque', 'Un nouveau visage. J\'aime les nouveaux visages.', { dur: 2.8 }), L('monarque', 'Je les oublie rarement.', { dur: 2.2 })] },
+      { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.3, lh: 1.25 }), min: 1, lines: [L('heros', 'On m\'a dit que c\'était le casino le plus sûr de LA.', { dur: 2.8 })] },
+      { shot: () => on(M, { side: -0.3, d: 1.4 }), min: 1, lines: [L('monarque', 'Le plus sûr du monde. Mon coffre ? Trois portes. Deux codes. Et moi.', { dur: 3.4 }), L('monarque', 'Personne n\'y est jamais entré. Personne n\'y entrera jamais.', { dur: 3 })] },
+      { shot: () => ({ from: [M.x + Math.sin(M.h) * 0.9, GROUND_Y + 1.35, M.z + Math.cos(M.h) * 0.9], to: [M.x + Math.sin(M.h) * 0.85, GROUND_Y + 1.33, M.z + Math.cos(M.h) * 0.85], look: [M.x, GROUND_Y + 1.15, M.z], dur: 99 }), min: 2.8, lines: [L('', '<i>Ses doigts jouent avec un pendentif doré, à son cou. Une petite clé.</i>', { dur: 2.8 })] },
+      { shot: () => on(M, { side: 0.35 }), min: 1, lines: [L('monarque', 'Bonne soirée, jeune homme. Revenez quand vous voulez… perdre.', { dur: 3 })] },
+      { shot: () => C3.on(player, { d: 1.6, side: 0.4, h: 1.3, lh: 1.25 }), min: 1, lines: [L('heros', 'Oh, je reviendrai.', { dur: 2.4, think: true })] },
+    ];
+  },
+};
+STEPS.casrecon = {
+  start() { HUD.big('LES REPÉRAGES', 'Photographie les 5 caméras (E) · pas sous le nez d\'un vigile', 3, '#ffd23f'); },
+  update(s, c, dt = 1 / 60) {
+    const S = CasRecon.S; if (!S) return true; if (Cine.on) return false;
+    // les vigiles qui patrouillent
+    for (const q of S.guards) { if (!q.patrol) { q.ph += dt; q.h = q.h0 + Math.sin(q.ph * 0.45) * 1.4; q.vx = q.vz = 0; continue; } const t = q.patrol[q.pi]; if (q.moveTo(t.x, t.z, 1.1, dt) < 0.3) q.pi = (q.pi + 1) % q.patrol.length; }
+    // près du coffre : ça se remarque
+    const vd = CasinoSet.w(10.5, -8.6); if (Math.hypot(player.x - vd.x, player.z - vd.z) < 2.2) { S.sus += dt * 0.25; notifyOnce('casvault', '👁 Le vigile du coffre te regarde de travers…', 4); }
+    S.sus = Math.max(0, S.sus - dt * 0.04); Suspect.bar(S.sus);
+    if (S.sus >= 1) { Missions.fail('Les vigiles t\'ont raccompagné dehors. Reviens plus discret.'); return false; }
+    const n = S.snap.filter(Boolean).length; Missions.objective('Photographie les caméras (E) : ' + n + ' / 5 · évite le regard des vigiles');
+    return n >= 5;
+  },
+  // un vigile te voit-il ?
+  seen() { const S = CasRecon.S; for (const q of S.guards) { const dx = player.x - q.x, dz = player.z - q.z, d = Math.hypot(dx, dz); if (d > 8) continue; const f = (Math.sin(q.h) * dx + Math.cos(q.h) * dz) / (d || 1); if (f > 0.35 && los(q.x, q.z, player.x, player.z)) return q; } return null; },
+};
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  const A = Missions.active;
+  if (A && A.def.title === 'Les repérages' && CasRecon.S && CasinoSet.on) {
+    const st = A.def.steps[A.i]; if (st && st.type === 'casrecon' && !Cine.on) {
+      const S = CasRecon.S; for (let i = 0; i < 5; i++) { if (S.snap[i]) continue; const c = CasinoSet.cams[i], p = CasinoSet.w(c.x * 0.9, c.z * (Math.abs(c.z) > 10 ? 0.9 : 1)); if (Math.hypot(player.x - p.x, player.z - p.z) < 2.6) return { label: '📸 Photographier la caméra', fn: () => {
+        const g = STEPS.casrecon.seen(); if (g) { S.sus += 0.35; face(g, player.x, player.z); Audio.play('blip', 0.5); notify('👁 Un vigile t\'a vu sortir ton téléphone ! Attends qu\'il regarde ailleurs.', '#ff6b6b'); return; }
+        S.snap[i] = true; c.led.visible = false; Audio.play('pick', 0.6); notify('📸 Caméra ' + S.snap.filter(Boolean).length + ' / 5', '#ffd23f');
+      } }; }
+    }
+    return null;
+  }
+  return _nb();
+}; }
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 58) {
+    const p = Fronts.door('casino'), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj('<b>Les repérages</b> : entre dans le casino <b>Le Monarque</b> (' + Math.round(d) + ' m)', p);
+    if (!Missions.active && !Cine.on && !player.dead && Fronts.at('casino', 3.4, 8)) Missions.start(CasRecon.def());
+    return;
+  }
+  if (D.ph >= 59) { Story.setObj('<b>Le casse du Monarque</b> : la préparation (Bernie, Kowalski, Risotto, Paco…) · la suite arrive bientôt'); return; }
+  return _gl(dt, D);
+}; }
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { if (CasinoSet.on && CasinoSet.root) CasinoSet.root.traverse(o => { if (o.name === 'roul') o.rotation.y += dt * 3; }); } catch (e) { } }; }
+Object.assign(window.__game, { CasinoSet, CasRecon, Suspect, casSeen: () => STEPS.casrecon.seen() });
 </script>
 </body>
 </html>
