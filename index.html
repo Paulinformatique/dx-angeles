@@ -15407,7 +15407,7 @@ STEPS.impfight = {
   start(s, c) {
     const S = ImpMission.S, H = S.hill, R = S.ris; if (!R || !H) return;
     S.rhp = 1; S.hit = 0; S.cd = 1; S.hcd = 2.5; S.spawned = 0; S.wt = 1; S.wave = []; S.quiet = 0;
-    H.hp = H.hp0 = 650; H.noKill = true; H.state = 'scripted'; H.getUp = function () { this.state = 'scripted'; }; H.knock = function () { }; H.bossFoe = true;
+    H.hp = H.hp0 = 540; H.noKill = true; H.state = 'scripted'; H.getUp = function () { this.state = 'scripted'; }; H.knock = function () { }; H.bossFoe = true;
     const _d = H.damage.bind(H); H.damage = function (n, fx, fz, cause, by) { if (by) n *= 0.5; _d(n, fx, fz, cause, by); }; // c'est le combat de Risotto
     R.state = 'scripted'; R.ally = true; R.getUp = function () { this.state = 'scripted'; };
     const el = MuchBoss.bar(true); el.querySelector('b').textContent = 'HILL TIM'; MuchBoss.setBar(1); ImpMission.rbar(1);
@@ -15423,7 +15423,7 @@ STEPS.impfight = {
     const S = ImpMission.S; if (!S) return true; if (Cine.on) return false; const H = S.hill, R = S.ris; Aura.tick(dt);
     // vagues de costards (12 au total)
     const up = S.wave.filter(g => !g.removed && !g.vBeaten);
-    if ((S.wt -= dt) <= 0 && S.spawned < 12 && up.length < 4) { S.wt = 5.5; this.spawn(S, S.spawned < 3 ? 3 : 2); Subs.idle && Subs.say([SAY('hill', pick(['Sur lui ! SUR RISOTTO !', 'Plantez-le !', 'Encore ! Allez !']), { dur: 1.6 })]); }
+    if ((S.wt -= dt) <= 0 && S.spawned < 10 && up.length < 3) { S.wt = 6.5; this.spawn(S, S.spawned < 3 ? 3 : 2); Subs.idle && Subs.say([SAY('hill', pick(['Sur lui ! SUR RISOTTO !', 'Plantez-le !', 'Encore ! Allez !']), { dur: 1.6 })]); }
     // les costards foncent sur Risotto ; ceux qui se font taper par toi se battent contre toi
     for (const g of S.wave) {
       if (g.removed || g.vBeaten) continue;
@@ -15431,8 +15431,8 @@ STEPS.impfight = {
       if (g.state === 'knocked' || g.flinchT > 0) continue;
       if (g.hitByPlayer && g.hp < g.hp0 && !g.onMe) { g.onMe = true; }
       if (g.onMe) { if (g.state !== 'fight') { g.state = 'fight'; g.t = 0; } g.t = Math.min(g.t, 5); continue; }
-      g.state = 'scripted'; const d = g.moveTo(R.x, R.z, 4.6, dt);
-      if (d < 1.2) { g.vx = g.vz = 0; face(g, R.x, R.z); if ((g.cd -= dt) <= 0) { g.cd = rnd(0.9, 1.3); g.punch = 0.001; g.punchSide = g.punchSide ? 0 : 1; S.rhp -= 0.045; S.quiet = 0; Audio.play('punch', 0.5); notifyOnce('rishit', '⚠ Les costards frappent Risotto ! Écarte-les de lui !', 5); } }
+      g.state = 'scripted'; const d = g.moveTo(R.x, R.z, 3.4, dt);
+      if (d < 1.2) { g.vx = g.vz = 0; face(g, R.x, R.z); if ((g.cd -= dt) <= 0) { g.cd = rnd(1.4, 1.9); g.punch = 0.001; g.punchSide = g.punchSide ? 0 : 1; S.rhp -= 0.022; S.quiet = 0; Audio.play('punch', 0.5); notifyOnce('rishit', '⚠ Les costards frappent Risotto ! Écarte-les de lui !', 5); } }
     }
     // Paco et Jo aident (un peu)
     for (const q of [S.paco, S.jo]) { if (!q || q.removed || q.state === 'knocked') continue; const t = up.slice().sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0]; if (!t) { const p = { x: R.x + (q === S.jo ? 3 : -3), z: R.z + 3 }; if (q.moveTo(p.x, p.z, 3.5, dt) < 0.5) { q.vx = q.vz = 0; face(q, R.x, R.z); } continue; } const d = q.moveTo(t.x, t.z, 4.6, dt); if (d < 1.15) { q.vx = q.vz = 0; face(q, t.x, t.z); if ((q.vf.cd -= dt) <= 0) { q.vf.cd = rnd(1.0, 1.5); q.punch = 0.001; t.damage(rnd(7, 11), q.x, q.z, 'punch', false); Audio.play('punch', 0.4); } } }
@@ -15441,9 +15441,9 @@ STEPS.impfight = {
     if (dH > 1.4) { R.moveTo(H.x, H.z, 3.6, dt); } else { R.vx = R.vz = 0; face(R, H.x, H.z); }
     if (dH > 1.2) H.moveTo(R.x, R.z, 2.6, dt); else { H.vx = H.vz = 0; face(H, R.x, R.z); }
     H.state = 'scripted'; R.state = 'scripted';
-    if ((S.hcd -= dt) <= 0 && dH < 1.8) { S.hcd = rnd(2.4, 3.4); H.punch = 0.001; S.rhp -= 0.022; Audio.play('punch', 0.6); }
+    if ((S.hcd -= dt) <= 0 && dH < 1.8) { S.hcd = rnd(2.4, 3.4); H.punch = 0.001; S.rhp -= 0.012; Audio.play('punch', 0.6); }
     if ((S.cd -= dt) <= 0 && dH < 1.8) {
-      const flow = S.quiet > 4; S.cd = flow ? 0.45 : 1.15; R.punch = 0.001; R.punchSide = R.punchSide ? 0 : 1; H.hp = Math.max(1, H.hp - (flow ? rnd(16, 22) : rnd(6, 9))); Audio.play('punch', flow ? 0.9 : 0.6);
+      const flow = S.quiet > 3; S.cd = flow ? 0.45 : 1.15; R.punch = 0.001; R.punchSide = R.punchSide ? 0 : 1; H.hp = Math.max(1, H.hp - (flow ? rnd(18, 24) : rnd(8, 11))); Audio.play('punch', flow ? 0.9 : 0.6);
       if (flow) { Cam.shake = Math.max(Cam.shake || 0, 0.25); if (!S.flowSaid || Math.random() < 0.08) { S.flowSaid = true; HUD.big('RISOTTO SE DÉCHAÎNE', 'Personne ne le touche : il fait du sale', 1.6, '#b9a8ff'); } try { Particles.sparks(H.x, GROUND_Y + 1.4, H.z, 4); } catch (e) { } }
     }
     MuchBoss.setBar(Math.max(0, (H.hp - 1) / (H.hp0 - 1))); ImpMission.rbar(S.rhp);
