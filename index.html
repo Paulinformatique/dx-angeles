@@ -15182,7 +15182,7 @@ const Funeral = {
   if (D.ph === 36) {
     const p = Funeral.door(), d = Math.hypot(player.x - p.x, player.z - p.z);
     Story.setObj('<b>Pour Raph</b> : va à l\'enterrement, au <b>cimetière de Woodlawn</b> (' + Math.round(d) + ' m)', p);
-    if (d < 14 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; Missions.start(Funeral.def()); }
+    if (Fronts.at('cemetery', 3.2, 7)) { player.vx = player.vz = 0; Missions.start(Funeral.def()); }
     return;
   }
   if (D.ph === 37) { Story.setObj('<b>La fourrière</b> : récupérer le van de Raph avec Paco et Jo. La suite arrive bientôt…'); return; }
@@ -15201,7 +15201,7 @@ Object.assign(window.__game, { Cemetery, Funeral });
 //          🎬 Hill Tim tombe, Risotto disparaît                                           → ph 38
 //  ph 38 : SMS de Guido : retrouver Risotto (à suivre)
 // =====================================================================
-PLACES.impound = { name: 'Fourrière municipale', lat: 34.0016, lon: -118.4572, icon: '🚧', color: '#ffb347', noRing: true };
+// (la fourrière : celle de la ville, voir 44_fronts.js)
 const ImpD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
 
 // ---------- la fourrière (hors carte) ----------
@@ -15458,7 +15458,7 @@ STEPS.impfight = {
   if (D.ph === 37) {
     const p = ImpMission.door(), d = Math.hypot(player.x - p.x, player.z - p.z), night = timeOfDay >= 21 || timeOfDay < 4;
     Story.setObj(night ? '<b>La fourrière</b> : récupère le van de Raph avec Paco et Jo (' + Math.round(d) + ' m)' : '<b>La fourrière</b> : on y va <b>de nuit</b> (après 21 h) · ' + Math.round(d) + ' m', p);
-    if (night && d < 14 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; const again = !!D.impSeen; D.impSeen = true; persist(); Missions.start(ImpMission.def(again)); }
+    if (night && Fronts.at('impound', 3.2, 7)) { player.vx = player.vz = 0; const again = !!D.impSeen; D.impSeen = true; persist(); Missions.start(ImpMission.def(again)); }
     return;
   }
   if (D.ph === 38) { Story.setObj('<b>Retrouver Risotto</b> : Guido veut le rencontrer. La suite arrive bientôt…'); return; }
@@ -15686,7 +15686,7 @@ const RoofMission = {
     D.w38 = (D.w38 || 0) + dt; if (D.w38 > 18 && !G.set && !G.ui) { D.ph = 39; persist(); Phone.text('Paco', 'Le fil électrique du Gouffre, ça s\'achète pas au supermarché. Y a un magasin louche sur Main Street : Volt Brothers.'); setTimeout(() => notify('📱 Paco : le magasin Volt Brothers', '#3ae3ff'), 1200); }
     return;
   }
-  const go = (k, mk) => { const p = risDoor(k), d = Math.hypot(player.x - p.x, player.z - p.z); if (d < 12 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; Missions.start(mk()); } return [p, d]; };
+  const go = (k, mk) => { const p = risDoor(k), d = Math.hypot(player.x - p.x, player.z - p.z); if (Fronts.at(k)) { player.vx = player.vz = 0; Missions.start(mk()); } return [p, d]; };
   if (D.ph === 39) { const p = risDoor('voltshop'), d = Math.hypot(player.x - p.x, player.z - p.z); Story.setObj('<b>Le fil électrique</b> : le magasin <b>Volt Brothers</b>, Main Street (' + Math.round(d) + ' m)', p); go('voltshop', () => VoltMission.def()); return; }
   if (D.ph === 40) { const p = risDoor('chiennoir'), d = Math.hypot(player.x - p.x, player.z - p.z); Story.setObj('<b>Le Chien Noir</b> : le bar des mercenaires, à Oakwood (' + Math.round(d) + ' m)', p); go('chiennoir', () => ChienMission.def()); return; }
   if (D.ph === 41) { const p = risDoor('pierroof'), d = Math.hypot(player.x - p.x, player.z - p.z), night = timeOfDay >= 20 || timeOfDay < 5; Story.setObj(night ? '<b>Le toit</b> : près du ponton de Santa Monica (' + Math.round(d) + ' m)' : '<b>Le toit</b> : Risotto n\'y est que <b>la nuit</b> (après 20 h)', p); if (night) go('pierroof', () => RoofMission.def()); return; }
@@ -15695,6 +15695,780 @@ const RoofMission = {
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 39 && D.ph <= 42) { const m = { 39: '<b>Paco :</b> Le magasin Volt Brothers, Main Street.', 40: '<b>Kowalski :</b> Le Chien Noir, à Oakwood. On parle qu\'à ceux qui gagnent.', 41: '<b>Le Taureau :</b> Les toits, près du ponton. La nuit.', 42: '<b>Paco :</b> Risotto est avec nous ?! Faut prévenir Guido !' }[D.ph]; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { VoltShop, ChienNoir, PierRoof, VoltMission, ChienMission, RoofMission, ArmWrestle, risDoor });
+// ==== 44_fronts.js ====
+// =====================================================================
+//  LIEUX DE L'HISTOIRE QUI EXISTENT VRAIMENT DANS LA VILLE
+//  Volt Brothers, le Chien Noir, la fourrière, le cimetière, l'immeuble du toit, la tour de Kaimaxus :
+//  un vrai bâtiment au bord d'une rue, une vraie porte. On entre à pied par la porte (plus de téléport au milieu de la route).
+//  + cohérence de l'histoire : les Vipers ont quitté Kujota après le feu, les morts ne traînent plus à la planque.
+// =====================================================================
+// la fourrière de l'histoire = la fourrière de la ville (celle du job de rapatriement)
+PLACES.impound.lat = 34.0128; PLACES.impound.lon = -118.4868; delete PLACES.impound.pos;
+PLACES.tower = { name: 'Tour Kaimaxus (centre-ville)', lat: 34.0180, lon: -118.4930, icon: '🏙', color: '#ff2d55', noRing: true };
+
+const rep = (m, x, y) => { try { if (m && m.map && m.map.repeat) m.map.repeat.set(x, y); } catch (e) { } };
+const Fronts = {
+  defs: {
+    voltshop: { kind: 'shop', sizes: [[11, 9], [9, 8], [8, 7]] },
+    chiennoir: { kind: 'bar', sizes: [[13, 10], [11, 9], [9, 8]] },
+    impound: { kind: 'yard', sizes: [[24, 18], [20, 15], [15, 12]] },
+    cemetery: { kind: 'cem', sizes: [[26, 20], [20, 16], [15, 12]] },
+    pierroof: { kind: 'roof', sizes: [[12, 10], [10, 9], [9, 8]] },
+    tower: { kind: 'tower', sizes: [[18, 18], [15, 15], [12, 12]], far: 1100 },
+  },
+  st: {}, t: 0,
+  s(k) { return this.st[k] = this.st[k] || {}; },
+  ready(k) { return !!this.s(k).door; },
+  door(k) {
+    const s = this.s(k); if (s.door) return s.door;
+    // pas encore construit : un point de route approximatif pour le GPS (recalculé de temps en temps)
+    const now = performance.now(); if (s.tmp && now - s.tmpT < 2500) return s.tmp;
+    const P = PLACES[k], c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); s.tmp = ne ? { x: ne.px, z: ne.pz } : c; s.tmpT = now; return s.tmp;
+  },
+  h(k) { return this.s(k).h || 0; },
+  // le joueur est devant la porte (à pied), ou tout près en voiture (on le fait descendre)
+  at(k, rf = 2.8, rv = 6) {
+    const s = this.s(k); if (!s.door || G.set || G.inside || player.dead) return false;
+    const d = Math.hypot(player.x - s.door.x, player.z - s.door.z);
+    if (player.vehicle) { if (d < rv) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); player.x = s.door.x; player.z = s.door.z; return true; } return false; }
+    return d < rf;
+  },
+  out(k) { const s = this.s(k), d = this.door(k); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.h = s.h || 0; player.vx = player.vz = 0; Cam.init = false; },
+  update(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 1; if (!booted || G.set || G.inside) return;
+    for (const k in this.defs) {
+      const s = this.s(k); if (s.built) continue; const P = PLACES[k], c = ll2w(P.lat, P.lon);
+      if (Math.hypot(player.x - c.x, player.z - c.z) > (this.defs[k].far || 750)) continue;
+      const need = requestTilesAround(c.x, c.z, 320); if (need.some(T => T.state !== 'ready' && T.state !== 'error')) continue;
+      this.build(k); return;
+    }
+  },
+  spot(k) {
+    save.fronts = save.fronts || {}; const sv = save.fronts[k]; if (sv && isFinite(sv.x)) return sv;
+    const P = PLACES[k], old = PrisonExt.center; PrisonExt.center = () => ll2w(P.lat, P.lon); let S = null;
+    try { for (const [W, D] of this.defs[k].sizes) { S = PrisonExt.findSpot(W, D); if (S) break; } } finally { PrisonExt.center = old; }
+    const st = this.s(k);
+    if (!S) {
+      if ((st.fails = (st.fails || 0) + 1) < 3) return null;
+      // en dernier recours : au bord de la route la plus proche, sans vérifier la place
+      const c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); if (!ne) return null;
+      const [W, D] = this.defs[k].sizes[this.defs[k].sizes.length - 1], e = ne.e, ux = (e.b.x - e.a.x) / e.len, uz = (e.b.z - e.a.z) / e.len;
+      let nx = uz, nz = -ux; if (Math.hypot(ne.px + nx * 10 - c.x, ne.pz + nz * 10 - c.z) > Math.hypot(ne.px - nx * 10 - c.x, ne.pz - nz * 10 - c.z)) { nx = -nx; nz = -nz; }
+      const off = (e.w || 8) / 2 + 3 + D / 2; S = { x: ne.px + nx * off, z: ne.pz + nz * off, h: Math.atan2(-nx, -nz), W, D };
+    }
+    save.fronts[k] = { x: +S.x.toFixed(1), z: +S.z.toFixed(1), h: +S.h.toFixed(3), W: S.W, D: S.D }; persist(); return save.fronts[k];
+  },
+  build(k) {
+    const S = this.spot(k); if (!S) return; const st = this.s(k); st.built = true; st.S = S;
+    const W = S.W, D = S.D, c = Math.cos(S.h), s = Math.sin(S.h), W2 = (x, z) => ({ x: S.x + x * c + z * s, z: S.z - x * s + z * c });
+    const g = new THREE.Group(); g.position.set(S.x, GROUND_Y, S.z); g.rotation.y = S.h; scene.add(g); st.g = g;
+    const M = (col, r = 0.85, m = 0, e) => new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: r, metalness: m }, e || {}));
+    const add = (geo, m, x, y, z, ry = 0, sh = true) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = sh; me.receiveShadow = true; g.add(me); return me; };
+    const glow = (t, o) => new THREE.MeshBasicMaterial({ map: Room.texText(t, o), transparent: true, toneMapped: false });
+    WALL_REC = st.segs = [];
+    const box = (w, d) => { const p = [W2(-w / 2, -d / 2), W2(w / 2, -d / 2), W2(w / 2, d / 2), W2(-w / 2, d / 2)]; for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4]; thickWall(a.x, a.z, b.x, b.z, 0.4); } };
+    const F = D / 2; // la façade est en +z local
+    const door = (col = '#1b1b1b', w = 1.5, h = 2.4) => { add(new THREE.BoxGeometry(w + 0.25, h + 0.15, 0.08), M('#111111', 0.5, 0.5), 0, (h + 0.15) / 2, F + 0.02); add(new THREE.BoxGeometry(w, h, 0.1), M(col, 0.5, 0.3), 0, h / 2, F + 0.06); add(new THREE.BoxGeometry(0.06, 0.2, 0.08), M('#c9a227', 0.3, 0.8), w * 0.35, 1.1, F + 0.14); };
+    const winTex = (lit, base = '#1b2430') => { const t = canvasTex(256, 256, (q, w, h) => { q.fillStyle = base; q.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { q.fillStyle = Math.random() < lit ? `hsl(${40 + Math.random() * 15},80%,${55 + Math.random() * 20}%)` : '#0c1118'; q.fillRect(i * 64 + 10, j * 64 + 12, 44, 40); } }); return t; };
+    const kind = this.defs[k].kind;
+    try {
+    if (kind === 'shop') {
+      add(new THREE.BoxGeometry(W, 4.2, D), M('#cfd6dc', 0.9), 0, 2.1, 0); add(new THREE.BoxGeometry(W + 0.3, 0.3, D + 0.3), M('#5a6168', 0.7), 0, 4.35, 0); box(W, D);
+      for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(W / 2 - 1.4, 2.0), M('#123040', 0.1, 0.4, { emissive: '#7fe6ff', emissiveIntensity: 0.35 }), sx * (W / 4 + 0.35), 1.45, F + 0.04);
+      door('#26323c', 1.4, 2.4);
+      add(new THREE.PlaneGeometry(Math.min(W - 1, 6), 1.0), glow('VOLT BROTHERS', { color: '#ffffff', glow: '#3ae3ff', bg: '#0d1a22', size: 76, w: 768, h: 128 }), 0, 3.35, F + 0.06, 0, false);
+      const aw = add(new THREE.BoxGeometry(W - 0.6, 0.06, 1.2), M('#ffffff', 0.8, 0, { map: canvasTex(128, 32, (q, w, h) => { for (let i = 0; i < 8; i++) { q.fillStyle = i % 2 ? '#e9f4f7' : '#1aa3c4'; q.fillRect(i * 16, 0, 16, h); } }, false) }), 0, 2.75, F + 0.6); aw.rotation.x = 0.3;
+      add(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6), M('#888888', 0.4, 0.8), W / 2 - 1.2, 5.6, -D / 4); add(new THREE.BoxGeometry(1.2, 0.04, 0.04), M('#888888', 0.4, 0.8), W / 2 - 1.2, 6.4, -D / 4); add(new THREE.CylinderGeometry(0.5, 0.15, 0.25, 12), M('#dddddd', 0.5, 0.4), -W / 2 + 1.5, 4.8, -D / 4);
+    } else if (kind === 'bar') {
+      const brick = M('#ffffff', 0.95, 0, { map: canvasTex(256, 128, (q, w, h) => { q.fillStyle = '#4a2c22'; q.fillRect(0, 0, w, h); q.fillStyle = '#2a1712'; for (let y = 0; y < h; y += 16) { q.fillRect(0, y, w, 2); for (let x = (y / 16) % 2 ? 16 : 0; x < w; x += 32) q.fillRect(x, y, 2, 16); } }) });
+      rep(brick, 3, 2); add(new THREE.BoxGeometry(W, 4.6, D), brick, 0, 2.3, 0); add(new THREE.BoxGeometry(W + 0.3, 0.3, D + 0.3), M('#1a1210', 0.8), 0, 4.75, 0); box(W, D);
+      door('#140d0a', 1.4, 2.4); add(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }), 0, 2.75, F + 0.2, 0, false);
+      add(new THREE.PlaneGeometry(Math.min(W - 1.5, 6.5), 1.2), glow('LE CHIEN NOIR', { color: '#ffd9b0', glow: '#ff2d20', bg: '#120a08', size: 80, w: 768, h: 140 }), 0, 3.6, F + 0.06, 0, false);
+      for (const sx of [-1, 1]) { add(new THREE.PlaneGeometry(1.6, 1.1), M('#2a1208', 0.3, 0.2, { emissive: '#ff7a30', emissiveIntensity: 0.5 }), sx * (W / 4 + 0.6), 1.6, F + 0.04); for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.04, 1.1, 0.04), M('#111111', 0.5, 0.6), sx * (W / 4 + 0.6) - 0.5 + i * 0.5, 1.6, F + 0.08); }
+      // deux motos devant
+      for (const [x, col] of [[-W / 2 + 1.6, '#151515'], [W / 2 - 1.6, '#5a0d0d']]) { add(new THREE.BoxGeometry(0.35, 0.45, 1.5), M(col, 0.4, 0.6), x, 0.75, F + 2.2); for (const dz of [-0.62, 0.62]) { const wh = add(new THREE.TorusGeometry(0.3, 0.09, 8, 16), M('#111111', 0.8), x, 0.38, F + 2.2 + dz); wh.rotation.y = Math.PI / 2; } add(new THREE.BoxGeometry(0.7, 0.05, 0.05), M('#999999', 0.3, 0.9), x, 1.15, F + 2.85); }
+      for (const x of [-1.6, 1.6]) add(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12), M('#3a3f2a', 0.7, 0.3), x + (x < 0 ? -1.6 : 1.6), 0.45, F + 0.5);
+    } else if (kind === 'yard') {
+      const fence = M('#a5abb0', 0.5, 0.7, { transparent: true, opacity: 0.45, map: canvasTex(64, 64, (q, w, h) => { q.clearRect(0, 0, w, h); q.strokeStyle = '#ffffff'; q.lineWidth = 2; for (let i = -64; i < 128; i += 10) { q.beginPath(); q.moveTo(i, 0); q.lineTo(i + 64, h); q.stroke(); q.beginPath(); q.moveTo(i + 64, 0); q.lineTo(i, h); q.stroke(); } }) });
+      rep(fence, 8, 1); fence.side = THREE.DoubleSide; fence.depthWrite = false; const post = M('#6d7378', 0.5, 0.7);
+      const run = (x0, z0, x1, z1, skip) => { const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(x1 - x0, z1 - z0); const pl = add(new THREE.PlaneGeometry(L, 3), fence, (x0 + x1) / 2, 1.5, (z0 + z1) / 2, a + Math.PI / 2, false); pl.material = fence; for (let t = 0; t <= L; t += 3) { const x = x0 + (x1 - x0) * t / L, z = z0 + (z1 - z0) * t / L; add(new THREE.CylinderGeometry(0.06, 0.06, 3.3, 6), post, x, 1.65, z); } add(new THREE.BoxGeometry(0.03, 0.03, L), M('#444444', 0.5, 0.8), (x0 + x1) / 2, 3.25, (z0 + z1) / 2, a); };
+      const gw = 6; run(-W / 2, -F, W / 2, -F); run(-W / 2, -F, -W / 2, F); run(W / 2, -F, W / 2, F); run(-W / 2, F, -gw / 2, F); run(gw / 2, F, W / 2, F); box(W, D);
+      // le portail fermé, rayé jaune et noir, et le panneau
+      const stripe = M('#ffffff', 0.6, 0.3, { map: canvasTex(128, 32, (q, w, h) => { for (let i = -2; i < 10; i++) { q.fillStyle = i % 2 ? '#111111' : '#f4c20d'; q.beginPath(); q.moveTo(i * 16, h); q.lineTo(i * 16 + 16, h); q.lineTo(i * 16 + 32, 0); q.lineTo(i * 16 + 16, 0); q.fill(); } }) });
+      for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(gw / 2, 0.25, 0.08), stripe, sx * gw / 4, 0.4, F + 0.05); add(new THREE.BoxGeometry(gw / 2, 0.25, 0.08), stripe, sx * gw / 4, 2.6, F + 0.05); add(new THREE.PlaneGeometry(gw / 2, 2.2), fence, sx * gw / 4, 1.5, F + 0.03, 0, false); add(new THREE.BoxGeometry(0.3, 4.6, 0.3), M('#3a3f44', 0.6, 0.6), sx * (gw / 2 + 0.15), 2.3, F); }
+      add(new THREE.BoxGeometry(gw + 0.6, 1.2, 0.15), M('#1d2a36', 0.6, 0.3), 0, 4.3, F); add(new THREE.PlaneGeometry(gw + 0.3, 1.0), glow('FOURRIÈRE MUNICIPALE', { color: '#ffffff', bg: '#1d2a36', size: 58, w: 768, h: 128, border: '#f4c20d' }), 0, 4.3, F + 0.09, 0, false);
+      add(new THREE.BoxGeometry(4, 2.8, 3), M('#d8d2c0', 0.9), -W / 2 + 3, 1.4, F - 2.6); add(new THREE.PlaneGeometry(1.4, 0.9), M('#1b2a35', 0.1, 0.4, { emissive: '#ffe2a0', emissiveIntensity: 0.4 }), -W / 2 + 3, 1.6, F - 1.08);
+      const cols = ['#c0392b', '#2c3e50', '#f1c40f', '#7f8c8d', '#16a085', '#8e44ad', '#d35400', '#ecf0f1'];
+      for (let i = 0; i < Math.floor((W - 6) / 3) * 2; i++) { const row = i % 2, x = -W / 2 + 7 + Math.floor(i / 2) * 3, z = row ? -F + 3 : -F + 8.5; if (x > W / 2 - 2 || z > F - 3) continue; const cm = M(cols[i % cols.length], 0.4, 0.5); add(new THREE.BoxGeometry(1.8, 0.8, 4.2), cm, x, 0.65, z); add(new THREE.BoxGeometry(1.6, 0.6, 2.2), cm, x, 1.35, z - 0.2); }
+    } else if (kind === 'cem') {
+      const grass = add(new THREE.PlaneGeometry(W - 0.6, D - 0.6), M('#4f6b3a', 1), 0, 0.03, 0, 0, false); grass.rotation.x = -Math.PI / 2;
+      const stone = M('#8d8a83', 0.95), iron = M('#1c1c1c', 0.5, 0.7); const gw = 4;
+      const wallRun = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(x1 - x0, z1 - z0); add(new THREE.BoxGeometry(0.5, 1.1, L), stone, (x0 + x1) / 2, 0.55, (z0 + z1) / 2, a); for (let t = 0.3; t < L; t += 0.35) add(new THREE.BoxGeometry(0.04, 1.1, 0.04), iron, x0 + (x1 - x0) * t / L, 1.65, z0 + (z1 - z0) * t / L); add(new THREE.BoxGeometry(0.05, 0.05, L), iron, (x0 + x1) / 2, 2.15, (z0 + z1) / 2, a); };
+      wallRun(-W / 2, -F, W / 2, -F); wallRun(-W / 2, -F, -W / 2, F); wallRun(W / 2, -F, W / 2, F); wallRun(-W / 2, F, -gw / 2, F); wallRun(gw / 2, F, W / 2, F); box(W, D);
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.7, 3.4, 0.7), stone, sx * (gw / 2 + 0.2), 1.7, F);
+      const arch = add(new THREE.TorusGeometry(gw / 2 + 0.2, 0.12, 8, 24, Math.PI), iron, 0, 3.3, F); arch.rotation.z = 0;
+      add(new THREE.PlaneGeometry(gw + 0.6, 0.6), glow('CIMETIÈRE DE WOODLAWN', { color: '#e8e4da', bg: '#2a2622', size: 52, w: 768, h: 100 }), 0, 3.05, F + 0.1, 0, false);
+      for (const sx of [-1, 1]) { const gt = add(new THREE.BoxGeometry(gw / 2 - 0.1, 2.0, 0.05), M('#151515', 0.5, 0.7, { transparent: true, opacity: 0.85 }), sx * (gw / 4), 1.1, F); }
+      const sm = M('#b5b1a8', 0.9), sm2 = M('#6f6c66', 0.9);
+      for (let i = -W / 2 + 2.5; i < W / 2 - 2; i += 2.4) for (let j = -F + 2.5; j < F - 3; j += 3) { if (Math.abs(i) < 2 && j > F - 7) continue; const r = Math.sin(i * 12.9 + j * 78.2) * 43758.5 % 1; if (Math.abs(r) < 0.25) { add(new THREE.BoxGeometry(0.1, 1.0, 0.1), sm2, i, 0.5, j); add(new THREE.BoxGeometry(0.55, 0.1, 0.1), sm2, i, 0.75, j); } else { add(new THREE.BoxGeometry(0.7, 0.9, 0.18), Math.abs(r) > 0.6 ? sm : sm2, i, 0.45, j); add(new THREE.CylinderGeometry(0.35, 0.35, 0.18, 12, 1, false, 0, Math.PI), Math.abs(r) > 0.6 ? sm : sm2, i, 0.9, j).rotation.set(Math.PI / 2, 0, Math.PI / 2); } }
+      for (const [x, z] of [[-W / 2 + 1.5, F - 1.5], [W / 2 - 1.5, F - 1.5], [-W / 2 + 1.5, -F + 1.5], [W / 2 - 1.5, -F + 1.5]]) { add(new THREE.ConeGeometry(0.8, 6, 10), M('#1f3a25', 0.9), x, 3.4, z); add(new THREE.CylinderGeometry(0.15, 0.2, 0.6, 6), M('#3a2a1a', 0.9), x, 0.3, z); }
+    } else if (kind === 'roof') {
+      const H = 22, wm = M('#ffffff', 0.9, 0, { map: winTex(0.35, '#7a5e50') }); rep(wm, Math.round(W / 3), 7);
+      wm.emissive = new THREE.Color('#ffffff'); wm.emissiveMap = wm.map; wm.emissiveIntensity = 0.12;
+      add(new THREE.BoxGeometry(W, H, D), wm, 0, H / 2, 0); add(new THREE.BoxGeometry(W + 0.4, 0.8, D + 0.4), M('#5e5048', 0.9), 0, H + 0.4, 0); box(W, D); door('#3b2d26', 1.3, 2.3);
+      // l'escalier de secours en zigzag, sur la façade
+      const steel = M('#2b2b2b', 0.6, 0.6); for (let f = 1; f <= 6; f++) { const y = f * 3.4; add(new THREE.BoxGeometry(W * 0.6, 0.08, 1.1), steel, 0, y, F + 0.6); add(new THREE.BoxGeometry(W * 0.6, 0.04, 0.04), steel, 0, y + 1.0, F + 1.15); const st2 = add(new THREE.BoxGeometry(0.9, 0.06, Math.hypot(3.4, W * 0.5)), steel, f % 2 ? -W * 0.05 : W * 0.05, y - 1.7, F + 0.6); st2.rotation.set(0, Math.PI / 2, (f % 2 ? 1 : -1) * Math.atan2(3.4, W * 0.5)); }
+      add(new THREE.CylinderGeometry(1.4, 1.4, 2.4, 16), M('#8a6a4a', 0.8), -W / 2 + 2.2, H + 2.4, -D / 2 + 2.2); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 6), M('#444444', 0.6, 0.6), -W / 2 + 2.2 + x, H + 0.6 + 0.4, -D / 2 + 2.2 + z);
+    } else if (kind === 'tower') {
+      const H = 96, gm = M('#ffffff', 0.18, 0.6, { map: winTex(0.28, '#0a1018') }); rep(gm, Math.round(W / 3), 24); gm.emissive = new THREE.Color('#ffffff'); gm.emissiveMap = gm.map; gm.emissiveIntensity = 0.35;
+      add(new THREE.BoxGeometry(W, H - 6, D), gm, 0, 6 + (H - 6) / 2, 0); box(W, D);
+      add(new THREE.BoxGeometry(W - 0.6, 6, D - 0.6), M('#0e1a22', 0.05, 0.5, { transparent: true, opacity: 0.75, emissive: '#ffd8a0', emissiveIntensity: 0.35 }), 0, 3, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(new THREE.BoxGeometry(0.8, 6, 0.8), M('#1a1d22', 0.4, 0.7), sx * (W / 2 - 0.4), 3, sz * (D / 2 - 0.4));
+      add(new THREE.BoxGeometry(W + 0.6, 0.6, D + 0.6), M('#16181c', 0.4, 0.7), 0, 6.1, 0); add(new THREE.BoxGeometry(W - 2, 3, D - 2), M('#0b0d10', 0.4, 0.7), 0, H + 1.5, 0);
+      add(new THREE.BoxGeometry(6, 0.25, 3.2), M('#16181c', 0.4, 0.7), 0, 4.2, F + 1.4); door('#0b0f14', 2.6, 3.2);
+      add(new THREE.PlaneGeometry(6, 1.1), glow('KAIMAXUS', { color: '#ffffff', glow: '#ff2d55', bg: '#0b0d10', size: 90, w: 768, h: 140 }), 0, 5.0, F + 0.33, 0, false);
+      const K = glow('K', { color: '#ff2d55', glow: '#ff2d55', size: 220, w: 256, h: 256 });
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, r = (i % 2 ? W : D) / 2 + 0.05; add(new THREE.PlaneGeometry(7, 7), K, Math.sin(a) * r, H - 7, Math.cos(a) * r, a, false); }
+      add(new THREE.CylinderGeometry(0.15, 0.3, 14, 8), M('#333333', 0.4, 0.8), 0, H + 10, 0);
+      const bl = add(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false }), 0, H + 17.2, 0, 0, false); st.blink = bl;
+      for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(1.1, 1.0, 1.1), M('#16181c', 0.5, 0.6), sx * 4.2, 0.5, F + 1.6); add(new THREE.ConeGeometry(0.5, 1.2, 8), M('#1f3a25', 0.9), sx * 4.2, 1.6, F + 1.6); }
+      g.traverse(o => { o.frustumCulled = false; });
+    }
+    } catch (e) { console.error('front ' + k, e); } finally { WALL_REC = null; }
+    const d = W2(0, F + 1.6); st.door = d; st.h = S.h; PLACES[k].pos = { x: d.x, z: d.z }; PLACES[k].h = S.h; try { BigMap.base = null; } catch (e) { }
+  },
+  tick(dt) { const b = this.st.tower && this.st.tower.blink; if (b) b.visible = (performance.now() % 1400) < 700; },
+};
+
+// les portes de l'histoire passent par les vrais bâtiments
+risDoor = function (k) { return Fronts.door(k); };
+Funeral.door = function () { return Fronts.door('cemetery'); };
+ImpMission.door = function () { return Fronts.door('impound'); };
+for (const [M, k] of [[VoltMission, 'voltshop'], [ChienMission, 'chiennoir'], [RoofMission, 'pierroof'], [ImpMission, 'impound']]) { const _o = M.out.bind(M); M.out = function () { _o(); player.h = Fronts.h(k); }; }
+
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { Fronts.update(dt); Fronts.tick(dt); Coherence.tick(dt); } catch (e) { if (!Fronts.err) { Fronts.err = true; console.error('fronts', e); } } }; }
+
+// =====================================================================
+//  COHÉRENCE DE L'HISTOIRE
+// =====================================================================
+const StoryD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const Coherence = {
+  t: 0,
+  // les Vipers : après la nuit de Kujota, il ne reste que le chef et un garde. Le QG est en cendres.
+  vipGone() { const D = StoryD(); return !!(D && D.ph >= 23); },
+  alive(k) {
+    const D = StoryD(); if (!D) return k !== 'risotto'; const ph = D.ph || 0;
+    if (k === 'thor') return !(D.thorDead || ph >= 17);
+    if (k === 'raph') return !(D.raphDead || ph >= 35);
+    if (k === 'guido') return ph < 45;
+    if (k === 'paco') return !D.pacoDead && ph < 49;
+    if (k === 'risotto') return ph >= 42;
+    return true;
+  },
+  tick(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 1.5;
+    const P = PLACES.gang_vipers;
+    if (this.vipGone()) {
+      if (P && !P.ash) { P.ash = true; P.name = 'Ancien QG des Vipers (en cendres)'; P.color = '#777777'; P.icon = '✝'; try { BigMap.base = null; } catch (e) { } }
+      for (const p of [...peds]) if (p.gang === 'vipers' && !p.keep && !p.removed && !p.ally && !(Missions.active) && !inView(p.x, 1, p.z, 2)) p.remove();
+    }
+  },
+};
+{ const _h = Gangs.here.bind(Gangs); Gangs.here = function () { const g = _h(); return g && g.id === 'vipers' && Coherence.vipGone() ? null : g; }; }
+{ const _gm = Gangs.mission; Gangs.mission = function (g) { if (Coherence.vipGone() && g.rival === 'vipers') g = Object.assign({}, g, { rival: 'canal' }); return _gm.call(Gangs, g); }; }
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  if (Coherence.vipGone() && !G.inside && !Missions.active && !Stadium.race) { const p = placePos('gang_vipers'); if (p && Math.hypot(player.x - p.x, player.z - p.z) < (player.vehicle ? 10 : 5)) return { label: '✝ Ancien QG des Vipers — il ne reste que des cendres', fn: () => notify('Plus personne. Les Vipers ont quitté Kujota après le feu. Leur chef te contacte par téléphone.', '#9a9a9a') }; }
+  return _nb();
+}; }
+
+// la planque : seuls les vivants (et ceux qui sont encore de la bande) traînent là
+Planque.spawnCrew = function () {
+  this.clearCrew(); const BO = this.BO; if (Math.random() < 0.3) return;
+  const pool = [[ENZO_LOOK, 2.4, -2.3, 'table', 'guido'], [PACO_L, -2.8, 2.6, 'sofa', 'paco'], [RAPH_L, -1.6, 2.6, 'sofa', 'raph'], [THOR_L, 3.2, -0.1, 'table', 'thor'], [JO_LOOK, 1.6, -0.1, 'table', 'jo'], [RISOTTO_LOOK, -0.4, 2.6, 'sofa', 'risotto']]
+    .filter(r => Coherence.alive(r[4])).sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 3));
+  for (const [look, x, z, k] of pool) { const q = c3npc(BO.x + x, BO.z + z, look, 0); q.sitG = true; q.yOff = 0.1; face(q, k === 'sofa' ? BO.x - 2.2 : BO.x + 2.4, k === 'sofa' ? BO.z - 4.6 : BO.z - 1.2); q.pin = { x: q.x, z: q.z }; try { STEPS.final.bottle(q.model); } catch (e) { } this.crew.push(q); }
+};
+// le parking de la bande : pareil (Thorfun et Raph ne reviennent pas ; Risotto passe après l'avoir retrouvé)
+Hangout.enter = function () {
+  const P = ParkingSet; this.ret = placePos('cristiano'); const D = StoryD();
+  Room.fade(() => {
+    P.show(true); this.on = true; const w = P.w.bind(P);
+    player.x = w(0, 9).x; player.z = w(0, 9).z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+    const mk = (x, z, look, h, name, lines) => { const q = npc(P.O.x + x, P.O.z + z, look); q.state = 'scripted'; q.getUp = function () { this.state = 'scripted'; }; q.h = h; q.hp = 99999; q.talk = { name, lines }; this.crew.push(q); return q; };
+    const raphGone = !Coherence.alive('raph'), ris = Coherence.alive('risotto');
+    if (Coherence.alive('paco')) mk(-1.7, -8.55, PACO_L, 0.35, 'paco', raphGone ? ['Raph aurait adoré ce bordel. Il aurait mis la musique à fond.', 'Si t\'as besoin d\'un tuyau, demande à Paco. Comme d\'hab.', 'Jo dort plus beaucoup. Garde un œil sur lui.'] : ['Le Grand Boss ? Personne l\'a jamais vu en vrai. Paraît.', 'Si t\'as besoin d\'un tuyau, demande à Paco.', 'T\'as vu la tête des Kings quand ils ont appris pour la Clé ? Hahaha.']);
+    mk(-0.2, -8.6, JO_LOOK, 0, 'josephy', raphGone ? ['…Il venait toujours se garer là. Juste là.', 'Pink. Je la retrouverai. Un jour.', '… Merci d\'être resté, le zig.'] : ['Tu reviens déjà ? T\'as rien de mieux à faire, le zig ?', 'Touche pas à mon écharpe.', '… Content de te voir. Dis-le à personne.']);
+    if (!raphGone) mk(1.3, -8.55, RAPH_L, -0.35, 'raph', ['Le zig ! Bien ou bien ?', 'Mon frère t\'aime bien, tu sais. Il le dira jamais.', 'Big Boss de la ville… Hahaha, j\'adore.']);
+    if (Coherence.alive('thor')) mk(-3.4, -6.2, THOR_L, 0.6, 'thor', ['Une bière ? Ah non, j\'ai tout bu.', 'Je suis en retard ? Non… cette fois je suis en avance.', 'Il fait froid ici, non ? Ah, c\'est que moi.']);
+    if (ris) mk(3.4, -6.4, RISOTTO_LOOK, -0.6, 'risotto', ['…', 'Je préfère les toits.', 'Hill Tim, c\'est fini. Le reste… on verra.']);
+    notify('🅿 Le parking de la bande. Approche-toi de quelqu\'un et appuie sur E pour discuter.', '#ffd36b');
+  });
+};
+Object.assign(window.__game, { Fronts, Coherence, risDoor });
+// ==== 45_tower.js ====
+// =====================================================================
+//  LA TOUR DE KAIMAXUS — la révélation et le final
+//  ph 42 : Risotto est avec vous → SMS de Paco : « au parking de la bande »             → ph 43
+//  ph 43 : 🎬 au parking : Paco appelle Guido « On l'a retrouvé ! »… Guido est pris      → ph 44
+//  ph 44 : la tour (centre-ville) : 🎮 le hall plein de gardes → 🎬 le bras droit, l'ascenseur → ph 45
+//  ph 45 : 🎬 le bureau : le fauteuil se retourne. Guido. Les chaînes, le discours, les flashbacks,
+//          Risotto scie sa chaîne                                                          → ph 46
+//  ph 46 : 🎮 les escaliers (gardes DX puis policiers), étage par étage                    → ph 47
+//  ph 47 : 🎬 « Well well well. » Paco meurt. 🎮 Guido, le boss final (checkpoint ici)     → ph 50
+// =====================================================================
+const TowD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const towNm = () => (typeof Account !== 'undefined' && Account.name) || 'petit';
+
+// ---------- le hall du rez-de-chaussée ----------
+const Lobby = risSet({ x: 70000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const marble = M('#ffffff', 0.25, 0.1, { map: canvasTex(256, 256, (g, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#d9d4cc' : '#1c1c1e'; g.fillRect(i * 64, j * 64, 64, 64); } g.strokeStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 30; k++) { g.beginPath(); g.moveTo(Math.random() * w, Math.random() * h); g.lineTo(Math.random() * w, Math.random() * h); g.stroke(); } }) });
+  rep(marble, 8, 6); const f = add(new THREE.PlaneGeometry(30, 22), marble, 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#2a2c30', 0.6, 0.2); add(new THREE.BoxGeometry(30, 6, 0.3), wl, 0, 3, -11); add(new THREE.BoxGeometry(0.3, 6, 22), wl, -15, 3, 0); add(new THREE.BoxGeometry(0.3, 6, 22), wl, 15, 3, 0); add(new THREE.BoxGeometry(30, 0.3, 22), M('#111214', 0.8), 0, 6.1, 0);
+  add(new THREE.BoxGeometry(30, 6, 0.15), M('#0e1a22', 0.05, 0.5, { transparent: true, opacity: 0.55, emissive: '#1a2a40', emissiveIntensity: 0.4 }), 0, 3, 11);
+  for (const x of [-8, 8]) for (const z of [-4, 4]) add(new THREE.BoxGeometry(1, 6, 1), M('#141518', 0.3, 0.6), x, 3, z);
+  add(new THREE.BoxGeometry(7, 1.15, 1.3), M('#0d0d0f', 0.2, 0.6), 0, 0.58, 1.5); add(new THREE.BoxGeometry(7.2, 0.06, 1.4), M('#c9a227', 0.25, 0.9), 0, 1.18, 1.5);
+  const K = add(new THREE.PlaneGeometry(3.4, 3.4), text('K', { color: '#ff2d55', glow: '#ff2d55', size: 220, w: 256, h: 256 }), 0, 3.8, -10.83); K.castShadow = false;
+  add(new THREE.PlaneGeometry(6, 0.8), text('KAIMAXUS', { color: '#ffffff', size: 80, w: 768, h: 120 }), 0, 1.9, -10.83).castShadow = false;
+  // deux ascenseurs (portes qui coulissent) + l'escalier
+  this.elv = [];
+  for (const x of [-5, 5]) {
+    add(new THREE.BoxGeometry(2.6, 3.2, 0.1), M('#0a0a0a', 0.4, 0.6), x, 1.6, -10.82); const ind = add(new THREE.PlaneGeometry(0.9, 0.3), text('▲ 66', { color: '#ff2d55', bg: '#050505', size: 70, w: 256, h: 80 }), x, 3.45, -10.8); ind.castShadow = false;
+    const lm = M('#9aa3ab', 0.2, 0.9), l = add(new THREE.BoxGeometry(1.1, 3.0, 0.08), lm, x - 0.55, 1.5, -10.74), r = add(new THREE.BoxGeometry(1.1, 3.0, 0.08), lm, x + 0.55, 1.5, -10.74);
+    this.elv.push({ x, l, r, k: 0 });
+  }
+  add(new THREE.BoxGeometry(1.6, 2.6, 0.1), M('#3a3f44', 0.5, 0.5), 13, 1.3, -10.82); add(new THREE.PlaneGeometry(2, 0.5), text('ESCALIER', { color: '#ffffff', bg: '#16651f', size: 60, w: 384, h: 96 }), 13, 2.9, -10.8).castShadow = false;
+  for (const [a, b, c, d] of [[-15, -11, 15, -11], [-15, 11, 15, 11], [-15, -11, -15, 11], [15, -11, 15, 11], [-3.5, 0.85, 3.5, 0.85], [-3.5, 2.15, 3.5, 2.15]]) wall(a, b, c, d);
+  for (const x of [-8, 8]) for (const z of [-4, 4]) wall(x - 0.5, z, x + 0.5, z);
+  L(0xffe6c8, 0, 5.5, 0, 22, 26); L(0xffe6c8, -9, 5.5, -6, 12, 16); L(0xffe6c8, 9, 5.5, -6, 12, 16); L(0xff2d55, 0, 4, -9.5, 6, 8);
+});
+Lobby.door = function (i, k) { const E = this.elv && this.elv[i]; if (!E) return; E.k = k; E.l.position.x = E.x - 0.55 - k * 1.05; E.r.position.x = E.x + 0.55 + k * 1.05; };
+
+// ---------- la cabine d'ascenseur (avec l'afficheur d'étage) ----------
+const Cab = risSet({ x: 70000, z: 90 }, function ({ M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(4, 3.6), M('#1b1b1d', 0.4, 0.3), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const st = M('#8e969d', 0.25, 0.9); add(new THREE.BoxGeometry(4, 3, 0.1), st, 0, 1.5, -1.8); add(new THREE.BoxGeometry(0.1, 3, 3.6), st, -2, 1.5, 0); add(new THREE.BoxGeometry(0.1, 3, 3.6), st, 2, 1.5, 0); add(new THREE.BoxGeometry(4, 3, 0.1), M('#6d757c', 0.25, 0.9), 0, 1.5, 1.8); add(new THREE.BoxGeometry(4, 0.1, 3.6), M('#dcdcdc', 0.5, 0.2, { emissive: '#ffffff', emissiveIntensity: 0.4 }), 0, 3.0, 0);
+  add(new THREE.BoxGeometry(3.8, 1.2, 0.02), M('#ffffff', 0.05, 0.9), 0, 1.6, -1.74);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; this.cv = cv; this.ftex = new THREE.CanvasTexture(cv); this.ftex.colorSpace = THREE.SRGBColorSpace;
+  const disp = add(new THREE.PlaneGeometry(0.7, 0.26), new THREE.MeshBasicMaterial({ map: this.ftex, toneMapped: false }), 0, 2.6, 1.74, Math.PI); disp.castShadow = false;
+  add(new THREE.BoxGeometry(0.35, 0.8, 0.04), M('#2a2a2a', 0.4, 0.6), 1.5, 1.3, 1.73);
+  for (const [a, b, c, d] of [[-2, -1.8, 2, -1.8], [-2, 1.8, 2, 1.8], [-2, -1.8, -2, 1.8], [2, -1.8, 2, 1.8]]) wall(a, b, c, d);
+  L(0xfff4e0, 0, 2.7, 0, 9, 7);
+  this.floor(1);
+});
+Cab.floor = function (n) { const g = this.cv && this.cv.getContext('2d'); if (!g) return; g.fillStyle = '#050505'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#ff2d55'; g.font = '900 64px monospace'; g.textAlign = 'center'; g.fillText('▲ ' + n, 128, 72); this.ftex.needsUpdate = true; };
+
+// ---------- un palier d'escalier (on en traverse plusieurs) ----------
+const Stairs = risSet({ x: 72000, z: 0 }, function ({ M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(16, 10), M('#6b6b68', 0.95), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const cw = M('#9a9a94', 0.95); add(new THREE.BoxGeometry(16, 3.6, 0.3), cw, 0, 1.8, -5); add(new THREE.BoxGeometry(16, 3.6, 0.3), cw, 0, 1.8, 5); add(new THREE.BoxGeometry(0.3, 3.6, 10), cw, -8, 1.8, 0); add(new THREE.BoxGeometry(0.3, 3.6, 10), cw, 8, 1.8, 0); add(new THREE.BoxGeometry(16, 0.3, 10), M('#4a4a48', 0.9), 0, 3.75, 0);
+  // les marches qui montent (d'où on arrive)
+  for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(2.4, 0.22 * (i + 1), 0.4), M('#7d7d78', 0.9), -6.6, 0.11 * (i + 1), 3.6 - i * 0.42);
+  add(new THREE.BoxGeometry(0.06, 0.06, 4), M('#c9a227', 0.4, 0.7), -5.3, 1.2, 2); for (const z of [0.2, 2, 3.8]) add(new THREE.BoxGeometry(0.05, 1.1, 0.05), M('#c9a227', 0.4, 0.7), -5.3, 0.65, z);
+  // la porte de sortie vers l'étage du dessous
+  add(new THREE.BoxGeometry(0.1, 2.5, 1.5), M('#3a5a3a', 0.5, 0.4), 7.82, 1.25, 0); add(new THREE.PlaneGeometry(1.4, 0.5), text('↓ SORTIE', { color: '#ffffff', bg: '#16651f', size: 56, w: 384, h: 96 }), 7.8, 2.85, 0, -Math.PI / 2).castShadow = false;
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; this.cv = cv; this.ntex = new THREE.CanvasTexture(cv); this.ntex.colorSpace = THREE.SRGBColorSpace;
+  add(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: this.ntex, transparent: true }), 0, 2, -4.83).castShadow = false;
+  for (const [a, b, c, d] of [[-8, -5, 8, -5], [-8, 5, 8, 5], [-8, -5, -8, 5], [8, -5, 8, 5], [-7.8, 2.2, -5.4, 2.2]]) wall(a, b, c, d);
+  this.lamp = L(0xfff0d0, 0, 3.4, 0, 14, 14); L(0x40ff60, 7.5, 2.8, 0, 3, 4);
+});
+Stairs.num = function (n, cop) { const g = this.cv && this.cv.getContext('2d'); if (!g) return; g.clearRect(0, 0, 512, 256); g.fillStyle = cop ? '#2a6dd8' : '#c0392b'; g.font = '900 200px system-ui'; g.textAlign = 'center'; g.fillText(String(n), 256, 210); this.ntex.needsUpdate = true; };
+
+// ---------- petits outils ----------
+const Tw = {
+  S: null, retry: null,
+  guard(x, z, cop) {
+    const q = new Ped(x, z, { kind: 'gang', state: 'scripted', look: cop ? Object.assign({ female: false }, COP_LOOK) : Object.assign({ female: false }, DXM_LOOK()) });
+    q.keep = true; q.hp = q.hp0 = cop ? 80 : 75; q.dmgK = cop ? 0.65 : 0.6; q.noKill = true; q.t = 0; q.go = false;
+    q.getUp = function () { this.state = this.vBeaten ? 'knocked' : (this.go ? 'fight' : 'scripted'); this.t = 0; };
+    if (!cop) try { RedSuit.apply(q); } catch (e) { }
+    return q;
+  },
+  // un allié qui cogne le costard le plus proche
+  ally(q, foes, dt, dmg = [10, 15], spd = 5.2) {
+    if (!q || q.removed || q.state === 'knocked') return; const act = foes.filter(g => !g.removed && !g.vBeaten && g.go);
+    if (!act.length) { q.vx = q.vz = 0; return; }
+    const tgt = act.slice().sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0];
+    const d = q.moveTo(tgt.x, tgt.z, spd, dt); q._cd = (q._cd || 0) - dt;
+    if (d < 1.15) { q.vx = q.vz = 0; face(q, tgt.x, tgt.z); if (q._cd <= 0) { q._cd = rnd(0.7, 1.05); q.punch = 0.001; q.punchSide = q.punchSide ? 0 : 1; tgt.damage(rnd(dmg[0], dmg[1]), q.x, q.z, 'punch', false); Audio.play('punch', 0.5); } }
+    MuchBoss.unstick(q, 14, dt, 2, 6);
+  },
+  // les costards : K.O. sous 30 %, et on les garde en mode baston
+  foes(list) { let up = 0; for (const g of list) { if (g.removed || g.vBeaten) continue; if (g.dead || g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.fightTgt = null; if (!g.dead) { g.state = 'knocked'; g.knockT = 9999; } continue; } up++; if (!g.go) { g.state = 'scripted'; continue; } if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; } return up; },
+  place(q, x, z, h) { q.x = x; q.z = z; q.vx = q.vz = 0; if (h != null) q.h = h; },
+  // une chaîne au sol, d'un perso agenouillé jusqu'à un anneau
+  chain(q, O) {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.35, metalness: 0.9 }); const bx = q.x - Math.sin(q.h) * 0.25, bz = q.z - Math.cos(q.h) * 0.25, ex = q.x - Math.sin(q.h) * 1.1, ez = q.z - Math.cos(q.h) * 1.1;
+    for (let i = 0; i <= 9; i++) { const k = i / 9, l = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), m); l.position.set(bx + (ex - bx) * k, GROUND_Y + 0.6 * (1 - k) + 0.05 + Math.sin(k * Math.PI) * -0.1 + 0.05, bz + (ez - bz) * k); l.rotation.set(i % 2 ? Math.PI / 2 : 0, q.h, 0); g.add(l); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 8, 14), m); ring.rotation.x = Math.PI / 2; ring.position.set(ex, GROUND_Y + 0.03, ez); g.add(ring);
+    scene.add(g); return g;
+  },
+  sepia(on) { document.body.style.filter = on ? 'sepia(.85) contrast(1.1) brightness(.9)' : ''; },
+  rm(list) { for (const q of list) if (q && !q.removed) q.remove(); },
+};
+
+// =====================================================================
+//  1. AU PARKING : « ON L'A RETROUVÉ ! »
+// =====================================================================
+const TowCall = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.paco, S.jo, S.ris]); if (ParkingSet.root && ParkingSet.root.visible) ParkingSet.show(false); this.S = null; },
+  out() { const r = placePos('cristiano'); ParkingSet.show(false); G.set = false; player.x = r.x; player.z = r.z; player.y = GROUND_Y; player.h = 0; player.vx = player.vz = 0; Cam.init = false; },
+  def() {
+    const S = this.S = {}, L = SAY, P = ParkingSet, O = P.O, w = (x, z) => ({ x: O.x + x, z: O.z + z });
+    const setup = () => { P.show(true); const p = w(0, -2.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; player.h = Math.PI; Cam.init = false; const a = w(0, -5.6), b = w(-1.7, -5.0), c = w(1.9, -6.0); S.paco = c3npc(a.x, a.z, PACO_L, 0); S.jo = c3npc(b.x, b.z, JO_LOOK, 0.4); S.ris = c3npc(c.x, c.z, RISOTTO_LOOK, -0.5); face(S.paco, player.x, player.z); face(S.jo, player.x, player.z); };
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    return {
+      title: 'On l\'a retrouvé', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [3.5, 2.6, 0.5], [3.2, 2.5, 0.2], [0, 1.2, -5.6]), min: 3, act: () => Room.fade(setup), lines: [L('', '<i>Le parking de la bande. Paco n\'arrive pas à tenir en place.</i>', { dur: 3 })] },
+          { shot: () => on(S.paco, { side: 0.35 }), min: 1, lines: [L('paco', 'Il est là ! Le VRAI Risotto ! Dans NOTRE parking !'), L('paco', 'Faut que Guido voie ça. J\'l\'appelle.')] },
+          { shot: () => C3.on(S.ris, { d: 2, side: -0.4, h: 1.7, lh: 1.6 }), min: 1, lines: [L('', '<i>Risotto, adossé au mur, ne dit rien.</i>', { dur: 2.4 })] },
+          { shot: () => on(S.paco, { side: -0.3, d: 1.3 }), min: 1, lines: [L('paco', 'Guido ! GUIDO ! On l\'a retrouvé !! Risotto ! Il est avec nous !', { dur: 3 })] },
+          { shot: () => on(S.paco, { side: 0.25, d: 1.2, push: 0.1 }), min: 1, lines: [L('enzo', '<i>(au téléphone)</i> …Paco.', { dur: 2.2 }), L('enzo', '<i>(au téléphone)</i> Écoute-moi bien. Ils m\'ont eu.', { dur: 2.6 })] },
+          { shot: () => on(S.paco, { side: -0.25, d: 1.2, push: 0.1 }), min: 1, act: () => Aura.drone(6), lines: [L('enzo', '<i>(au téléphone)</i> Kaimaxus. Lui et sa troupe. Je suis dans sa tour, au centre-ville…', { dur: 3.4 }), L('enzo', '<i>(au téléphone)</i> Venez me chercher. Vite—', { dur: 2.2 }), L('', '<i>Bip. Bip. Bip.</i>', { dur: 2 })] },
+          { shot: () => C3.two(S.paco, S.jo, { d: 2.8, h: 1.5, lh: 1.3 }), min: 1, lines: [L('paco', '…Guido ?! GUIDO !'), L('josephy', 'C\'est un piège.')] },
+          { shot: () => C3.on(S.ris, { d: 1.6, side: 0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Évidemment que c\'est un piège.')] },
+          { shot: () => on(S.paco, { side: 0.35 }), min: 1, lines: [L('paco', 'Je m\'en fous. C\'est Guido. Il nous a jamais lâchés, nous.')] },
+          { shot: () => C3.on(player, { d: 1.7, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'On y va. Tous les quatre.')] },
+          { shot: () => C3.at(O, [0, 1.0, -0.5], [0, 1.2, -0.9], [0, 1.5, -6]), min: 2.4, act: () => { for (const q of [S.paco, S.jo, S.ris]) face(q, player.x, player.z); }, lines: [L('', '<i>Quatre. Contre toute une tour.</i>', { dur: 2.4 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 44; persist(); Room.fade(() => { this.clear(); this.out(); }); setTimeout(() => HUD.big('LA TOUR DE KAIMAXUS', 'Centre-ville · vous êtes quatre', 4.5, '#ff2d55'), 1600); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); this.out(); },
+    };
+  },
+};
+
+// =====================================================================
+//  2. LE HALL : les gardes, puis le bras droit et l'ascenseur
+// =====================================================================
+const TowHall = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.paco, S.jo, S.ris, S.bd, ...(S.dx || []), ...(S.guns || [])]); if (Lobby.on) Lobby.show(false); if (Cab.on) Cab.show(false); this.S = null; },
+  out() { Lobby.show(false); Cab.show(false); Fronts.out('tower'); },
+  def() {
+    const S = this.S = { dx: [], guns: [] }, L = SAY, O = Lobby.O, w = Lobby.w.bind(Lobby);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
+    const setup = () => {
+      Lobby.show(true); Lobby.door(0, 0); Lobby.door(1, 0); timeOfDay = 22.5; const p = w(0, 8.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      const a = w(-1.6, 9.2), b = w(1.6, 9.2), c = w(3.0, 9.8); S.paco = c3npc(a.x, a.z, PACO_L, Math.PI); S.jo = c3npc(b.x, b.z, JO_LOOK, Math.PI); S.ris = c3npc(c.x, c.z, RISOTTO_LOOK, Math.PI);
+      for (const [x, z] of [[-6, -2], [-2.5, -2.5], [2.5, -2.5], [6, -2], [-10, -6], [-5, -7], [5, -7], [10, -6]]) { const p2 = w(x, z); const q = Tw.guard(p2.x, p2.z); face(q, player.x, player.z); S.dx.push(q); }
+    };
+    return {
+      title: 'La tour de Kaimaxus', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [9, 4.4, 9.5], [8.4, 4.0, 9.0], [0, 1.4, -4]), min: 3.2, act: () => Room.fade(setup), lines: [L('', '<i>La tour de Kaimaxus. Le hall, en marbre noir et blanc. Silencieux.</i>', { dur: 3.2 })] },
+          { shot: () => C3.at(O, [0, 1.6, -9.6], [0, 1.6, -9.2], [0, 1.5, 6]), min: 2.6, act: () => { for (const q of S.dx) face(q, player.x, player.z); }, lines: [L('', '<i>Trop silencieux. Huit costards rouges se retournent.</i>', { dur: 2.6 })] },
+          { shot: () => on(S.paco, { side: 0.35 }), min: 1, lines: [L('paco', 'Où est Guido ?! OÙ EST GUIDO ?!')] },
+          { shot: () => C3.on(S.ris, { d: 1.7, side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Ils ne vont pas répondre.', { dur: 2.2 })] },
+        ] },
+        { type: 'towhall' },
+        { type: 'c3cine', beats: () => this.trapBeats() },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 45; persist(); this.clear(); Cab.show(true); setTimeout(() => Missions.start(TowOffice.def()), 60); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); this.out(); },
+    };
+  },
+  trapBeats() {
+    const S = this.S, L = SAY, O = Lobby.O, w = Lobby.w.bind(Lobby), CO = Cab.O;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
+    const cab = (from, look, extra) => C3.at(CO, from, [from[0] - 0.08, from[1], from[2] - 0.08], look, extra);
+    return [
+      { shot: () => C3.at(O, [3, 2.2, 4], [2.6, 2.1, 3.4], [5, 1.6, -10.6]), min: 2.4, act: () => { Audio.play('blip', 0.9); S.ele = 0; }, tick: (dt) => { S.ele = Math.min(1, S.ele + dt * 0.8); Lobby.door(1, S.ele); Lobby.door(0, S.ele); }, lines: [L('', '<i>DING. Les deux ascenseurs s\'ouvrent.</i>', { dur: 2.4 })] },
+      { shot: () => C3.at(O, [5.6, 1.7, -6.4], [5.5, 1.7, -6.6], [5, 1.6, -9.5]), min: 1.6, act: () => {
+          const b = w(5, -9.6); S.bd = c3npc(b.x, b.z, BRASD_LOOK, 0); S.bd.moveT = w(4.6, -6.2);
+          for (const [x, z] of [[-5.6, -9.8], [-4.4, -9.8], [-5, -8.8], [4, -9.6], [6, -9.6], [12.4, -9.8], [13.6, -9.4], [-12, -8], [-12.6, -6], [12.6, -6]]) { const p = w(x, z); const q = Tw.guard(p.x, p.z); q.go = false; q.state = 'scripted'; face(q, player.x, player.z); try { const gm = propIn(q, 'gun'); if (gm) S.guns.push(gm); } catch (e) { } S.dx.push(q); }
+          Lobby.door(0, 1); Lobby.door(1, 1);
+        }, tick: (dt) => { const q = S.bd; if (q && q.moveT && q.moveTo(q.moveT.x, q.moveT.z, 1.3, dt) < 0.2) { q.vx = q.vz = 0; q.moveT = null; face(q, player.x, player.z); } }, lines: [L('', '<i>Il en sort de partout. Des ascenseurs, de l\'escalier. Des flingues.</i>', { dur: 2.8 })] },
+      { shot: () => on(S.bd, { side: 0.35, d: 2 }), min: 1, act: () => { const q = S.bd; q.moveT = null; const p = w(4.6, -6.2); q.x = p.x; q.z = p.z; face(q, player.x, player.z); for (const g of S.dx) if (!g.vBeaten) { g.go = false; g.state = 'scripted'; face(g, player.x, player.z); } save.story.known = save.story.known || {}; save.story.known.brasD = true; }, lines: [L('brasD', 'Ça suffit.', { dur: 2 }), L('brasD', 'Vous êtes chez lui, ici. Et il veut vous voir.')] },
+      { shot: () => C3.two(player, S.paco, { d: 3, h: 1.6, lh: 1.4 }), min: 1, act: () => { for (const q of [S.paco, S.jo, S.ris]) { q.vx = q.vz = 0; face(q, S.bd.x, S.bd.z); } }, lines: [L('paco', 'Il est où, Guido ?!'), L('brasD', 'Là-haut. Il vous attend.')] },
+      { shot: () => C3.on(S.ris, { d: 1.8, side: 0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', '…On monte.', { dur: 2.2 }), L('josephy', 'T\'es sérieux ?!'), L('risotto', 'Vingt flingues. Oui.', { dur: 2.2 })] },
+      // dans la cabine
+      { shot: () => cab([1.55, 2.5, 1.4], [-0.6, 1.3, -0.9]), min: 3, act: () => Room.fade(() => {
+          Lobby.show(false); Cab.show(true); Cab.floor(1); Tw.rm(S.dx); S.dx = []; S.guns = [];
+          const P = (q, x, z, h) => { const p = Cab.w(x, z); Tw.place(q, p.x, p.z, h); if (q !== player) q.pin = { x: p.x, z: p.z }; };
+          P(player, -0.3, -1.0, 0); player.y = GROUND_Y; Cam.init = false; P(S.paco, -1.3, -0.5, 0.2); P(S.jo, 0.6, -1.15, -0.1); P(S.ris, 1.4, -0.4, -0.4); P(S.bd, 0.2, 1.1, Math.PI); S.fl = 1;
+        }), tick: (dt) => { S.fl = Math.min(66, (S.fl || 1) + dt * 3.2); Cab.floor(Math.floor(S.fl)); }, lines: [L('', '<i>L\'ascenseur monte. Personne ne parle.</i>', { dur: 3 })] },
+      { shot: () => cab([-1.6, 1.75, 1.3], [0.2, 1.6, -0.2]), min: 2.6, tick: (dt) => { S.fl = Math.min(66, S.fl + dt * 4); Cab.floor(Math.floor(S.fl)); }, lines: [L('', '<i>Jo fixe le dos du bras droit. Les poings serrés.</i>', { dur: 2.6 })] },
+      { shot: () => cab([0.9, 1.7, 0.3], [1.4, 1.65, -0.4]), min: 2.4, tick: (dt) => { S.fl = Math.min(66, S.fl + dt * 6); Cab.floor(Math.floor(S.fl)); }, lines: [L('', '<i>Risotto a les yeux fermés. Il compte les étages.</i>', { dur: 2.4 })] },
+      { shot: () => cab([1.5, 2.2, -1.4], [0.2, 2.4, 1.7]), min: 2.4, tick: (dt) => { S.fl = Math.min(66, S.fl + dt * 12); Cab.floor(Math.floor(S.fl)); }, lines: [L('', '<i>…64. 65. 66.</i>', { dur: 2.2 })] },
+      { shot: () => cab([1.5, 2.2, -1.4], [0.2, 1.7, 1.2]), min: 1.4, act: () => { Cab.floor(66); Audio.play('blip', 0.9); }, lines: [L('brasD', 'Dernier étage.', { dur: 2 })] },
+    ];
+  },
+};
+STEPS.towhall = {
+  start() { const S = TowHall.S; S.wT = 0; S.dx.forEach((q, i) => { if (i < 4) { q.go = true; q.state = 'fight'; q.t = 0; } }); S.dx[1] && (S.dx[1].fightTgt = S.jo); S.dx[2] && (S.dx[2].fightTgt = S.paco); HUD.big('LE HALL', 'Paco, Jo et Risotto se battent avec toi', 2.6, '#ff2d55'); },
+  update(s, c, dt = 1 / 60) {
+    const S = TowHall.S; if (!S) return true; if (Cine.on) return false; S.wT += dt;
+    const up = Tw.foes(S.dx), first = S.dx.slice(0, 4);
+    if (!S.w2 && (first.every(g => g.vBeaten || g.removed) || S.wT > 45)) { S.w2 = true; S.dx.forEach((q, i) => { if (i >= 4) { q.go = true; q.state = 'fight'; q.t = 0; } }); S.dx[5] && (S.dx[5].fightTgt = S.ris); HUD.big('LA SUITE', 'Quatre de plus', 2, '#ff2d55'); }
+    Tw.ally(S.paco, S.dx, dt, [9, 13]); Tw.ally(S.jo, S.dx, dt, [10, 15]); Tw.ally(S.ris, S.dx, dt, [16, 22], 6);
+    for (const g of S.dx) if (g.go && !g.vBeaten) MuchBoss.unstick(g, 14, dt, 5, 10);
+    Missions.objective('Le hall : mets les costards rouges K.O. (' + up + ' debout)'); return up === 0;
+  },
+};
+
+// =====================================================================
+//  3. LE BUREAU : LA RÉVÉLATION
+// =====================================================================
+const TowOffice = {
+  S: null,
+  clear() {
+    const S = this.S || {}; Tw.sepia(false); Tw.rm([S.paco, S.jo, S.ris, S.bd, S.guido, ...(S.gd || []), ...(S.fb || [])]);
+    for (const o of [...(S.chains || []), S.knife, S.light]) if (o && o.parent) o.parent.remove(o);
+    for (const o of S.props || []) if (o && o.parent) o.parent.remove(o);
+    try { BossSet.chair.rotation.y = 0.6; } catch (e) { } if (BossSet.root && BossSet.root.visible) BossSet.show(false); if (PrisonSet.cur) PrisonSet.show(null); if (ParkingSet.root && ParkingSet.root.visible) ParkingSet.show(false); if (Cab.on) Cab.show(false);
+    player.model.root.visible = true; player.lock = false; this.S = null;
+  },
+  out() { this.clear(); G.set = false; Fronts.out('tower'); },
+  def() {
+    const S = this.S = { fb: [], props: [], chains: [], gd: [] };
+    return {
+      title: 'Le dernier étage', kind: 'story', lock: true, noCrime: true, silent: true, steps: [{ type: 'c3cine', beats: () => this.beats() }],
+      onComplete: () => { const D = Ch2.D; D.ph = 46; persist(); this.clear(); Stairs.show(true); setTimeout(() => Missions.start(TowStairs.def()), 60); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.out(); },
+    };
+  },
+  beats() {
+    const S = this.S, L = SAY, B = BossSet, O = B.O, w = B.w.bind(B), nm = towNm();
+    const A = (from, look, x) => C3.at(O, from, [from[0] * 0.98, from[1], from[2] * 0.98 + 0.05], look, x);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
+    const pres = () => [S.paco, S.jo, S.ris, S.bd, S.guido, ...S.gd];
+    const vis = (on) => { for (const q of pres()) if (q && q.model) q.model.root.visible = on; player.model.root.visible = on; for (const c of S.chains) c.visible = on; if (S.knife) S.knife.visible = on; };
+    const G1 = () => { G.set = true; try { ocean.visible = false; } catch (e) { } };
+    const fbClear = () => { Tw.rm(S.fb); S.fb = []; for (const o of S.props) if (o.parent) o.parent.remove(o); S.props = []; };
+    const fb = (x, z, look, h) => { const q = c3npc(x, z, look, h || 0); S.fb.push(q); return q; };
+    const prop = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); B.root.add(m); S.props.push(m); return m; };
+    const seat = (q, rot) => { const c = w(0, 2.6); q.x = c.x; q.z = c.z; q.pin = { x: c.x, z: c.z }; q.sitG = true; q.yOff = 0.18; q.h = rot + Math.PI; };
+    const present = () => { PrisonSet.cur && PrisonSet.show(null); ParkingSet.root && ParkingSet.root.visible && ParkingSet.show(false); fbClear(); B.show(true); G1(); B.chair.rotation.y = 0; if (S.guido) { S.guido.h = Math.PI; } vis(true); Tw.sepia(false); timeOfDay = 23; };
+    const knifeShot = (txt) => ({ shot: () => { const R = S.ris; return { from: [R.x + 0.5, 1.15, R.z - 1.75], to: [R.x + 0.45, 1.12, R.z - 1.65], look: [R.x, 0.95, R.z], dur: 99 }; }, min: 2.8, act: () => present(), tick: (dt, t) => { const R = S.ris, k = S.knife; if (!k) return; k.position.set(R.x - 0.12 + Math.sin(t * 14) * 0.06, GROUND_Y + 0.95, R.z - 0.26); }, lines: [L('', txt, { dur: 2.8 })] });
+    const setup = () => {
+      if (Cab.on) Cab.show(false); B.show(true); G1(); timeOfDay = 23; B.doorPiv.rotation.y = -1.3; B.chair.rotation.y = Math.PI;
+      S.light = new THREE.PointLight(0xffe2c0, 9, 16, 1.6); S.light.position.set(O.x, GROUND_Y + 4, O.z); scene.add(S.light);
+      const p = w(-0.4, -3); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = 0; player.vx = player.vz = 0; player.lock = true; Cam.init = false;
+      const mk = (x, z, look, h) => { const a = w(x, z); return c3npc(a.x, a.z, look, h); };
+      S.paco = mk(-1.6, -3.2, PACO_L, 0); S.jo = mk(0.8, -3.2, JO_LOOK, 0); S.ris = mk(2.0, -3.4, RISOTTO_LOOK, 0); S.bd = mk(-0.4, -5.4, BRASD_LOOK, 0);
+      for (const x of [-1.6, 1.6]) { const q = mk(x, -6.0, DXM_LOOK(), 0); try { RedSuit.apply(q); propIn(q, 'gun'); } catch (e) { } S.gd.push(q); }
+      S.guido = mk(0, 2.6, ENZO_LOOK, 0); seat(S.guido, Math.PI); if (S.guido.model) S.guido.model.root.traverse(o => { o.frustumCulled = false; });
+      const k = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.2, metalness: 1 })); k.visible = false; scene.add(k); S.knife = k;
+    };
+    return [
+      { shot: () => A([0.9, 1.9, -5.2], [0, 1.3, 2.6]), min: 3.6, act: () => Room.fade(setup), lines: [L('', '<i>Le 66e étage. Le bureau de Kaimaxus.</i>', { dur: 2.6 }), L('', '<i>Un fauteuil, de dos. Face à la ville.</i>', { dur: 2.6 })] },
+      { shot: () => on(S.paco, { side: 0.35, d: 1.6 }), min: 1, act: () => { S.knife.visible = false; }, lines: [L('paco', 'RENDEZ-NOUS GUIDO !', { dur: 2.4 })] },
+      { shot: () => A([0.6, 1.5, 0.4], [0, 1.35, 2.6]), min: 1, lines: [L('kaimax', 'Du calme, Paco.', { dur: 2.6 })] },
+      { shot: () => on(S.paco, { side: -0.3, d: 1.3, push: 0.1 }), min: 1, lines: [L('paco', '…Hein ?', { dur: 1.6 }), L('paco', 'Cette voix…', { dur: 2 })] },
+      { shot: () => A([0.35, 1.4, -0.4], [0, 1.2, 2.6]), min: 3.4, act: () => { S.turn = 0; Aura.drone(6); }, tick: (dt) => { S.turn = Math.min(1, S.turn + dt / 2.8); const k = S.turn * S.turn * (3 - 2 * S.turn), r = Math.PI * (1 - k); B.chair.rotation.y = r; S.guido.h = r + Math.PI; }, lines: [L('', '<i>Le fauteuil tourne. Lentement.</i>', { dur: 3.2 })] },
+      { shot: () => C3.on(S.guido, { d: 1.8, side: 0.2, h: 1.35, lh: 1.3, push: 0.15 }), min: 1, act: () => { B.chair.rotation.y = 0; S.guido.h = Math.PI; Aura.beat(4, 1); HUD.big('GUIDO', 'C\'est lui, Kaimaxus.', 3.4, '#ff2d55'); STORY.characters.kaimax.name = 'Guido'; }, lines: [L('enzo', 'Salut, les gars.', { dur: 2.8 })] },
+      { shot: () => on(S.paco, { side: 0.35, d: 1.5 }), min: 1, lines: [L('paco', 'Non… Non non non.'), L('paco', 'Guido. C\'est une blague. Dis-moi que c\'est une blague.')] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Depuis le début…', { think: true })] },
+      { shot: () => on(S.jo, { side: -0.3, d: 1.3, push: 0.12 }), min: 1, lines: [L('josephy', 'C\'est toi.', { dur: 1.8 }), L('josephy', 'C\'est toi qui as envoyé Pink.'), L('josephy', 'RAPH EST MORT À CAUSE DE TOI !!', { dur: 2.6 })] },
+      { shot: () => A([-3.2, 1.8, -1.6], [0.4, 1.2, 0]), min: 2.4, act: () => { S.charge = 0; }, tick: (dt) => { S.charge += dt; const j = S.jo; if (S.charge < 0.8) j.moveTo(w(0.3, 0.6).x, w(0.3, 0.6).z, 6, dt); else if (!S.stopped) { S.stopped = true; j.vx = j.vz = 0; const b = w(0.2, 0.2); S.bd.x = b.x - 0.6; S.bd.z = b.z - 0.4; face(S.bd, j.x, j.z); S.bd.punch = 0.001; Audio.play('punch', 1); Cam.shake = 0.4; j.knock(1.6, 0, -6); } }, lines: [L('', '<i>Jo se jette sur lui. Le bras droit l\'arrête net.</i>', { dur: 2.4 })] },
+      // les chaînes
+      { shot: () => A([2.4, 2.4, 0.6], [0.2, 0.9, -3.2]), min: 3.4, act: () => Room.fade(() => {
+          const P = (q, x, z) => { const p = w(x, z); Tw.place(q, p.x, p.z, 0); q.state = 'scripted'; q.knockT = 0; q.pin = { x: p.x, z: p.z }; };
+          P(S.paco, -1.6, -3.2); P(S.jo, 0.8, -3.2); P(S.ris, 2.0, -3.4); const pp = w(-0.4, -3); player.x = pp.x; player.z = pp.z; player.h = 0;
+          const b = w(-2.6, -1.8); S.bd.x = b.x; S.bd.z = b.z; face(S.bd, player.x, player.z);
+          for (const q of [S.paco, S.jo, S.ris, player]) S.chains.push(Tw.chain(q, O));
+        }), lines: [L('', '<i>Des chaînes. Aux poignets, rivées aux anneaux du sol.</i>', { dur: 3.2 }), L('', '<i>Tous les quatre.</i>', { dur: 1.8 })] },
+      { shot: () => C3.on(S.ris, { d: 1.7, side: -0.35, h: 1.7, lh: 1.65, push: 0.1 }), min: 3, lines: [L('', '<i>Risotto ne se débat même pas. Il regarde Guido. Calme. Comme s\'il savait déjà.</i>', { dur: 3.4 })] },
+      // le discours
+      { shot: () => A([1.4, 1.7, -1.2], [0, 1.3, 1.6]), min: 2.4, act: () => { const g = S.guido; g.pin = null; g.sitG = false; g.yOff = 0; const p = w(0, 1.4); g.x = p.x; g.z = p.z; g.moveT = w(0, 0.3); }, tick: (dt) => { const g = S.guido; if (g.moveT && g.moveTo(g.moveT.x, g.moveT.z, 1.1, dt) < 0.15) { g.vx = g.vz = 0; g.moveT = null; face(g, player.x, player.z); } }, lines: [L('enzo', 'Ahlala, ' + nm + '…', { dur: 2.6 })] },
+      { shot: () => C3.on(S.guido, { d: 1.8, side: 0.35, h: 1.65, lh: 1.6 }), min: 1, act: () => { const g = S.guido; g.moveT = null; const p = w(0, 0.3); g.x = p.x; g.z = p.z; face(g, player.x, player.z); }, lines: [L('enzo', 'La première fois que je t\'ai rencontré, tu m\'as donné la mallette.'), L('enzo', 'J\'étais à Kujota, ce jour-là.')] },
+      { shot: () => C3.on(S.guido, { d: 1.5, side: -0.3, h: 1.65, lh: 1.6, push: 0.1 }), min: 1, lines: [L('enzo', 'C\'était la mallette avec les plans pour brûler le QG des Vipers.'), L('enzo', 'En fait… c\'est toi qui avais sauvé le plan.', { dur: 3 })] },
+      { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.6, lh: 1.5, push: 0.1 }), min: 1, lines: [L('heros', '…La mallette.', { think: true })] },
+      { shot: () => C3.on(S.guido, { d: 1.8, side: 0.35, h: 1.65, lh: 1.6 }), min: 1, lines: [L('enzo', 'Tu veux comprendre ? Je vais tout te raconter. On a le temps.')] },
+      // FLASHBACK 1 : le jardin du Gouffre
+      { shot: () => { const Og = PrisonSet.O.garden; return { from: [Og.x - 5.6, GROUND_Y + 1.75, Og.z - 6.2], to: [Og.x - 5.4, GROUND_Y + 1.75, Og.z - 6.4], look: [Og.x + 0.3, GROUND_Y + 1.5, Og.z - 12.8], dur: 99 }; }, min: 3.2, act: () => Room.fade(() => {
+          vis(false); B.show(false); PrisonSet.show('garden'); G1(); timeOfDay = 23.8; Tw.sepia(true); const Og = PrisonSet.O.garden;
+          S.fbh = fb(Og.x - 4.4, Og.z - 7.4, HILL_LOOK, 0); S.fbg = fb(Og.x + 0.3, Og.z - 12.8, ENZO_LOOK, 0); face(S.fbh, S.fbg.x, S.fbg.z); face(S.fbg, S.fbh.x, S.fbh.z);
+        }), lines: [L('', '<i>FLASHBACK — Le jardin du Gouffre.</i>', { dur: 2.4 }), L('enzo', 'Hill Tim te tenait. Le fil, le jardin, tout.')] },
+      { shot: () => C3.on(S.fbh, { d: 1.6, side: 0.35, h: 1.7, lh: 1.6 }), min: 1, act: () => { S.back = w(0, 0); }, tick: (dt, t) => { const h = S.fbh, Og = PrisonSet.O.garden; if (t > 1.2) { h.moveTo(Og.x - 7.5, Og.z - 4, 1.0, dt); face(h, S.fbg.x, S.fbg.z); } }, lines: [L('enzo', 'Puis il m\'a vu. Moi.'), L('enzo', 'Et il a compris qu\'il devait lâcher.')] },
+      { shot: () => { const Og = PrisonSet.O.garden; return { from: [Og.x + 6, GROUND_Y + 5, Og.z - 2], to: [Og.x + 5.6, GROUND_Y + 4.8, Og.z - 2.4], look: [Og.x - 2, GROUND_Y + 1, Og.z - 9], dur: 99 }; }, min: 3.4, act: () => { for (let i = 0; i < 3; i++) setTimeout(() => Audio.play('horn', 0.15), i * 600); }, lines: [L('', '<i>Des sirènes. La police arrive. Pile à ce moment-là.</i>', { dur: 3 }), L('enzo', 'Le hasard, tu crois ?', { dur: 2.2 })] },
+      // FLASHBACK 2 : « j'appelle le boss »
+      { shot: () => { const Q = ParkingSet.O; return { from: [Q.x + 1.6, 1.7, Q.z - 3.6], to: [Q.x + 1.5, 1.7, Q.z - 3.8], look: [Q.x, 1.6, Q.z - 6], dur: 99 }; }, min: 3, act: () => Room.fade(() => { fbClear(); PrisonSet.show(null); ParkingSet.show(true); G1(); Tw.sepia(true); const Q = ParkingSet.O; S.fbg = fb(Q.x, Q.z - 6, ENZO_LOOK, 0); face(S.fbg, Q.x + 1.6, Q.z - 3.6); }), lines: [L('', '<i>FLASHBACK — Après le Gouffre.</i>', { dur: 2.2 }), L('enzo', '« Boss ? C\'est Guido. Mission accomplie. »', { dur: 2.8 })] },
+      { shot: () => A([0.7, 1.35, 0.5], [-0.2, 0.88, 1.55]), min: 3.4, act: () => Room.fade(() => { fbClear(); ParkingSet.show(false); B.show(true); G1(); vis(false); Tw.sepia(true); B.chair.rotation.y = 0.6;
+          const ph = prop(new THREE.BoxGeometry(0.09, 0.012, 0.17), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.5 }), -0.2, 0.88, 1.5); const sc = prop(new THREE.PlaneGeometry(0.075, 0.15), text('GUIDO', { color: '#ffffff', bg: '#1f8f3a', size: 60, w: 128, h: 256 }), -0.2, 0.888, 1.5); sc.rotation.x = -Math.PI / 2; S.phone = [ph, sc]; }),
+        tick: (dt, t) => { for (const m of S.phone || []) m.position.x = -0.2 + Math.sin(t * 60) * 0.004; if (Math.floor(t * 2) % 2 === 0 && Math.random() < dt * 4) Audio.play('blip', 0.15); }, lines: [L('', '<i>Ici. Sur ce bureau. Un téléphone qui vibre.</i>', { dur: 2.6 }), L('enzo', 'J\'appelais mon propre numéro.', { dur: 2.6 })] },
+      knifeShot('<i>Derrière le dos de Risotto, dans sa main gauche… un petit couteau. Il scie.</i>'),
+      // FLASHBACK 3 : le rapport du bras droit
+      { shot: () => A([-0.5, 1.7, -2.0], [0, 1.25, 2.6]), min: 3.2, act: () => Room.fade(() => { vis(false); Tw.sepia(true); B.chair.rotation.y = 0; const g = fb(0, 0, ENZO_LOOK, 0); seat(g, 0); const p = w(0, -1); S.fbb = fb(p.x, p.z, BRASD_LOOK, 0); timeOfDay = 1.5; }), lines: [L('', '<i>FLASHBACK — La nuit après le Gouffre. Ce bureau.</i>', { dur: 2.6 }), L('brasD', 'Boss. Guido a réussi sa mission. Il a libéré Morau.', { dur: 2.8 })] },
+      { shot: () => C3.on(S.fb[0], { d: 1.8, side: 0.3, h: 1.35, lh: 1.25 }), min: 1, lines: [L('enzo', 'Le fauteuil, ce soir-là… c\'était moi. Je me suis fait mon propre rapport.', { dur: 3.2 })] },
+      // FLASHBACK 4 : l'embuscade
+      { shot: () => { const Q = ParkingSet.O; return { from: [Q.x + 3.2, 2.2, Q.z - 1.5], to: [Q.x + 3.0, 2.1, Q.z - 1.8], look: [Q.x - 1, 1.2, Q.z - 6.4], dur: 99 }; }, min: 3.2, act: () => Room.fade(() => { fbClear(); B.show(false); ParkingSet.show(true); G1(); Tw.sepia(true); const Q = ParkingSet.O; S.fbm = fb(Q.x - 1, Q.z - 6.4, MORAU_LOOK, 0); const sh = fb(Q.x + 2.6, Q.z - 3.2, DXM_LOOK(), 0); try { RedSuit.apply(sh); propIn(sh, 'gun'); } catch (e) { } face(sh, S.fbm.x, S.fbm.z); face(S.fbm, sh.x, sh.z); setTimeout(() => { if (!S.fbm || S.fbm.removed) return; Audio.play('shot', 1); try { Particles.blood(S.fbm.x, GROUND_Y + 1.3, S.fbm.z); } catch (e) { } S.fbm.state = 'knocked'; S.fbm.knockT = 9999; }, 1500); }), lines: [L('', '<i>FLASHBACK — L\'embuscade au parking.</i>', { dur: 2.2 }), L('enzo', 'Tout était prévu. La cible, c\'était Morau. Il parlait trop.', { dur: 3 })] },
+      // FLASHBACK 5 : le message enregistré
+      { shot: () => A([0.9, 1.45, 0.4], [0, 0.9, 1.6]), min: 3.4, act: () => Room.fade(() => { fbClear(); ParkingSet.show(false); B.show(true); G1(); vis(false); Tw.sepia(true); B.chair.rotation.y = 0.6; const p = w(0.5, 0.7); const b2 = fb(p.x, p.z, BRASD_LOOK, 0); face(b2, w(0, 1.6).x, w(0, 1.6).z);
+          prop(new THREE.BoxGeometry(0.3, 0.1, 0.2), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5, metalness: 0.4 }), 0, 0.92, 1.55); for (const x of [-0.07, 0.07]) prop(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 12), new THREE.MeshStandardMaterial({ color: 0x888888 }), x, 0.98, 1.55); setTimeout(() => { if (b2.model) { b2.punch = 0.001; } Audio.play('blip', 0.6); }, 900); }), lines: [L('', '<i>FLASHBACK — Le soir du carnet. « Kaimaxus » appelle Guido.</i>', { dur: 2.8 }), L('enzo', 'Un message enregistré. Il a juste appuyé sur « play ».', { dur: 3 })] },
+      // FLASHBACK 6 : le loyer
+      { shot: () => A([0.8, 1.6, 0.2], [0, 0.95, 1.6]), min: 3.4, act: () => { fbClear(); const gm = new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.8 }); for (let i = 0; i < 9; i++) prop(new THREE.BoxGeometry(0.32, 0.1, 0.16), gm, -0.9 + (i % 3) * 0.36, 0.92 + Math.floor(i / 3) * 0.1, 1.55); }, lines: [L('', '<i>FLASHBACK — Le loyer.</i>', { dur: 1.8 }), L('enzo', 'Tout cet argent que vous avez réuni… il a payé les costards rouges.'), L('enzo', 'Vous avez financé le DX. Merci, les gars.')] },
+      knifeShot('<i>Le couteau. La chaîne. Encore un peu.</i>'),
+      { shot: () => C3.on(S.guido, { d: 1.8, side: 0.35, h: 1.65, lh: 1.6 }), min: 1, act: () => { const g = S.guido, p = w(0, 0.3); g.pin = null; g.sitG = false; g.yOff = 0; g.x = p.x; g.z = p.z; face(g, player.x, player.z); }, lines: [L('enzo', 'Morau savait. Thorfun a lu le carnet. Raph était sur la route de Pink.'), L('enzo', 'Et vous quatre… vous avez fait tout le sale boulot pour moi.')] },
+      { shot: () => C3.on(S.guido, { d: 1.45, side: -0.3, h: 1.65, lh: 1.6, push: 0.1 }), min: 1, lines: [L('enzo', 'Un jour, tu m\'as dit que tu serais le Big Boss de cette ville.'), L('enzo', 'Désolé, ' + nm + '. La place est prise.', { dur: 3 })] },
+      { shot: () => A([-2.8, 1.8, 0.8], [0.6, 1.2, -3]), min: 1.6, act: () => { const g = S.guido; face(g, S.bd.x, S.bd.z); S.bd.moveT = w(1.6, -2.3); }, tick: (dt) => { const q = S.bd; if (q.moveT && q.moveTo(q.moveT.x, q.moveT.z, 1.2, dt) < 0.2) { q.vx = q.vz = 0; q.moveT = null; face(q, S.ris.x, S.ris.z); } }, lines: [L('enzo', 'Occupe-toi d\'eux. Par la fenêtre, de préférence.', { dur: 3 })] },
+      { shot: () => { const R = S.ris; return { from: [R.x + 0.4, 1.05, R.z - 1.7], to: [R.x + 0.38, 1.05, R.z - 1.6], look: [R.x, 0.85, R.z], dur: 99 }; }, min: 2, act: () => { present(); const q = S.bd; q.moveT = null; const p = w(1.6, -2.3); q.x = p.x; q.z = p.z; face(q, S.ris.x, S.ris.z); const R = S.ris; S.knife.position.set(R.x - 0.12, GROUND_Y + 0.95, R.z - 0.26); Audio.play('unlock', 1); const c = S.chains[2]; if (c && c.parent) c.parent.remove(c); }, lines: [L('', '<i>CLAC.</i>', { dur: 1.6 })] },
+      { shot: () => A([3.8, 1.6, -0.6], [1.6, 1.2, -3]), min: 1.8, act: () => { const R = S.ris; R.pin = null; face(R, S.bd.x, S.bd.z); R.punch = 0.001; Aura.beat(3, 1.2); setTimeout(() => { Audio.play('punch', 1); Cam.shake = 0.7; S.bd.knock(3, -9, 3); }, 250); }, lines: [L('', '<i>Risotto se retourne. Un coup de pied. Le bras droit traverse la pièce.</i>', { dur: 2.8 })] },
+      { shot: () => C3.on(S.ris, { d: 1.7, side: 0.4, h: 1.7, lh: 1.65 }), min: 1, act: () => { for (const c of S.chains) if (c.parent) c.parent.remove(c); S.chains = []; S.knife.visible = false; for (const q of [S.paco, S.jo]) q.pin = null; }, lines: [L('risotto', 'Maintenant.', { dur: 1.6 }), L('risotto', 'COUREZ ! LES ESCALIERS !', { dur: 2.2 })] },
+      { shot: () => A([0.4, 1.6, 1.0], [0, 1.3, -6]), min: 2.4, act: () => { player.lock = false; }, tick: (dt) => { const door = w(0, -7.5); for (const q of [S.paco, S.jo, S.ris]) q.moveTo(door.x, door.z, 6, dt); for (const g of S.gd) if (g.state !== 'knocked') { g.state = 'knocked'; g.knockT = 9999; } }, lines: [L('', '<i>Les deux gardes de la porte n\'ont rien vu venir.</i>', { dur: 2.4 })] },
+      { shot: () => C3.on(S.guido, { d: 1.8, side: -0.35, h: 1.65, lh: 1.6 }), min: 1, act: () => { const g = S.guido; face(g, w(0, -6).x, w(0, -6).z); }, lines: [L('enzo', '…Intéressant.', { dur: 2.6 })] },
+    ];
+  },
+};
+
+// =====================================================================
+//  4. LES ESCALIERS : 66 étages à descendre (checkpoint)
+// =====================================================================
+const TOW_FLOORS = [{ n: 58, k: 3 }, { n: 41, k: 4 }, { n: 23, k: 3, cop: true }, { n: 6, k: 4, cop: true }];
+const TowStairs = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.paco, S.jo, S.ris, ...(S.dx || [])]); if (Stairs.on) Stairs.show(false); this.S = null; },
+  out() { this.clear(); Fronts.out('tower'); },
+  land(i) {
+    const S = this.S, F = TOW_FLOORS[i], w = Stairs.w.bind(Stairs); S.i = i; S.open = false; Tw.rm(S.dx); S.dx = [];
+    Stairs.num(F.n, F.cop); const p = w(-5.6, 1.2); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI / 2; player.vx = player.vz = 0; Cam.init = false;
+    const P = (q, x, z) => { const a = w(x, z); Tw.place(q, a.x, a.z, Math.PI / 2); q.state = 'scripted'; q.knockT = 0; q.pin = null; };
+    P(S.paco, -6.2, -0.6); P(S.jo, -4.8, -1.6); P(S.ris, -6.6, 2.6);
+    const spots = [[2, -2.6], [3.2, 2.4], [5.2, -1], [6, 2.8], [0.8, 0.6]];
+    for (let k = 0; k < F.k; k++) { const a = w(spots[k][0], spots[k][1]); const q = Tw.guard(a.x, a.z, F.cop); q.go = true; q.state = 'fight'; if (k === 1) q.fightTgt = S.jo; if (k === 3) q.fightTgt = S.paco; S.dx.push(q); }
+    Missions.target(null); HUD.big('ÉTAGE ' + F.n, F.cop ? 'Des flics ! Il les a dans sa poche…' : 'Des costards rouges', 2.2, F.cop ? '#2a6dd8' : '#ff2d55');
+    if (F.cop && i === 2) setTimeout(() => Subs.say([SAY('paco', 'Des flics ?! Même les flics bossent pour lui !', { dur: 2.4 })]), 900);
+    if (i === 1) setTimeout(() => Subs.say([SAY('josephy', 'Continue, le zig ! Descends !', { dur: 2 })]), 900);
+  },
+  def() {
+    const S = this.S = { dx: [] }, L = SAY, O = Stairs.O;
+    const setup = () => { Stairs.show(true); timeOfDay = 23; const mk = (look) => c3npc(O.x, O.z, look, 0); S.paco = mk(PACO_L); S.jo = mk(JO_LOOK); S.ris = mk(RISOTTO_LOOK); this.land(0); };
+    return {
+      title: 'Les escaliers', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [6.8, 3.0, 4.2], [6.5, 2.9, 3.9], [-5, 1, 0]), min: 3, act: () => Room.fade(setup), lines: [L('', '<i>L\'escalier de service. Soixante-six étages. Et ils arrivent d\'en bas.</i>', { dur: 3 })] },
+        ] },
+        { type: 'towstairs' },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 47; persist(); this.clear(); Lobby.show(true); setTimeout(() => Missions.start(TowFinal.def()), 60); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const r = Tw.retry; this.clear(); if (!r) Fronts.out('tower'); },
+    };
+  },
+};
+STEPS.towstairs = {
+  start() { Tw.ck = () => TowStairs.def(); },
+  update(s, c, dt = 1 / 60) {
+    const S = TowStairs.S; if (!S) return true; if (Cine.on || S.fading) return false;
+    const up = Tw.foes(S.dx); Tw.ally(S.paco, S.dx, dt, [9, 13]); Tw.ally(S.jo, S.dx, dt, [10, 15]); Tw.ally(S.ris, S.dx, dt, [16, 22], 6);
+    for (const g of S.dx) if (!g.vBeaten) MuchBoss.unstick(g, 10, dt, 3, 6);
+    const F = TOW_FLOORS[S.i], d = Stairs.w(7.1, 0);
+    if (up > 1) { Missions.objective('Étage ' + F.n + ' : ' + up + (F.cop ? ' flics' : ' costards') + ' te barrent la route'); return false; }
+    if (!S.open) { S.open = true; Missions.target(d, 1.6); Audio.play('unlock', 0.7); }
+    Missions.objective('Étage ' + F.n + ' : fonce vers la porte ↓ (' + (TOW_FLOORS.length - S.i) + ' paliers)');
+    if (Math.hypot(player.x - d.x, player.z - d.z) < 1.7) {
+      if (S.i >= TOW_FLOORS.length - 1) { Missions.target(null); return true; }
+      S.fading = true; Room.fade(() => { TowStairs.land(S.i + 1); S.fading = false; });
+    }
+    return false;
+  },
+};
+
+// =====================================================================
+//  5. LE FINAL : « Well well well. » — Paco — Guido (checkpoint ici)
+// =====================================================================
+const TowFinal = {
+  S: null,
+  clear() { const S = this.S || {}; MuchBoss.bar(false); for (const m of [S.ring, S.laneM]) if (m) scene.remove(m); Tw.rm([S.paco, S.jo, S.ris, S.bd, S.guido]); if (Lobby.on) Lobby.show(false); this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY, O = Lobby.O, w = Lobby.w.bind(Lobby);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
+    const setup = () => {
+      Lobby.show(true); Lobby.door(0, 0); Lobby.door(1, 0); timeOfDay = 23.5; for (const l of Lobby.lights) l.intensity = l._I * 0.6;
+      const p = w(10.6, -7.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = -Math.PI * 0.75; player.vx = player.vz = 0; player.hp = 100; Cam.init = false;
+      const mk = (x, z, look, h) => { const a = w(x, z); return c3npc(a.x, a.z, look, h); };
+      S.paco = mk(12.2, -8.4, PACO_L, -2.4); S.jo = mk(9.4, -8.6, JO_LOOK, -2.4); S.ris = mk(12.6, -6.6, RISOTTO_LOOK, -2.4);
+      S.guido = mk(-5, -10.2, ENZO_LOOK, 0); S.bd = mk(-4.2, -10.3, BRASD_LOOK, 0); try { S.gun = propIn(S.guido, 'gun'); } catch (e) { }
+      for (const q of [S.guido, S.bd]) if (q.model) q.model.root.visible = false;
+    };
+    return {
+      title: 'Kaimaxus', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [13.6, 3.2, -2], [13.2, 3.0, -2.4], [0, 1.2, -6]), min: 3.2, act: () => Room.fade(setup), lines: [L('', '<i>Le rez-de-chaussée. Vide. Les lumières à moitié éteintes.</i>', { dur: 3 })] },
+          { shot: () => on(S.paco, { side: 0.35 }), min: 1, lines: [L('paco', 'On l\'a fait… ON EST EN BAS ! La sortie, vite !')] },
+          { shot: () => C3.at(O, [-3.6, 1.7, -5.2], [-3.7, 1.7, -5.4], [-5, 1.6, -10.4]), min: 2.4, act: () => { Audio.play('blip', 1); S.ele = 0; for (const q of [S.guido, S.bd]) if (q.model) q.model.root.visible = true; }, tick: (dt) => { S.ele = Math.min(1, S.ele + dt * 0.7); Lobby.door(0, S.ele); }, lines: [L('', '<i>DING.</i>', { dur: 2.2 })] },
+          { shot: () => C3.at(O, [-3.4, 1.65, -5.6], [-3.5, 1.65, -5.8], [-5, 1.6, -9]), min: 2.4, act: () => { S.guido.moveT = w(-5, -7.6); S.bd.moveT = w(-3.8, -7.9); }, tick: (dt) => { for (const q of [S.guido, S.bd]) if (q.moveT && q.moveTo(q.moveT.x, q.moveT.z, 1.1, dt) < 0.15) { q.vx = q.vz = 0; q.moveT = null; face(q, player.x, player.z); } }, lines: [L('', '<i>Guido et le bras droit sortent de l\'ascenseur. Tranquilles.</i>', { dur: 2.4 })] },
+          { shot: () => on(S.guido, { side: 0.3, d: 1.8 }), min: 1, act: () => { for (const [q, x, z] of [[S.guido, -5, -7.6], [S.bd, -3.8, -7.9]]) { q.moveT = null; const p = w(x, z); q.x = p.x; q.z = p.z; face(q, player.x, player.z); } }, lines: [L('enzo', 'Je n\'ai plus de gardes, on dirait.', { dur: 2.6 }), L('enzo', 'Well well well.', { dur: 2.8 })] },
+          { shot: () => on(S.ris, { side: -0.35, d: 1.7, h: 1.7, lh: 1.65 }), min: 1, act: () => face(S.ris, S.bd.x, S.bd.z), lines: [L('risotto', 'Je m\'occupe du bras droit.'), L('risotto', 'Vous trois, occupez-vous de Guido.'), L('risotto', 'Ne le sous-estimez pas.', { dur: 2.6 })] },
+          { shot: () => C3.at(O, [4, 1.7, -4.2], [3.8, 1.7, -4.4], [-2, 1.3, -8]), min: 2.2, act: () => { S.run = 0; }, tick: (dt) => { S.run += dt; const P = S.paco; if (!S.shot) P.moveTo(S.guido.x, S.guido.z, 6.5, dt); if (S.run > 1.4 && !S.shot) { S.shot = true; P.vx = P.vz = 0; face(S.guido, P.x, P.z); S.guido.punch = 0.001; Audio.play('shot', 1); Cam.shake = 0.6; try { Particles.blood(P.x, GROUND_Y + 1.3, P.z); } catch (e) { } P.state = 'knocked'; P.knockT = 9999; P.knock && P.knock(9999, 0, 0); } }, lines: [L('paco', 'TOI ! ON T\'AIMAIT, GUIDO !!', { dur: 1.6 }), L('', '<i>BANG.</i>', { dur: 1.2 })] },
+          { shot: () => C3.on(S.paco, { d: 1.8, side: 0.6, h: 0.9, lh: 0.3 }), min: 2.8, act: () => { if (S.paco.state !== 'knocked') { S.paco.state = 'knocked'; S.paco.knockT = 9999; } }, lines: [L('paco', '…Gui…do…', { dur: 2.6 })] },
+          { shot: () => on(S.guido, { side: -0.3, d: 1.6 }), min: 1, act: () => face(S.guido, S.paco.x, S.paco.z), lines: [L('', '<i>Guido hausse les épaules.</i>', { dur: 1.8 }), L('enzo', 'Oups.', { dur: 2.4 })] },
+          { shot: () => on(S.jo, { side: 0.3, d: 1.4, push: 0.1 }), min: 1, act: () => face(S.jo, S.paco.x, S.paco.z), lines: [L('josephy', 'PACOOOO !!', { dur: 2.4 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, act: () => { face(S.jo, S.guido.x, S.guido.z); face(player, S.guido.x, S.guido.z); }, lines: [L('heros', 'Guido. C\'est fini.', { dur: 2.4 })] },
+        ] },
+        { type: 'gboss' },
+        { type: 'c3cine', beats: () => this.endBeats() },
+      ],
+      onComplete: () => this.done(),
+      onFail: () => { try { Cine.kill(); } catch (e) { } const r = Tw.retry; this.clear(); if (!r) Fronts.out('tower'); },
+    };
+  },
+  hit(T, n, knock) {
+    const S = this.S, Gd = S.guido;
+    if (T === player) {
+      if (player.dead || player.vehicle) return; if (player.dodgeT > 0) { notifyOnce('gdodge', '💨 Esquivé !', 2); return; }
+      const g = player.guard && !knock ? 0.35 : 1; hurtPlayer(n * g, 'coup'); Audio.play(g < 1 ? 'bump' : 'punch', 0.9);
+      if (knock) { const a = Math.atan2(player.x - Gd.x, player.z - Gd.z); player.x += Math.sin(a) * 1.4; player.z += Math.cos(a) * 1.4; collideCircle(player, 0.32); player.knockT = 0.9; Cam.shake = Math.max(Cam.shake || 0, 0.6); }
+      return;
+    }
+    if (!T || T.removed) return; Audio.play('punch', 0.7); const a = Math.atan2(T.x - Gd.x, T.z - Gd.z);
+    if (knock || Math.random() < 0.4) T.knock(rnd(1.2, 1.8), Math.sin(a) * 5, Math.cos(a) * 5);
+  },
+  endBeats() {
+    const S = this.S, L = SAY, O = Lobby.O, nm = towNm(), Gd = S.guido;
+    return [
+      { shot: () => C3.on(Gd, { d: 2.2, side: 0.5, h: 1.2, lh: 0.9 }), min: 2.6, act: () => { MuchBoss.bar(false); for (const m of [S.ring, S.laneM]) if (m) scene.remove(m); S.ring = S.laneM = null; Gd.state = 'knocked'; Gd.knockT = 9999; Gd.sitUp = true; Gd.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; Gd.vx = Gd.vz = 0; S.bd.state = 'knocked'; S.bd.knockT = 9999; face(S.ris, Gd.x, Gd.z); }, lines: [L('', '<i>Guido tombe assis. Derrière, le bras droit ne se relève pas : Risotto en a fini avec lui.</i>', { dur: 3.4 })] },
+      { shot: () => C3.on(Gd, { d: 1.6, side: -0.35, h: 1.1, lh: 1.0, push: 0.1 }), min: 1, lines: [L('enzo', 'Hahaha… Pas mal, ' + nm + '.', { dur: 2.6 }), L('enzo', 'Le Big Boss de cette ville… hein ?', { dur: 2.6 })] },
+      { shot: () => C3.two(Gd, S.jo, { d: 2.8, h: 1.3, lh: 0.9 }), min: 2.4, act: () => { S.kick = 0; }, tick: (dt) => { S.kick += dt; const j = S.jo; if (S.kick < 0.9) j.moveTo(Gd.x + 0.9, Gd.z + 0.4, 5, dt); else if (!S.kicked) { S.kicked = true; j.vx = j.vz = 0; face(j, Gd.x, Gd.z); j.punch = 0.001; Audio.play('punch', 0.8); if (S.gun && S.gun.parent) S.gun.parent.remove(S.gun); } }, lines: [L('', '<i>Sa main glisse vers son flingue. Jo l\'envoie valser d\'un coup de pied.</i>', { dur: 2.6 })] },
+      { shot: () => C3.on(S.jo, { d: 1.5, side: 0.35, h: 1.6, lh: 1.5 }), min: 1, act: () => face(S.jo, Gd.x, Gd.z), lines: [L('josephy', 'Ça, c\'est pour Raph.', { dur: 2.2 }), L('josephy', 'Et ça, c\'est pour Paco.', { dur: 2.2 })] },
+      { shot: () => C3.on(Gd, { d: 2.2, side: 0.4, h: 1.0, lh: 0.5 }), min: 2.4, act: () => { S.jo.punch = 0.001; Audio.play('punch', 1); Cam.shake = 0.5; Gd.sitUp = false; }, lines: [L('enzo', '…Oups.', { dur: 2.4 })] },
+      { shot: () => C3.at(O, [6, 6, 6], [5.6, 5.8, 5.6], [-3, 0.5, -7]), min: 3.6, act: () => { for (let i = 0; i < 4; i++) setTimeout(() => Audio.play('horn', 0.18), i * 700); }, lines: [L('', '<i>Kaimaxus ne se relèvera pas.</i>', { dur: 2.6 }), L('', '<i>Dehors, des sirènes.</i>', { dur: 1.8 })] },
+      { shot: () => C3.on(S.ris, { d: 1.7, side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Les sirènes. Faut y aller.')] },
+      { shot: () => C3.two(S.jo, S.paco, { d: 2.4, h: 1.2, lh: 0.6 }), min: 1, act: () => { const P = S.paco; S.jo.x = P.x + 0.8; S.jo.z = P.z + 0.3; face(S.jo, P.x, P.z); S.jo.state = 'knocked'; S.jo.knockT = 9999; S.jo.sitUp = true; S.jo.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; }, lines: [L('josephy', 'Paco… T\'aurais adoré voir ça, toi.', { dur: 3 })] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Repose-toi, Paco. On a gagné.', { dur: 3 })] },
+    ];
+  },
+  done() {
+    const D = Ch2.D; D.ph = 50; D.pacoDead = true; D.guidoDead = true; persist(); Tw.ck = null;
+    try { Rep.add(3000, 'Kaimaxus'); money(20000, 'Kaimaxus'); } catch (e) { }
+    Room.fade(() => { this.clear(); G.set = false; Fronts.out('tower'); });
+    const st = save.stats || {};
+    setTimeout(() => ChapterCard.show({
+      n: 3, title: 'LA TOUR', cash: 20000, rep: 3000, crew: ['josephy', 'risotto'],
+      stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['Kaimaxus', 'BOSS ÉLIMINÉ'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
+      next: 'Post-game — Le QG',
+      teaser: 'La tour est saisie. Un million pour la racheter. Le bureau du 66e étage t\'attend…',
+      after: () => { },
+    }), 3600);
+  },
+};
+STEPS.gboss = {
+  start() {
+    const S = TowFinal.S, Gd = S.guido; Tw.ck = () => TowFinal.def(); S.fight = true; S.mode = 'walk'; S.t = 0; S.cd = 1; S.special = 4; S.phase = 1; S.swap = 4; S.tgt = player; S.dodgeCd = 0; S.shots = 0;
+    Gd.hp = Gd.hp0 = 1300; Gd.noKill = true; Gd.nav = true; Gd.bossFoe = true; Gd.state = 'scripted'; Gd.getUp = function () { this.state = 'scripted'; };
+    Gd.knock = function (t, vx = 0, vz = 0) { this.x += vx * 0.05; this.z += vz * 0.05; this.flinchT = 0.1; };
+    const _d = Gd.damage.bind(Gd); Gd.damage = function (n, fx, fz, cause, by) {
+      const S2 = TowFinal.S; if (!S2 || !S2.fight) return;
+      // il esquive (surtout au début) : un pas de côté
+      if (S2.mode === 'walk' && cause === 'punch' && S2.dodgeCd <= 0 && Math.random() < (S2.phase === 1 ? 0.33 : 0.18)) { S2.dodgeCd = 1.8; const a = Math.atan2(player.x - this.x, player.z - this.z) + (Math.random() < 0.5 ? 1.57 : -1.57), nx = this.x + Math.sin(a) * 1.7, nz = this.z + Math.cos(a) * 1.7; if (!collideCircle({ x: nx, z: nz }, 0.4, true)) { this.x = nx; this.z = nz; } if (Subs.idle) Subs.say([SAY('enzo', pick(['Trop lent.', 'Raté.', 'Je t\'ai appris ça, petit ?']), { dur: 1.2 })]); return; }
+      if (cause === 'gun') n *= 0.5; else if (cause === 'car') n *= 0.25; else if (cause === 'explosion') n *= 0.3; if (S2.mode === 'reload' || S2.mode === 'dizzy') n *= 1.5; _d(n, fx, fz, cause, by);
+    };
+    const el = MuchBoss.bar(true); el.querySelector('b').textContent = 'GUIDO — KAIMAXUS'; MuchBoss.setBar(1);
+    HUD.big('GUIDO', 'Il esquive · Espace pour esquiver · frappe quand il recharge', 3.4, '#ff2d55'); Missions.objective('Bats Guido !');
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = TowFinal.S; if (!S) return true; if (Cine.on) return false; const Gd = S.guido, j = S.jo; if (!Gd || Gd.removed) return true;
+    const k = Gd.hp / Gd.hp0; MuchBoss.setBar(Math.max(0, (Gd.hp - 1) / (Gd.hp0 - 1)), S.phase === 3);
+    if (Gd.hp <= Gd.hp0 * 0.1) { S.fight = false; for (const m of [S.ring, S.laneM]) if (m) scene.remove(m); S.ring = S.laneM = null; return true; }
+    if (S.phase === 1 && k < 0.66) { S.phase = 2; S.mode = 'walk'; S.special = 0.6; HUD.big('LE FLINGUE', 'Sors de la ligne rouge !', 2.4, '#ff2d55'); Subs.say([SAY('enzo', 'Bon. On arrête de jouer.', { dur: 2 })]); }
+    if (S.phase === 2 && k < 0.33) { S.phase = 3; S.mode = 'walk'; S.special = 0.8; HUD.big('KAIMAXUS', 'Il ne retient plus ses coups', 2.4, '#ff2d55'); Subs.say([SAY('enzo', 'VINGT ANS que je tiens cette ville. VINGT ANS !', { dur: 2.6 })]); Cam.shake = 0.5; }
+    S.dodgeCd -= dt;
+    // Risotto et le bras droit, en fond
+    { const C = Lobby.w(-9, 5), a = (S.dA = (S.dA || 0) + dt * 0.7), R = S.ris, B = S.bd; S.dT = (S.dT || 0) - dt;
+      if (R && B && !R.removed && !B.removed && B.state !== 'knocked') { R.moveTo(C.x + Math.sin(a) * 1.0, C.z + Math.cos(a) * 1.0, 3, dt); B.moveTo(C.x - Math.sin(a) * 1.0, C.z - Math.cos(a) * 1.0, 3, dt); face(R, B.x, B.z); face(B, R.x, R.z); if (S.dT <= 0) { S.dT = rnd(0.5, 0.9); const p = Math.random() < 0.6 ? R : B; p.punch = 0.001; p.punchSide = p.punchSide ? 0 : 1; if (Math.random() < 0.3) Audio.play('punch', 0.25); } } }
+    // Jo
+    const busy = S.mode === 'dash' || S.mode === 'tel' || S.mode === 'slam' || S.mode === 'aim';
+    if (j && !j.removed && j.state !== 'knocked') {
+      const a = Math.atan2(player.x - Gd.x, player.z - Gd.z) + Math.PI * 0.75, r = busy ? 4.5 : 1.15; const dj = j.moveTo(Gd.x + Math.sin(a) * r, Gd.z + Math.cos(a) * r, 5.2, dt); if (dj < 0.5) { j.vx = j.vz = 0; face(j, Gd.x, Gd.z); }
+      j._cd = (j._cd || 0) - dt; if (!busy && Math.hypot(j.x - Gd.x, j.z - Gd.z) < 1.7 && j._cd <= 0) { j._cd = rnd(0.9, 1.3); j.punch = 0.001; j.punchSide = j.punchSide ? 0 : 1; face(j, Gd.x, Gd.z); Gd.hp = Math.max(2, Gd.hp - rnd(4, 7)); Audio.play('punch', 0.5); }
+      MuchBoss.unstick(j, 14, dt, 2, 6);
+    }
+    MuchBoss.unstick(Gd, 7, dt, 5, 9);
+    Gd.state = 'scripted'; S.t += dt; S.cd -= dt; S.special -= dt; const P3 = S.phase === 3, sp = P3 ? 5.2 : 4.4, ground = (m, x, z) => m.position.set(x, GROUND_Y + 0.06, z);
+    if (S.mode === 'walk' && ((S.swap -= dt) <= 0 || !S.tgt || S.tgt.removed || S.tgt.state === 'knocked')) { S.swap = rnd(4, 6.5); const ok = j && !j.removed && j.state !== 'knocked'; S.tgt = !ok || Math.random() < 0.6 ? player : j; }
+    const T = S.tgt || player, dT = Math.hypot(T.x - Gd.x, T.z - Gd.z);
+    if (S.mode === 'walk') {
+      if (player.dead) { Gd.vx = Gd.vz = 0; return false; }
+      if (dT > 1.7) Gd.moveTo(T.x, T.z, sp, dt); else { Gd.vx = Gd.vz = 0; face(Gd, T.x, T.z); }
+      if (dT < 2.1 && S.cd <= 0) { S.mode = 'combo'; S.t = 0; S.combo = P3 ? 3 : 2; S.hd = false; Gd.punch = 0.001; Gd.punchSide = 0; }
+      else if (S.special <= 0 && S.phase >= 2 && dT > 2.2 && dT < 16 && los(Gd.x, Gd.z, T.x, T.z) && (!P3 || Math.random() < 0.5)) { S.mode = 'aim'; S.t = 0; S.dir = Math.atan2(T.x - Gd.x, T.z - Gd.z); S.laneM = MuchBoss.lane(16); }
+      else if (S.special <= 0 && P3 && dT > 3.5 && dT < 13) { S.mode = 'tel'; S.t = 0; S.dir = Math.atan2(T.x - Gd.x, T.z - Gd.z); S.laneM = MuchBoss.lane(11); Subs.say([SAY('enzo', 'Viens là !', { dur: 1 })]); }
+      else if (S.special <= 0 && P3 && dT <= 3.5) { S.mode = 'slam'; S.t = 0; S.ring = MuchBoss.ring(3.5, 0xff2020); Subs.say([SAY('enzo', 'À GENOUX !', { dur: 1.2 })]); }
+      else if (S.special <= 0 && S.phase === 1) S.special = 2;
+    } else if (S.mode === 'combo') {
+      Gd.vx = Gd.vz = 0; face(Gd, T.x, T.z);
+      if (!S.hd && S.t > 0.36) { S.hd = true; if (dT < 2.3) TowFinal.hit(T, P3 ? rnd(14, 18) : rnd(10, 13), S.combo === 1 && P3); }
+      if (S.t > 0.62) { if (--S.combo > 0) { S.t = 0; S.hd = false; Gd.punch = 0.001; Gd.punchSide = S.combo % 2; } else { S.mode = 'walk'; S.cd = P3 ? rnd(0.8, 1.2) : rnd(1.2, 1.8); } }
+    } else if (S.mode === 'aim') { // la ligne rouge, puis le coup de feu
+      Gd.vx = Gd.vz = 0; S.dir = lerpAngle(S.dir, Math.atan2(T.x - Gd.x, T.z - Gd.z), Math.min(1, dt * 2.2)); Gd.h = S.dir; ground(S.laneM, Gd.x, Gd.z); S.laneM.rotation.y = S.dir; S.laneM.children[0].material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(S.t * 16));
+      if (S.t > (P3 ? 0.6 : 0.85)) {
+        scene.remove(S.laneM); S.laneM = null; Gd.punch = 0.001; Audio.play('shot', 0.9); Cam.shake = Math.max(Cam.shake || 0, 0.25); const fx = Math.sin(S.dir), fz = Math.cos(S.dir);
+        for (const V of [player, j]) { if (!V || V.removed) continue; const dx = V.x - Gd.x, dz = V.z - Gd.z, al = dx * fx + dz * fz, pe = Math.abs(dx * fz - dz * fx); if (al > 0 && al < 16 && pe < 0.85) { if (V === player) { if (player.dodgeT > 0) notifyOnce('gdodge', '💨 Esquivé !', 2); else { hurtPlayer(P3 ? 22 : 18, 'balle'); try { Particles.blood(player.x, GROUND_Y + 1.3, player.z); } catch (e) { } } } else TowFinal.hit(V, 0, true); } }
+        S.shots++; S.mode = S.shots >= 3 ? 'reload' : 'walk'; S.t = 0; S.special = S.shots >= 3 ? 99 : rnd(0.8, 1.4); S.cd = 0.5;
+        if (S.mode === 'reload') { S.shots = 0; notify('🔫 Il recharge ! Frappe-le !', '#ffd400'); }
+      }
+    } else if (S.mode === 'reload') { Gd.vx = Gd.vz = 0; if (S.t > 2.4) { S.mode = 'walk'; S.special = rnd(3.5, 5); S.cd = 0.4; } }
+    else if (S.mode === 'tel') {
+      Gd.vx = Gd.vz = 0; S.dir = lerpAngle(S.dir, Math.atan2(T.x - Gd.x, T.z - Gd.z), Math.min(1, dt * 3)); Gd.h = S.dir; ground(S.laneM, Gd.x, Gd.z); S.laneM.rotation.y = S.dir; S.laneM.children[0].material.opacity = 0.25 + 0.3 * Math.abs(Math.sin(S.t * 14));
+      if (S.t > 0.7) { scene.remove(S.laneM); S.laneM = null; S.mode = 'dash'; S.t = 0; S.hd = false; S.hitJ = false; }
+    } else if (S.mode === 'dash') {
+      const fx = Math.sin(S.dir), fz = Math.cos(S.dir), v = 14.5; Gd.h = S.dir; Gd.moving = true; Gd.vx = fx * v; Gd.vz = fz * v; Gd.speed = v;
+      if (!S.hd && Math.hypot(player.x - Gd.x, player.z - Gd.z) < 1.4) { S.hd = true; TowFinal.hit(player, 20, true); }
+      if (j && !S.hitJ && j.state !== 'knocked' && Math.hypot(j.x - Gd.x, j.z - Gd.z) < 1.4) { S.hitJ = true; TowFinal.hit(j, 0, true); }
+      const wall = collideCircle({ x: Gd.x + fx * 0.8, z: Gd.z + fz * 0.8 }, 0.4, true);
+      if (wall || S.t > 0.8) { Gd.vx = Gd.vz = 0; S.mode = wall ? 'dizzy' : 'recover'; S.t = 0; if (wall) { Audio.play('crash', 0.6); notify('💫 Il s\'est pris un pilier ! Frappe-le !', '#ffd400'); } }
+    } else if (S.mode === 'slam') {
+      Gd.vx = Gd.vz = 0; ground(S.ring, Gd.x, Gd.z); S.ring.material.opacity = 0.3 + 0.35 * Math.abs(Math.sin(S.t * 12));
+      if (S.t > 0.95) { scene.remove(S.ring); S.ring = null; Audio.play('explosion', 0.35); Cam.shake = 0.6; if (Math.hypot(player.x - Gd.x, player.z - Gd.z) < 3.5) TowFinal.hit(player, 18, true); if (j && Math.hypot(j.x - Gd.x, j.z - Gd.z) < 3.5) TowFinal.hit(j, 0, true); S.mode = 'recover'; S.t = 0; }
+    } else if (S.mode === 'dizzy') { Gd.vx = Gd.vz = 0; Gd.h += Math.sin(S.t * 9) * 0.03; if (S.t > 2.2) { S.mode = 'walk'; S.special = rnd(3, 5); S.cd = 0.6; } }
+    else if (S.mode === 'recover') { Gd.vx = Gd.vz = 0; if (S.t > 0.9) { S.mode = 'walk'; S.special = rnd(3, 5); S.cd = 0.6; } }
+    if (S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.05) Subs.say([SAY('enzo', pick(['Je t\'ai tout appris.', 'Tu crois que tu peux me battre chez moi ?', 'Jo… Ton frère criait moins fort.', 'Allez, petit. Montre-moi.']), { dur: 1.6 })]);
+    Missions.objective('Bats Guido ! ' + (S.mode === 'reload' ? '· il recharge, FONCE !' : S.phase === 1 ? '· il esquive : attends qu\'il attaque' : ''));
+    return false;
+  },
+};
+
+// ---------- K.O. pendant les escaliers ou le final : on reprend au checkpoint ----------
+{ const _w = wasted; wasted = function (cause) {
+  const A = Missions.active, mk = Tw.ck;
+  if (!mk || !A || (A.def.title !== 'Les escaliers' && A.def.title !== 'Kaimaxus')) return _w(cause);
+  if (player.dead) return; player.dead = true; player.knockT = 99; HUD.big('K.O.', 'Retour au checkpoint…', 3, '#ff4d4d'); Audio.play('fail');
+  Tw.retry = true; setTimeout(() => { Missions.fail('K.O.', true); Tw.retry = false;
+    setTimeout(() => { player.hp = 100; player.dead = false; player.knockT = 0; player.anim = null; player.lock = null; player.model.root.visible = true; Missions.start(mk()); }, 300); }, 2600);
+}; }
+
+// =====================================================================
+//  L'HISTOIRE
+// =====================================================================
+const TowWait = {
+  q: [],
+  tick(D) {
+    const want = D && D.ph === 44 && Fronts.ready('tower') && !G.set && !G.inside && !Missions.active;
+    if (!want) { if (this.q.length && !Missions.active) { Tw.rm(this.q); this.q = []; } return; }
+    const d = Fronts.door('tower'), h = Fronts.h('tower'); if (Math.hypot(player.x - d.x, player.z - d.z) > 120) { if (this.q.length) { Tw.rm(this.q); this.q = []; } return; }
+    if (!this.q.length) { const at = (s, f) => ({ x: d.x + Math.cos(h) * s + Math.sin(h) * f, z: d.z - Math.sin(h) * s + Math.cos(h) * f }); for (const [look, s, f] of [[PACO_L, -2.2, 2.2], [JO_LOOK, 2.2, 2.0], [RISOTTO_LOOK, 3.4, 3.0]]) { const p = at(s, f); this.q.push(c3npc(p.x, p.z, look, h)); } }
+    for (const q of this.q) if (Math.hypot(player.x - q.x, player.z - q.z) < 12) face(q, player.x, player.z);
+  },
+};
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 42) {
+    Story.setObj('<b>Risotto</b> est avec vous…');
+    D.w42 = (D.w42 || 0) + dt; if (D.w42 > 20 && !G.set && !G.ui && !Missions.active) { D.ph = 43; persist(); Phone.text('Paco', 'Ramène-toi au parking de la bande ! Tout le monde est là. Même le fantôme.'); setTimeout(() => notify('📱 Paco : au parking de la bande (Cristiano)', '#ffd36b'), 1200); }
+    return;
+  }
+  if (D.ph === 43) {
+    const p = placePos('cristiano'), d = Math.hypot(player.x - p.x, player.z - p.z); Story.setObj('<b>On l\'a retrouvé</b> : rejoins la bande au <b>parking de Cristiano</b> (' + Math.round(d) + ' m)', p);
+    if (d < ((typeof CrisLot !== 'undefined' && CrisLot.r) || 9) && !G.set && !G.inside && !player.dead && !Missions.active && !Hangout.on) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; Missions.start(TowCall.def()); }
+    return;
+  }
+  if (D.ph === 44) {
+    TowWait.tick(D); const p = Fronts.door('tower'), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj('<b>La tour de Kaimaxus</b> : Paco, Jo et Risotto t\'attendent devant (' + Math.round(d) + ' m)', p);
+    if (!Missions.active && Fronts.at('tower', 3.2, 8)) { Tw.rm(TowWait.q); TowWait.q = []; player.vx = player.vz = 0; Missions.start(TowHall.def()); }
+    return;
+  }
+  if (D.ph >= 45 && D.ph <= 47) {
+    Story.setObj('<b>La tour de Kaimaxus</b>');
+    if (Missions.active || Cine.on || player.dead || Tw.retry) { D.wT = 0; return; }
+    D.wT = (D.wT || 0) + dt; if (D.wT > 2.5) { D.wT = 0; Missions.start(D.ph === 45 ? TowOffice.def() : D.ph === 46 ? TowStairs.def() : TowFinal.def()); }
+    return;
+  }
+  if (D.ph >= 50) { Story.setObj('<b>Post-game</b> : la tour est saisie. Réunis <b>1 000 000 $</b> pour racheter le bureau du 66e étage (' + fmtMoney(save.money) + '). La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 43 && D.ph <= 50) { const m = D.ph === 43 ? '<b>Paco :</b> Au parking de la bande ! Vite !' : D.ph === 44 ? '<b>Paco :</b> On t\'attend devant la tour. Guido compte sur nous.' : D.ph < 50 ? '<b>…</b> Pas de réseau.' : '<b>Josephsson :</b> La tour est saisie. Un million, paraît. On l\'aura, le zig.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { Lobby, Cab, Stairs, Tw, TowCall, TowHall, TowOffice, TowStairs, TowFinal, TowWait });
 </script>
 </body>
 </html>
