@@ -16733,8 +16733,8 @@ const Sheriff = {
     let head = null; m.model.traverse(b => { if (!head && b.isBone && /^(mixamorig:?)?Head$/i.test(b.name)) head = b; }); if (!head) return;
     m._hat = true; m.root.updateMatrixWorld(true);
     // le sommet du crâne : le haut du modèle, au-dessus de l'os de la tête
-    const box = new THREE.Box3().setFromObject(m.root), hp = head.getWorldPosition(new THREE.Vector3());
-    const top = new THREE.Vector3(hp.x, box.max.y - 0.03, hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
+    const hp = head.getWorldPosition(new THREE.Vector3());
+    const top = new THREE.Vector3(hp.x, hp.y + (Sheriff.dy || 0.1), hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
     const hat = this.make(); head.add(hat); hat.position.copy(head.worldToLocal(top.clone()));
     const hq = head.getWorldQuaternion(new THREE.Quaternion()), rq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.h);
     hat.quaternion.copy(hq.invert().multiply(rq)); hat.rotateX(-0.08);
