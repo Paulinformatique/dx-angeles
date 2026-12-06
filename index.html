@@ -15432,7 +15432,7 @@ STEPS.impfight = {
       if (g.hitByPlayer && g.hp < g.hp0 && !g.onMe) { g.onMe = true; }
       if (g.onMe) { if (g.state !== 'fight') { g.state = 'fight'; g.t = 0; } g.t = Math.min(g.t, 5); continue; }
       g.state = 'scripted'; const d = g.moveTo(R.x, R.z, 3.4, dt);
-      if (d < 1.2) { g.vx = g.vz = 0; face(g, R.x, R.z); if ((g.cd -= dt) <= 0) { g.cd = rnd(1.4, 1.9); g.punch = 0.001; g.punchSide = g.punchSide ? 0 : 1; S.rhp -= 0.022; S.quiet = 0; Audio.play('punch', 0.5); notifyOnce('rishit', '⚠ Les costards frappent Risotto ! Écarte-les de lui !', 5); } }
+      if (d < 1.2) { g.vx = g.vz = 0; face(g, R.x, R.z); if ((g.cd -= dt) <= 0) { g.cd = rnd(1.4, 1.9); g.punch = 0.001; g.punchSide = g.punchSide ? 0 : 1; S.rhp -= 0.028; S.quiet = 0; Audio.play('punch', 0.5); notifyOnce('rishit', '⚠ Les costards frappent Risotto ! Écarte-les de lui !', 5); } }
     }
     // Paco et Jo aident (un peu)
     for (const q of [S.paco, S.jo]) { if (!q || q.removed || q.state === 'knocked') continue; const t = up.slice().sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z))[0]; if (!t) { const p = { x: R.x + (q === S.jo ? 3 : -3), z: R.z + 3 }; if (q.moveTo(p.x, p.z, 3.5, dt) < 0.5) { q.vx = q.vz = 0; face(q, R.x, R.z); } continue; } const d = q.moveTo(t.x, t.z, 4.6, dt); if (d < 1.15) { q.vx = q.vz = 0; face(q, t.x, t.z); if ((q.vf.cd -= dt) <= 0) { q.vf.cd = rnd(1.0, 1.5); q.punch = 0.001; t.damage(rnd(7, 11), q.x, q.z, 'punch', false); Audio.play('punch', 0.4); } } }
@@ -15467,6 +15467,234 @@ STEPS.impfight = {
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { if (Cine.on) Aura.tick(dt); } catch (e) { } }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 37 && D.ph <= 38) { const m = D.ph === 37 ? '<b>Guido :</b> Le van de Raph est à la fourrière. Toi, Paco et Jo. De nuit.' : '<b>Guido :</b> Ce Risotto… je veux le rencontrer. Trouvez-le.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { Impound, ImpMission, Aura });
+// ==== 43_risotto.js ====
+// =====================================================================
+//  CHAPITRE 3 — RETROUVER RISOTTO (3 missions d'enquête)
+//  ph 38 : SMS de Paco : le fil électrique → le magasin « Volt Brothers »          → ph 39
+//  ph 39 : 🎮 fouille le comptoir → le bon de commande → 🎬 appel de Kowalski        → ph 40
+//  ph 40 : « Le Chien Noir », le bar des mercenaires : 🎮 bras de fer (ou baston)    → ph 41
+//  ph 41 : le toit près du Santa Monica Pier : 🎮 rejoins-le → 🎬 il accepte de venir → ph 42
+//  ph 42 : à suivre (la tour de Kaimaxus)
+// =====================================================================
+PLACES.voltshop = { name: 'Volt Brothers (électronique)', lat: 34.0003, lon: -118.4858, icon: '⚡', color: '#3ae3ff', noRing: true };
+PLACES.chiennoir = { name: 'Le Chien Noir (bar)', lat: 33.9945, lon: -118.4565, icon: '🍺', color: '#c0392b', noRing: true };
+PLACES.pierroof = { name: 'Toit près du ponton', lat: 34.0095, lon: -118.4950, icon: '🌙', color: '#b9a8ff', noRing: true };
+Object.assign(STORY.characters, { volt: { name: 'Le vendeur', color: '#3ae3ff' }, taureau: { name: 'Le Taureau', color: '#c0392b' }, barman: { name: 'Le barman', color: '#d4a64a' } });
+const RisD = () => (G.story && save.story && (save.story.ch1 || 0) >= 5) ? Ch2.D : null;
+const RisDoors = {};
+function risDoor(k) { if (RisDoors[k]) return RisDoors[k]; const P = PLACES[k], c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 300); const w = ne ? walkSpot(ne.px, ne.pz, 0, 10) : null; RisDoors[k] = w || (ne ? { x: ne.px, z: ne.pz } : c); P.pos = RisDoors[k]; return RisDoors[k]; }
+
+// petit constructeur de décor hors carte
+function risSet(O, build) {
+  const S = { O, lights: [], on: false, built: false, w(x, z) { return { x: O.x + x, z: O.z + z }; } };
+  S.build = function () {
+    if (this.built) return; this.built = true; const R = new THREE.Group(); R.position.set(O.x, GROUND_Y, O.z); R.visible = false; scene.add(R); this.root = R;
+    const M = (c, r = 0.85, m = 0, e = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, e));
+    const add = (geo, mat, x, y, z, ry = 0) => { const me = new THREE.Mesh(geo, mat); me.position.set(x, y, z); me.rotation.y = ry; me.castShadow = true; me.receiveShadow = true; R.add(me); return me; };
+    const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.4); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; scene.add(l); this.lights.push(l); return l; };
+    const wall = (a, b, c, d) => thickWall(O.x + a, O.z + b, O.x + c, O.z + d, 0.3);
+    build.call(this, { R, M, add, L, wall });
+  };
+  S.show = function (on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } };
+  return S;
+}
+const text = (t, o) => new THREE.MeshBasicMaterial({ map: Room.texText(t, o), transparent: true, toneMapped: false });
+
+// ---------- les décors ----------
+const VoltShop = risSet({ x: 64000, z: 0 }, function ({ M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(10, 8), M('#2d3238', 0.8), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#d9dde2', 0.9); add(new THREE.BoxGeometry(10, 3.4, 0.2), wl, 0, 1.7, -4); add(new THREE.BoxGeometry(0.2, 3.4, 8), wl, -5, 1.7, 0); add(new THREE.BoxGeometry(0.2, 3.4, 8), wl, 5, 1.7, 0); add(new THREE.BoxGeometry(3.5, 3.4, 0.2), wl, -3.25, 1.7, 4); add(new THREE.BoxGeometry(3.5, 3.4, 0.2), wl, 3.25, 1.7, 4); add(new THREE.BoxGeometry(10, 0.2, 8), M('#ffffff', 0.9), 0, 3.45, 0);
+  for (const x of [-4.4, 4.4]) for (let k = 0; k < 3; k++) { add(new THREE.BoxGeometry(0.6, 0.06, 6), M('#555b63', 0.5, 0.6), x, 0.6 + k * 0.8, 0.5); for (let j = 0; j < 7; j++) add(new THREE.BoxGeometry(0.4, 0.3, 0.5), M(['#3a6ea5', '#d68910', '#2e2e2e', '#7d3c98'][(j + k) % 4], 0.6), x, 0.8 + k * 0.8, -2.3 + j * 0.85); }
+  for (let j = 0; j < 6; j++) { const r = add(new THREE.TorusGeometry(0.25, 0.08, 8, 16), M(['#c0392b', '#111111', '#f1c40f'][j % 3], 0.5), -4.4, 2.9, -2 + j * 0.8); r.rotation.y = Math.PI / 2; }
+  add(new THREE.BoxGeometry(4.6, 1.0, 0.8), M('#4a3a2a', 0.6), 0, 0.5, -1.8); add(new THREE.BoxGeometry(4.8, 0.06, 0.9), M('#222222', 0.3, 0.5), 0, 1.03, -1.8);
+  for (const x of [-1.6, 0, 1.6]) add(new THREE.BoxGeometry(1, 0.25, 0.05), M('#6b5a46', 0.6), x, 0.55, -1.38);
+  const sg = add(new THREE.PlaneGeometry(3.8, 0.8), text('VOLT BROTHERS', { color: '#ffffff', glow: '#3ae3ff', size: 80, w: 768, h: 150 }), 0, 2.8, -3.88); sg.castShadow = false;
+  for (const [a, b, c, d] of [[-5, -4, 5, -4], [-5, -4, -5, 4], [5, -4, 5, 4], [-5, 4, -1.5, 4], [1.5, 4, 5, 4], [-2.3, -2.25, 2.3, -2.25], [-2.3, -1.35, 2.3, -1.35]]) wall(a, b, c, d);
+  L(0xe8f4ff, 0, 3.1, 0, 18, 12); L(0x3ae3ff, 0, 2.6, -3.4, 5, 5);
+});
+const ChienNoir = risSet({ x: 66000, z: 0 }, function ({ M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(14, 10), M('#3b2a1e', 0.85), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#2a2420', 0.95); add(new THREE.BoxGeometry(14, 3.6, 0.2), wl, 0, 1.8, -5); add(new THREE.BoxGeometry(0.2, 3.6, 10), wl, -7, 1.8, 0); add(new THREE.BoxGeometry(0.2, 3.6, 10), wl, 7, 1.8, 0); add(new THREE.BoxGeometry(5.5, 3.6, 0.2), wl, -4.25, 1.8, 5); add(new THREE.BoxGeometry(5.5, 3.6, 0.2), wl, 4.25, 1.8, 5); add(new THREE.BoxGeometry(14, 0.2, 10), M('#1a1512', 0.9), 0, 3.65, 0);
+  add(new THREE.BoxGeometry(6, 1.1, 0.8), M('#5a3a22', 0.5), -2, 0.55, -3.8); add(new THREE.BoxGeometry(6.2, 0.06, 1), M('#2a1a10', 0.3, 0.3), -2, 1.12, -3.8);
+  for (let i = 0; i < 10; i++) add(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 8), M(['#2e7d32', '#8d6e63', '#c62828'][i % 3], 0.2, 0.2, { transparent: true, opacity: 0.85 }), -4.6 + i * 0.55, 1.7, -4.8);
+  add(new THREE.BoxGeometry(6, 0.06, 0.4), M('#3a2a1a', 0.6), -2, 1.55, -4.8);
+  // la table de bras de fer
+  add(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 16), M('#6b4a2a', 0.6), 1.5, 0.95, 0.5); add(new THREE.CylinderGeometry(0.08, 0.1, 0.92, 8), M('#333333', 0.5, 0.6), 1.5, 0.46, 0.5);
+  for (const [x, z] of [[-4.5, 2.5], [4.6, -2.5], [4.6, 2.8]]) { add(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 16), M('#5a3a22', 0.6), x, 0.95, z); add(new THREE.CylinderGeometry(0.08, 0.1, 0.92, 8), M('#333333', 0.5, 0.6), x, 0.46, z); }
+  const sg = add(new THREE.PlaneGeometry(3.6, 0.8), text('LE CHIEN NOIR', { color: '#ffd9b0', glow: '#c0392b', size: 80, w: 768, h: 150 }), -2, 2.9, -4.88); sg.castShadow = false;
+  for (const [a, b, c, d] of [[-7, -5, 7, -5], [-7, -5, -7, 5], [7, -5, 7, 5], [-7, 5, -1.5, 5], [1.5, 5, 7, 5], [-5, -3.4, 1, -3.4]]) wall(a, b, c, d);
+  L(0xffb070, -2, 3.2, -2, 12, 10); L(0xff6040, 3, 3.2, 1.5, 10, 10); L(0xc0392b, -2, 2.6, -4.4, 5, 5);
+});
+const PierRoof = risSet({ x: 68000, z: 0 }, function ({ M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(20, 16), M('#55585c', 0.9), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const pw = M('#6d6a64', 0.9); add(new THREE.BoxGeometry(20, 0.8, 0.3), pw, 0, 0.4, -8); add(new THREE.BoxGeometry(20, 0.8, 0.3), pw, 0, 0.4, 8); add(new THREE.BoxGeometry(0.3, 0.8, 16), pw, -10, 0.4, 0); add(new THREE.BoxGeometry(0.3, 0.8, 16), pw, 10, 0.4, 0);
+  add(new THREE.CylinderGeometry(1.4, 1.4, 2.4, 16), M('#8a6a4a', 0.8), -6, 2.2, 4); for (const [x, z] of [[-7, 3], [-5, 3], [-7, 5], [-5, 5]]) add(new THREE.CylinderGeometry(0.08, 0.08, 1.1, 6), M('#444444', 0.6, 0.6), x, 0.55, z);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), M('#999999', 0.4, 0.8), 6, 3, 5); add(new THREE.BoxGeometry(2, 1.2, 1.6), M('#6a6a6a', 0.6, 0.4), 5, 0.6, -3); add(new THREE.BoxGeometry(1.6, 2.4, 1.6), M('#5f5a52', 0.9), -7, 1.2, -5);
+  // la grande roue du ponton, au loin
+  const lights = []; const tex = canvasTex(32, 32, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+  const wheel = new THREE.Group(); wheel.position.set(0, 14, -70); this.root.add(wheel); this.wheel = wheel;
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: ['#ff4d6d', '#ffd23f', '#3ae3ff', '#8dffae'][i % 4], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false })); s.position.set(Math.cos(a) * 11, Math.sin(a) * 11, 0); s.scale.set(1.4, 1.4, 1); wheel.add(s); }
+  for (let i = 0; i < 30; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: '#ffe0a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false })); s.position.set(-30 + i * 2, 2, -62); s.scale.set(0.9, 0.9, 1); this.root.add(s); }
+  for (const [a, b, c, d] of [[-10, -8, 10, -8], [-10, 8, 10, 8], [-10, -8, -10, 8], [10, -8, 10, 8]]) wall(a, b, c, d);
+  L(0xb8c4ff, 0, 8, 0, 6, 30); L(0xffd8a0, 7, 2.5, 6.5, 6, 8);
+});
+
+// ---------- mission 1 : le fil électrique ----------
+const VoltMission = {
+  S: null,
+  clear() { const S = this.S || {}; for (const q of [S.v]) if (q && !q.removed) q.remove(); if (VoltShop.on) VoltShop.show(false); this.S = null; },
+  out() { const d = risDoor('voltshop'); VoltShop.show(false); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; },
+  def() {
+    const S = this.S = { found: 0, spots: [[-1.6, -1.2, 'Le premier tiroir'], [0, -1.2, 'Le deuxième tiroir'], [1.6, -1.2, 'Le dernier tiroir']] }, L = SAY, w = VoltShop.w.bind(VoltShop);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    const setup = () => { VoltShop.show(true); timeOfDay = 16; const p = w(0, 3.2); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; const v = w(0.4, -2.8); S.v = new Ped(v.x, v.z, { kind: 'civ', state: 'scripted' }); S.v.keep = true; S.v.ally = true; S.v.hp = 99999; face(S.v, player.x, player.z); face(player, v.x, v.z); };
+    return {
+      title: 'Le fil électrique', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => ({ from: [VoltShop.O.x + 3.8, 2.6, VoltShop.O.z + 3.5], to: [VoltShop.O.x + 3.6, 2.5, VoltShop.O.z + 3.2], look: [VoltShop.O.x, 1, VoltShop.O.z - 2], dur: 99 }), min: 3, act: () => Room.fade(setup), lines: [L('', '<i>Volt Brothers. Des câbles, des radios, des trucs qui grésillent.</i>', { dur: 3 })] },
+          { shot: () => on(S.v, { side: 0.3 }), min: 1, lines: [L('volt', 'On ferme ! …Enfin, bientôt. Vous cherchez quoi ?')] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Du câble haute tension. Quelqu\'un vous en a acheté beaucoup. Un grand type, cheveux blancs.')] },
+          { shot: () => on(S.v, { side: -0.3, d: 1.3 }), min: 1, lines: [L('volt', 'Je… je sais rien, moi. Je vends, je pose pas de questions.'), L('volt', 'Excusez-moi, j\'ai un carton à ranger. Au fond.')] },
+          { shot: () => C3.on(player, { d: 2, side: 0.5, h: 1.7, lh: 1.3 }), min: 1, act: () => { const b = w(4, -3.4); S.v.moveT = b; }, tick: (dt) => { const q = S.v; if (q.moveT && q.moveTo(q.moveT.x, q.moveT.z, 1.2, dt) < 0.3) { q.vx = q.vz = 0; q.moveT = null; face(q, w(5, -3.4).x, w(5, -3.4).z); } }, lines: [L('', '<i>Il te tourne le dos. Le comptoir est à toi.</i>', { dur: 2.4 })] },
+        ] },
+        { type: 'voltsearch' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => ({ from: [VoltShop.O.x + 1.8, 1.8, VoltShop.O.z - 0.6], to: [VoltShop.O.x + 1.7, 1.7, VoltShop.O.z - 0.8], look: [VoltShop.O.x + 1.6, 1.0, VoltShop.O.z - 1.4], dur: 99 }), min: 3.4, lines: [L('', '<i>Un bon de commande. « 200 m de câble haute tension. Payé cash. Client : R. »</i>', { dur: 3.4 }), L('', '<i>Au dos, au stylo : « Si R. repasse, prévenir K. »</i>', { dur: 3 })] },
+          { shot: () => C3.on(player, { d: 1.3, side: 0.35, h: 1.65, lh: 1.6, push: 0.15 }), min: 1, act: () => { save.story.known = save.story.known || {}; save.story.known.kowal = true; }, lines: [L('heros', 'K… Kowalski.'), L('', '<i>Le téléphone vibre. Comme par hasard.</i>', { dur: 2.2 })] },
+          { shot: () => C3.on(player, { d: 1.2, side: -0.35, h: 1.65, lh: 1.6, push: 0.15 }), min: 1, lines: [L('kowal', 'Tu fouilles dans mes affaires, gamin ? Hé hé. Tu cherches Risotto.'), L('kowal', 'Il boit son café au Chien Noir. Le bar des mercenaires, à Oakwood.'), L('kowal', 'Là-bas, on parle qu\'à ceux qui gagnent. Bonne chance.')] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 40; persist(); Room.fade(() => { this.clear(); this.out(); }); setTimeout(() => HUD.big('LE CHIEN NOIR', 'Le bar des mercenaires, à Oakwood', 4, '#c0392b'), 1600); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = VoltShop.on; this.clear(); if (was) this.out(); },
+    };
+  },
+};
+STEPS.voltsearch = {
+  start() { Missions.objective('Fouille le comptoir pendant qu\'il a le dos tourné (E)'); },
+  update() { return VoltMission.S && VoltMission.S.found >= 3; },
+};
+
+// ---------- mission 2 : le Chien Noir ----------
+const ArmWrestle = {
+  // un vrai mini-jeu : appuie vite (E / Espace / bouton), le Taureau pousse
+  start(done) {
+    this.v = 0.5; this.t = 0; this.done = done; this.over = false;
+    const el = this.el = document.createElement('div'); el.id = 'armw';
+    el.style.cssText = 'position:fixed;left:50%;bottom:max(90px,calc(env(safe-area-inset-bottom) + 70px));transform:translateX(-50%);width:min(86vw,420px);z-index:46;text-align:center;font:900 13px system-ui;color:#fff;text-shadow:0 2px 6px #000;user-select:none';
+    el.innerHTML = '<div style="display:flex;justify-content:space-between;letter-spacing:2px"><span>TOI</span><span>LE TAUREAU</span></div><div style="position:relative;height:18px;margin:6px 0 12px;background:linear-gradient(90deg,#2ecc71,#2ecc71 50%,#c0392b 50%,#c0392b);border:2px solid #fff;border-radius:10px;overflow:hidden"><i style="position:absolute;top:-2px;bottom:-2px;width:8px;margin-left:-4px;background:#fff;box-shadow:0 0 10px #fff;left:50%"></i></div><button style="font:900 18px system-ui;letter-spacing:2px;padding:16px 34px;border-radius:14px;border:0;background:#ffd23f;color:#111;box-shadow:0 4px 0 #b38f00;touch-action:manipulation">APPUIE ! (E)</button>';
+    document.body.appendChild(el); this.mark = el.querySelector('i');
+    const push = (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } if (this.over) return; this.v -= 0.045; Audio.play('bump', 0.15); };
+    el.querySelector('button').addEventListener('pointerdown', push);
+    this.key = (e) => { if (e.repeat) return; if (e.key === 'e' || e.key === 'E' || e.key === ' ') push(e); };
+    addEventListener('keydown', this.key, true);
+  },
+  tick(dt) {
+    if (!this.el || this.over) return; this.t += dt;
+    const f = 0.12 + Math.min(0.16, this.t * 0.012) + Math.sin(this.t * 2.3) * 0.05; this.v = Math.min(1, Math.max(0, this.v + f * dt));
+    this.mark.style.left = (this.v * 100) + '%';
+    if (this.v <= 0.02 || this.v >= 0.98) this.end(this.v <= 0.02);
+  },
+  end(won) { this.over = true; removeEventListener('keydown', this.key, true); setTimeout(() => { if (this.el) this.el.remove(); this.el = null; }, 400); const d = this.done; this.done = null; d && d(won); },
+};
+const ChienMission = {
+  S: null,
+  clear() { const S = this.S || {}; if (ArmWrestle.el) { ArmWrestle.over = true; ArmWrestle.el.remove(); ArmWrestle.el = null; removeEventListener('keydown', ArmWrestle.key, true); } for (const q of [S.bar, S.tau, ...(S.m || [])]) if (q && !q.removed) q.remove(); if (ChienNoir.on) ChienNoir.show(false); this.S = null; },
+  out() { const d = risDoor('chiennoir'); ChienNoir.show(false); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; },
+  merc() { return pick([Object.assign({ skin3d: 'thiefa', female: false }, {}), Object.assign({ female: false }, GANG_LOOK.canal()), Object.assign({ skin3d: 'kings2', female: false }, {}), Object.assign({ female: false }, GANG_LOOK.kings())]); },
+  def() {
+    const S = this.S = { m: [] }, L = SAY, w = ChienNoir.w.bind(ChienNoir), O = ChienNoir.O;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.65, lh: 1.55 }, o));
+    const setup = () => {
+      ChienNoir.show(true); timeOfDay = 22; const p = w(0, 4.2); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false;
+      const b = w(-2, -4.4); S.bar = c3npc(b.x, b.z, { skin3d: 'han', female: false }, 0); face(S.bar, player.x, player.z);
+      const t = w(1.5, -0.4); S.tau = c3npc(t.x, t.z, { skin3d: 'bb', female: false }, 0); face(S.tau, player.x, player.z);
+      for (const [x, z] of [[-4.5, 1.7], [-3.7, 3.2], [4.6, -1.7], [3.8, -3.1], [4.6, 3.6]]) { const p2 = w(x, z); const q = c3npc(p2.x, p2.z, this.merc(), 0); face(q, player.x, player.z); S.m.push(q); }
+    };
+    return {
+      title: 'Le Chien Noir', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => ({ from: [O.x + 5, 2.6, O.z + 4.2], to: [O.x + 4.6, 2.4, O.z + 3.8], look: [O.x - 1, 1.2, O.z - 2], dur: 99 }), min: 3.2, act: () => Room.fade(setup), lines: [L('', '<i>Le Chien Noir. La musique s\'arrête. Tout le monde te regarde.</i>', { dur: 3 })] },
+          { shot: () => on(S.bar, { side: 0.3 }), min: 1, lines: [L('barman', 'T\'es perdu, petit ?'), L('heros', 'Je cherche Risotto.'), L('barman', 'Hé. Ici, on parle qu\'à ceux qui gagnent.')] },
+          { shot: () => on(S.tau, { side: -0.35, d: 2, h: 1.9, lh: 1.8 }), min: 1, lines: [L('', '<i>Un colosse se lève. On l\'appelle le Taureau.</i>', { dur: 2.4 }), L('taureau', 'Tu veux une info ? Bats-moi au bras de fer.'), L('taureau', 'Si tu perds… on règle ça à l\'ancienne.')] },
+          { shot: () => C3.two(player, S.tau, { d: 2.6, h: 1.4, lh: 1.0 }), min: 1.6, act: () => { const p = w(1.5, 1.2); player.x = p.x; player.z = p.z; face(player, S.tau.x, S.tau.z); face(S.tau, player.x, player.z); }, lines: [L('', '<i>Les coudes sur la table. Les mains serrées. Trois, deux, un…</i>', { dur: 2.6 })] },
+        ] },
+        { type: 'armwrestle' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.tau, { side: 0.35, d: 1.6 }), min: 1, act: () => { S.tau.state = 'scripted'; S.tau.knockT = 0; S.tau.sitUp = false; const p = w(1.5, -0.4); S.tau.x = p.x; S.tau.z = p.z; face(S.tau, player.x, player.z); }, lines: () => [L('taureau', S.won ? '…Pas mal, le petit. Pas mal du tout.' : 'Ok, ok ! T\'as gagné ! Arrête de cogner !'), L('taureau', 'Le fantôme ? Il dort sur les toits. Près du ponton de Santa Monica.'), L('taureau', 'Il regarde la mer. Toute la nuit. Comme s\'il attendait quelqu\'un.')] },
+          { shot: () => on(S.bar, { side: -0.3 }), min: 1, lines: [L('barman', 'Et petit… s\'il te dit non, insiste pas.')] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 41; persist(); Room.fade(() => { this.clear(); this.out(); }); setTimeout(() => HUD.big('LE TOIT', 'Près du ponton de Santa Monica, la nuit', 4, '#b9a8ff'), 1600); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = ChienNoir.on; this.clear(); if (was) this.out(); },
+    };
+  },
+};
+STEPS.armwrestle = {
+  start(s, c) { const S = ChienMission.S; c.ph = 'arm'; Missions.objective('Bras de fer : appuie vite sur E / Espace (ou le bouton)'); player.lock = true; ArmWrestle.start((won) => { S.won = won; player.lock = false; if (won) { c.ph = 'done'; HUD.big('GAGNÉ !', 'Le Taureau est à terre', 2, '#2ecc71'); Audio.play('pass', 0.6); } else { c.ph = 'brawl'; HUD.big('PERDU…', 'Alors on règle ça à l\'ancienne !', 2.4, '#c0392b'); this.brawl(S); } }); },
+  brawl(S) { const list = [S.tau, S.m[0], S.m[2]]; for (const q of list) { if (!q || q.removed) continue; q.c3fight = true; q.hp = q.hp0 = 110; q.dmgK = 0.8; q.noKill = true; q.getUp = function () { this.state = this.vBeaten ? 'knocked' : 'fight'; this.t = 0; }; q.state = 'fight'; q.t = 0; } S.br = list.filter(Boolean); },
+  update(s, c, dt = 1 / 60) {
+    const S = ChienMission.S; if (!S) return true;
+    if (c.ph === 'arm') { ArmWrestle.tick(dt); return false; }
+    if (c.ph === 'done') return true;
+    let up = 0; for (const g of S.br) { if (g.removed || g.vBeaten) continue; if (g.hp < g.hp0 * 0.3) { g.vBeaten = true; g.state = 'knocked'; g.knockT = 9999; continue; } up++; if (g.state !== 'fight' && g.state !== 'knocked' && !(g.flinchT > 0)) g.state = 'fight'; g.t = 0; }
+    Missions.objective('Baston au Chien Noir : ' + up + ' mercenaire' + (up > 1 ? 's' : '') + ' debout'); return up === 0;
+  },
+};
+
+// ---------- mission 3 : le toit ----------
+const RoofMission = {
+  S: null,
+  clear() { const S = this.S || {}; if (S.r && !S.r.removed) S.r.remove(); if (PierRoof.on) PierRoof.show(false); this.S = null; },
+  out() { const d = risDoor('pierroof'); PierRoof.show(false); player.x = d.x; player.z = d.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; },
+  def() {
+    const S = this.S = {}, L = SAY, w = PierRoof.w.bind(PierRoof), O = PierRoof.O;
+    const setup = () => { PierRoof.show(true); timeOfDay = 23.4; const p = w(-8, 6.5); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; Cam.init = false; const r = w(2, -7.3); S.r = c3npc(r.x, r.z, RISOTTO_LOOK, Math.PI); S.r.state = 'knocked'; S.r.knockT = 9999; S.r.sitUp = true; S.r.h = Math.PI; S.r.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; face(player, r.x, r.z); };
+    return {
+      title: 'Le toit', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => ({ from: [O.x - 9, 4, O.z + 7.5], to: [O.x - 8.5, 3.6, O.z + 7], look: [O.x + 2, 0.8, O.z - 7], dur: 99 }), min: 3.4, act: () => Room.fade(setup), lines: [L('', '<i>L\'escalier de secours. Huit étages. Le vent de la mer.</i>', { dur: 3 })] },
+          { shot: () => ({ from: [O.x + 2.5, 1.4, O.z - 4], to: [O.x + 2.3, 1.5, O.z - 4.5], look: [O.x + 2, 6, O.z - 70], dur: 99 }), min: 3.6, lines: [L('', '<i>Au bord du toit, une silhouette assise. Face au ponton et à sa grande roue.</i>', { dur: 3.4 })] },
+        ] },
+        { type: 'goto', at: w(1.6, -5.4), radius: 1.8, text: 'Approche-toi de Risotto' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(S.r, { d: 1.8, side: 0.5, h: 1.2, lh: 1.0 }), min: 1, act: () => { player.vx = player.vz = 0; face(player, S.r.x, S.r.z); }, lines: [L('risotto', 'Tu m\'as trouvé.', { dur: 2.2 }), L('risotto', 'Peu de gens y arrivent.', { dur: 2.2 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Guido veut te rencontrer. Tu nous as sauvé la vie à la fourrière.')] },
+          { shot: () => ({ from: [S.r.x + 0.4, 1.4, S.r.z + 1.6], to: [S.r.x + 0.3, 1.4, S.r.z + 1.5], look: [S.r.x, 6, S.r.z - 70], dur: 99 }), min: 3, lines: [L('', '<i>Il ne répond pas. Il regarde la grande roue qui tourne, très loin.</i>', { dur: 3 })] },
+          { shot: () => C3.on(S.r, { d: 1.5, side: -0.4, h: 1.2, lh: 1.0 }), min: 1, lines: [L('risotto', 'Hill Tim n\'était qu\'un pion. Celui qui tire les ficelles est toujours là-haut.'), L('risotto', 'Kaimaxus. Je veux le voir tomber.')] },
+          { shot: () => C3.two(player, S.r, { d: 2.6, h: 1.5, lh: 1.2 }), min: 2.4, act: () => { S.r.state = 'scripted'; S.r.sitUp = false; S.r.knockT = 0; face(S.r, player.x, player.z); }, lines: [L('', '<i>Il se lève.</i>', { dur: 2 })] },
+          { shot: () => C3.on(S.r, { d: 1.6, side: 0.35, h: 1.75, lh: 1.7 }), min: 1, lines: [L('risotto', 'Je viens.', { dur: 2.4 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 42; persist(); Room.fade(() => { this.clear(); this.out(); }); setTimeout(() => HUD.big('RISOTTO REJOINT LA BANDE', 'Prochaine étape : la tour de Kaimaxus', 4.5, '#b9a8ff'), 1600); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = PierRoof.on; this.clear(); if (was) this.out(); },
+    };
+  },
+};
+
+// ---------- interactions, histoire, téléphone ----------
+{ const _nb = nearbyInteraction; nearbyInteraction = function () {
+  const D = RisD();
+  if (D && VoltShop.on && VoltMission.S && Missions.active && Missions.active.def.title === 'Le fil électrique') {
+    const S = VoltMission.S; for (let i = S.found; i < S.spots.length; i++) { const sp = S.spots[i], p = VoltShop.w(sp[0], sp[1]); if (i === S.found && Math.hypot(player.x - p.x, player.z - p.z) < 1.2) return { label: '🔎 ' + sp[2], fn: () => { S.found++; Audio.play('pick', 0.5); notify(S.found < 3 ? pick(['Des factures. Rien.', 'Des piles, des fusibles… rien.']) : '📄 Un bon de commande !', S.found < 3 ? '#ffffff' : '#ffd23f'); } }; }
+    return null;
+  }
+  return _nb();
+}; }
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 38) {
+    Story.setObj('<b>Retrouver Risotto</b> : Guido veut le rencontrer…');
+    D.w38 = (D.w38 || 0) + dt; if (D.w38 > 18 && !G.set && !G.ui) { D.ph = 39; persist(); Phone.text('Paco', 'Le fil électrique du Gouffre, ça s\'achète pas au supermarché. Y a un magasin louche sur Main Street : Volt Brothers.'); setTimeout(() => notify('📱 Paco : le magasin Volt Brothers', '#3ae3ff'), 1200); }
+    return;
+  }
+  const go = (k, mk) => { const p = risDoor(k), d = Math.hypot(player.x - p.x, player.z - p.z); if (d < 12 && !G.set && !G.inside && !player.dead) { if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0; Missions.start(mk()); } return [p, d]; };
+  if (D.ph === 39) { const p = risDoor('voltshop'), d = Math.hypot(player.x - p.x, player.z - p.z); Story.setObj('<b>Le fil électrique</b> : le magasin <b>Volt Brothers</b>, Main Street (' + Math.round(d) + ' m)', p); go('voltshop', () => VoltMission.def()); return; }
+  if (D.ph === 40) { const p = risDoor('chiennoir'), d = Math.hypot(player.x - p.x, player.z - p.z); Story.setObj('<b>Le Chien Noir</b> : le bar des mercenaires, à Oakwood (' + Math.round(d) + ' m)', p); go('chiennoir', () => ChienMission.def()); return; }
+  if (D.ph === 41) { const p = risDoor('pierroof'), d = Math.hypot(player.x - p.x, player.z - p.z), night = timeOfDay >= 20 || timeOfDay < 5; Story.setObj(night ? '<b>Le toit</b> : près du ponton de Santa Monica (' + Math.round(d) + ' m)' : '<b>Le toit</b> : Risotto n\'y est que <b>la nuit</b> (après 20 h)', p); if (night) go('pierroof', () => RoofMission.def()); return; }
+  if (D.ph === 42) { Story.setObj('<b>Risotto</b> est avec vous. La suite arrive bientôt… (la tour de Kaimaxus)'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D.ph >= 39 && D.ph <= 42) { const m = { 39: '<b>Paco :</b> Le magasin Volt Brothers, Main Street.', 40: '<b>Kowalski :</b> Le Chien Noir, à Oakwood. On parle qu\'à ceux qui gagnent.', 41: '<b>Le Taureau :</b> Les toits, près du ponton. La nuit.', 42: '<b>Paco :</b> Risotto est avec nous ?! Faut prévenir Guido !' }[D.ph]; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { VoltShop, ChienNoir, PierRoof, VoltMission, ChienMission, RoofMission, ArmWrestle, risDoor });
 </script>
 </body>
 </html>
