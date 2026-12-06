@@ -17125,7 +17125,7 @@ const QgOffice = {
     // (pas de murs de collision ici : ils attireraient la caméra des cinématiques)
     this.light = new THREE.PointLight(0xffe2b0, 0, 12, 1.5); this.light.position.set(O.x, GROUND_Y + 3, O.z); this.light.visible = false; scene.add(this.light); QgRoom.lights.push(this.light); this.light._I = 6;
   },
-  tick() { if (!QgRoom.on) return; this.build(); const A = Missions.active; const f = !(A && A.def.title === 'Notre QG'); this.g.visible = f; if (!this.cartons) { this.cartons = []; QgRoom.root.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === 'a8865a') this.cartons.push(o); }); } for (const c of this.cartons) c.visible = !f; },
+  tick() { if (!QgRoom.on) return; this.build(); const A = Missions.active; const f = !(A && A.def.title === 'Notre QG'); this.g.visible = f; if (!this.cartons) { this.cartons = []; QgRoom.root.traverse(o => { const c = o.isMesh && o.material && o.material.color; if (c && typeof c.getHexString === 'function' && c.getHexString() === 'a8865a') this.cartons.push(o); }); } for (const c of this.cartons) c.visible = !f; },
 };
 
 // ---------- le coffre de l'équipe ----------
