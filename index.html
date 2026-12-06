@@ -17981,6 +17981,7 @@ STEPS.pacotalk = {
   start(s, c) { if (PrepDiv.S) PrepDiv.S.pt = c; c.r = 0; c.done = false; player.lock = true; STEPS.pacotalk.open(c); },
   open(c) {
     const R = PACO_ROUNDS[c.r], S = PrepDiv.S; if (!R || !S) { c.done = true; return; }
+    try { Cutscene.play([Object.assign({ dur: 99 }, C3.two(S.paco, S.tiago, { d: 3.0, h: 1.55, lh: 1.35 }))], { x: 0, z: 0 }, () => { }); } catch (e) { }
     const opts = [{ t: R.ok, ok: true }, ...R.bad.map(b => ({ t: b[0], ok: false, rep: b[1] }))].sort(() => Math.random() - 0.5);
     openPanel(`<h2>🎭 Le baratin de Paco <small style="opacity:.6">(${c.r + 1} / 3)</small></h2><p>${R.q}</p><p style="opacity:.75;margin-top:-4px">Qu'est-ce que Paco répond ?</p>` + opts.map((o, i) => `<button class="btn" data-a="o${i}" style="text-align:left"><b>${o.t}</b></button>`).join(''), (a) => {
       const o = opts[+String(a).slice(1)]; if (!o) return; closePanel();
@@ -17988,7 +17989,7 @@ STEPS.pacotalk = {
       else { Subs.say([SAY('paco', o.t, { dur: 2.4 }), SAY('tiago', o.rep, { dur: 2.6 }), SAY('paco', pick(['Attends, attends, je recommence !', 'Non, non, c\'était un essai. On reprend !', 'Ok. Ok. J\'ai un autre truc.']), { dur: 2.2 })]); Audio.play('blip', 0.4); setTimeout(() => { if (PrepDiv.S) STEPS.pacotalk.open(c); }, 7600); }
     }, true);
   },
-  update(s, c, dt = 1 / 60) { const S = PrepDiv.S; if (!S) return true; if (S.dog) S.dog.tick(dt); Missions.objective('La répétition : aide Paco à embobiner Tiago (' + c.r + ' / 3)'); if (c.done) player.lock = false; return c.done; },
+  update(s, c, dt = 1 / 60) { const S = PrepDiv.S; if (!S) return true; if (S.dog) S.dog.tick(dt); Missions.objective('La répétition : aide Paco à embobiner Tiago (' + c.r + ' / 3)'); if (c.done) { player.lock = false; if (Cutscene.active) Cutscene.end(); } return c.done; },
 };
 
 // ---------- 🎬 la veille, au QG ----------
