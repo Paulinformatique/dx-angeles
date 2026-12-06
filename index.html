@@ -15819,6 +15819,14 @@ const Fronts = {
       // l'escalier de secours en zigzag, sur la façade
       const steel = M('#2b2b2b', 0.6, 0.6); for (let f = 1; f <= 6; f++) { const y = f * 3.4; add(new THREE.BoxGeometry(W * 0.6, 0.08, 1.1), steel, 0, y, F + 0.6); add(new THREE.BoxGeometry(W * 0.6, 0.04, 0.04), steel, 0, y + 1.0, F + 1.15); const st2 = add(new THREE.BoxGeometry(0.9, 0.06, Math.hypot(3.4, W * 0.5)), steel, f % 2 ? -W * 0.05 : W * 0.05, y - 1.7, F + 0.6); st2.rotation.set(0, Math.PI / 2, (f % 2 ? 1 : -1) * Math.atan2(3.4, W * 0.5)); }
       add(new THREE.CylinderGeometry(1.4, 1.4, 2.4, 16), M('#8a6a4a', 0.8), -W / 2 + 2.2, H + 2.4, -D / 2 + 2.2); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 6), M('#444444', 0.6, 0.6), -W / 2 + 2.2 + x, H + 0.6 + 0.4, -D / 2 + 2.2 + z);
+    } else if (kind === 'office') {
+      const H = 10.5, wm = M('#ffffff', 0.3, 0.3, { map: winTex(0.15, '#2a3038') }); rep(wm, Math.round(W / 3), 3); wm.emissive = new THREE.Color('#ffffff'); wm.emissiveMap = wm.map; wm.emissiveIntensity = 0.2;
+      add(new THREE.BoxGeometry(W, H, D), wm, 0, H / 2, 0); add(new THREE.BoxGeometry(W + 0.4, 0.5, D + 0.4), M('#2a2c30', 0.6, 0.4), 0, H + 0.25, 0); box(W, D);
+      add(new THREE.BoxGeometry(W + 0.1, 3.2, D + 0.1), M('#3a3f46', 0.5, 0.4), 0, 1.6, 0); door('#15191e', 2.0, 2.6);
+      add(new THREE.BoxGeometry(4.4, 0.2, 2.2), M('#2a2c30', 0.5, 0.5), 0, 3.1, F + 1.0);
+      const own = !!(save.story && save.story.c2 && save.story.c2.qgBought);
+      st.sign = add(new THREE.PlaneGeometry(Math.min(W - 1, 7), 1.1), glow(own ? 'QG' : 'À VENDRE · BUREAUX', own ? { color: '#ffffff', glow: '#ff2d55', bg: '#111111', size: 96, w: 768, h: 128 } : { color: '#111111', bg: '#ffd23f', size: 64, w: 768, h: 128, border: '#111111' }), 0, 3.85, F + 0.06, 0, false);
+      for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.35, 0.3, 0.8, 10), M('#2f2f2f', 0.7), sx * 3.2, 0.4, F + 1.3);
     } else if (kind === 'tower') {
       const H = 96, gm = M('#ffffff', 0.18, 0.6, { map: winTex(0.28, '#0a1018') }); rep(gm, Math.round(W / 3), 24); gm.emissive = new THREE.Color('#ffffff'); gm.emissiveMap = gm.map; gm.emissiveIntensity = 0.35;
       add(new THREE.BoxGeometry(W, H - 6, D), gm, 0, 6 + (H - 6) / 2, 0); box(W, D);
@@ -15837,6 +15845,7 @@ const Fronts = {
     } catch (e) { console.error('front ' + k, e); } finally { WALL_REC = null; }
     const d = W2(0, F + 1.6); st.door = d; st.h = S.h; PLACES[k].pos = { x: d.x, z: d.z }; PLACES[k].h = S.h; try { BigMap.base = null; } catch (e) { }
   },
+  ownSign() { const st = this.st.qg; if (!st || !st.sign) return; st.sign.material = new THREE.MeshBasicMaterial({ map: Room.texText('QG', { color: '#ffffff', glow: '#ff2d55', bg: '#111111', size: 96, w: 768, h: 128 }), transparent: true, toneMapped: false }); },
   tick(dt) { const b = this.st.tower && this.st.tower.blink; if (b) b.visible = (performance.now() % 1400) < 700; },
 };
 
@@ -16327,22 +16336,15 @@ const TowFinal = {
       { shot: () => C3.on(Gd, { d: 2.2, side: 0.4, h: 1.0, lh: 0.5 }), min: 2.4, act: () => { S.jo.punch = 0.001; Audio.play('punch', 1); Cam.shake = 0.5; Gd.sitUp = false; }, lines: [L('enzo', '…Oups.', { dur: 2.4 })] },
       { shot: () => C3.at(O, [6, 6, 6], [5.6, 5.8, 5.6], [-3, 0.5, -7]), min: 3.6, act: () => { for (let i = 0; i < 4; i++) setTimeout(() => Audio.play('horn', 0.18), i * 700); }, lines: [L('', '<i>Kaimaxus ne se relèvera pas.</i>', { dur: 2.6 }), L('', '<i>Dehors, des sirènes.</i>', { dur: 1.8 })] },
       { shot: () => C3.on(S.ris, { d: 1.7, side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Les sirènes. Faut y aller.')] },
-      { shot: () => C3.two(S.jo, S.paco, { d: 2.4, h: 1.2, lh: 0.6 }), min: 1, act: () => { const P = S.paco; S.jo.x = P.x + 0.8; S.jo.z = P.z + 0.3; face(S.jo, P.x, P.z); S.jo.state = 'knocked'; S.jo.knockT = 9999; S.jo.sitUp = true; S.jo.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; }, lines: [L('josephy', 'Paco… T\'aurais adoré voir ça, toi.', { dur: 3 })] },
-      { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Repose-toi, Paco. On a gagné.', { dur: 3 })] },
+      { shot: () => C3.two(S.jo, S.paco, { d: 2.4, h: 1.2, lh: 0.6 }), min: 1, act: () => { const P = S.paco; S.jo.x = P.x + 0.8; S.jo.z = P.z + 0.3; face(S.jo, P.x, P.z); S.jo.state = 'knocked'; S.jo.knockT = 9999; S.jo.sitUp = true; S.jo.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; }, lines: [L('josephy', 'Paco… Paco, réponds-moi…', { dur: 2.6 }), L('', '<i>Un souffle. Tout petit.</i>', { dur: 2.2 })] },
+      { shot: () => C3.on(S.jo, { d: 1.4, side: 0.35, h: 1.1, lh: 1.0, push: 0.1 }), min: 1, lines: [L('josephy', 'IL RESPIRE ! IL RESPIRE ENCORE !', { dur: 2.6 })] },
+      { shot: () => C3.on(S.ris, { d: 1.7, side: 0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Une voiture. Tout de suite.', { dur: 2.2 })] },
     ];
   },
   done() {
-    const D = Ch2.D; D.ph = 50; D.pacoDead = true; D.guidoDead = true; persist(); Tw.ck = null;
-    try { Rep.add(3000, 'Kaimaxus'); money(20000, 'Kaimaxus'); } catch (e) { }
+    const D = Ch2.D; D.ph = 48; persist(); Tw.ck = null;
     Room.fade(() => { this.clear(); G.set = false; Fronts.out('tower'); });
-    const st = save.stats || {};
-    setTimeout(() => ChapterCard.show({
-      n: 3, title: 'LA TOUR', cash: 20000, rep: 3000, crew: ['josephy', 'risotto'],
-      stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['Kaimaxus', 'BOSS ÉLIMINÉ'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
-      next: 'Chapitre 4 — Le QG',
-      teaser: 'La tour est saisie. Un million pour la racheter. Le bureau du 66e étage t\'attend…',
-      after: () => { },
-    }), 3600);
+    setTimeout(() => Missions.start(TowHosp.def()), 900);
   },
 };
 STEPS.gboss = {
@@ -16415,7 +16417,7 @@ STEPS.gboss = {
       if (S.t > 0.95) { scene.remove(S.ring); S.ring = null; Audio.play('explosion', 0.35); Cam.shake = 0.6; if (Math.hypot(player.x - Gd.x, player.z - Gd.z) < 3.5) TowFinal.hit(player, 18, true); if (j && Math.hypot(j.x - Gd.x, j.z - Gd.z) < 3.5) TowFinal.hit(j, 0, true); S.mode = 'recover'; S.t = 0; }
     } else if (S.mode === 'dizzy') { Gd.vx = Gd.vz = 0; Gd.h += Math.sin(S.t * 9) * 0.03; if (S.t > 2.2) { S.mode = 'walk'; S.special = rnd(3, 5); S.cd = 0.6; } }
     else if (S.mode === 'recover') { Gd.vx = Gd.vz = 0; if (S.t > 0.9) { S.mode = 'walk'; S.special = rnd(3, 5); S.cd = 0.6; } }
-    if (S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.05) Subs.say([SAY('enzo', pick(['Je t\'ai tout appris.', 'Tu crois que tu peux me battre chez moi ?', 'Jo… Ton frère criait moins fort.', 'Allez, petit. Montre-moi.']), { dur: 1.6 })]);
+    if (S.mode === 'walk' && Subs.idle && Math.random() < dt * 0.05) Subs.say([SAY('enzo', pick(['Je t\'ai tout appris.', 'Tu crois que tu peux me battre chez moi ?', 'Allez, petit. Montre-moi.']), { dur: 1.6 })]);
     Missions.objective('Bats Guido ! ' + (S.mode === 'reload' ? '· il recharge, FONCE !' : S.phase === 1 ? '· il esquive : attends qu\'il attaque' : ''));
     return false;
   },
@@ -16471,6 +16473,195 @@ const TowWait = {
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 43 && D.ph <= 50) { const m = D.ph === 43 ? '<b>Paco :</b> Au parking de la bande ! Vite !' : D.ph === 44 ? '<b>Paco :</b> On t\'attend devant la tour. Guido compte sur nous.' : D.ph < 50 ? '<b>…</b> Pas de réseau.' : '<b>Josephsson :</b> La tour est saisie. Un million, paraît. On l\'aura, le zig.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { Lobby, Cab, Stairs, Tw, TowCall, TowHall, TowOffice, TowStairs, TowFinal, TowWait });
+// ==== 46_hopital.js ====
+// =====================================================================
+//  PACO À L'HÔPITAL, PUIS NOTRE PROPRE QG
+//  ph 48 : 🎬 Paco respire encore → 🎮 fonce à l'hôpital avant que sa vie tombe à zéro
+//          → 🎬 les urgences : il est sauvé. « On monte notre propre QG. »          → ph 50 (fin du chapitre 3)
+//  ph 50 : 🎮 réunir 100 000 $ pour financer le QG                                  → ph 51
+//  ph 51 : trouver de nouveaux membres (à suivre)
+// =====================================================================
+const DOC_LOOK = { female: false, shirt: '#f4f6f8', pants: '#dfe7ee', hairStyle: 'short', jacket: '#ffffff' };
+const NURSE_LOOK = { female: true, shirt: '#7fc8a9', pants: '#7fc8a9', hairStyle: 'bun' };
+const QG_COST = 100000, QG_PART = 50000; // Jo et Risotto apportent l'autre moitié
+// le futur QG : des bureaux à vendre à Kujota, juste à côté de chez toi
+function qgPlace() {
+  if (PLACES.qg) return PLACES.qg; const H = PLACES.home && PLACES.home.pos; if (!H) return null; const ll = w2ll(H.x, H.z);
+  PLACES.qg = { name: 'Bureaux à vendre (à côté de chez toi)', lat: ll.lat, lon: ll.lon, icon: '🏢', color: '#ffd23f', noRing: true };
+  Fronts.defs.qg = { kind: 'office', sizes: [[12, 10], [10, 9], [9, 8]] }; return PLACES.qg;
+}
+const QgRoom = risSet({ x: 74000, z: 0 }, function ({ M, add, L, wall }) {
+  const f = add(new THREE.PlaneGeometry(12, 9), M('#4a4440', 0.8), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  const wl = M('#d8d2c6', 0.95); add(new THREE.BoxGeometry(12, 3.4, 0.2), wl, 0, 1.7, 4.5); add(new THREE.BoxGeometry(0.2, 3.4, 9), wl, -6, 1.7, 0); add(new THREE.BoxGeometry(0.2, 3.4, 9), wl, 6, 1.7, 0); add(new THREE.BoxGeometry(12, 0.2, 9), M('#bdb6aa', 0.95), 0, 3.45, 0);
+  // la baie vitrée : la ville la nuit, Kujota au premier plan, la tour au loin
+  const city = canvasTex(1024, 384, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1230'); gr.addColorStop(0.7, '#2a2a55'); gr.addColorStop(1, '#5a3a4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; for (let i = 0; i < 90; i++) g.fillRect(Math.random() * w, Math.random() * h * 0.45, 1.5, 1.5);
+    let x = 0; while (x < w) { const bw = 30 + Math.random() * 60, bh = 60 + Math.random() * 170; g.fillStyle = '#0a0d16'; g.fillRect(x, h - bh, bw, bh); for (let yy = h - bh + 8; yy < h - 6; yy += 12) for (let xx = x + 5; xx < x + bw - 6; xx += 10) if (Math.random() < 0.3) { g.fillStyle = Math.random() < 0.8 ? '#ffd88a' : '#9fd0ff'; g.fillRect(xx, yy, 5, 6); } x += bw + 2; }
+    g.fillStyle = '#05070c'; g.fillRect(w * 0.62, h * 0.08, 46, h); g.fillStyle = '#ff2d55'; g.font = '900 34px system-ui'; g.fillText('K', w * 0.62 + 11, h * 0.16); }, false);
+  add(new THREE.PlaneGeometry(10, 2.6), new THREE.MeshBasicMaterial({ map: city, toneMapped: false }), 0, 1.75, -4.55).castShadow = false;
+  const fr = M('#1b1b1b', 0.5, 0.6); add(new THREE.BoxGeometry(12, 0.25, 0.3), fr, 0, 0.4, -4.5); add(new THREE.BoxGeometry(12, 0.25, 0.3), fr, 0, 3.1, -4.5); for (const x of [-6, -3.3, -0.6, 2.1, 4.8, 6]) add(new THREE.BoxGeometry(0.12, 2.8, 0.25), fr, Math.min(5.9, Math.max(-5.9, x)), 1.75, -4.5);
+  for (const [x, z, s2] of [[-4, 2.5, 0.8], [-3.3, 2.9, 0.6], [4.2, 3, 0.9], [3.4, 2.6, 0.5]]) add(new THREE.BoxGeometry(s2, s2 * 0.7, s2), M('#a8865a', 0.9), x, s2 * 0.35, z);
+  add(new THREE.BoxGeometry(2.2, 0.8, 1), M('#3a2a1e', 0.6), 3.5, 0.4, -0.5);
+  for (const [a, b, c, d] of [[-6, -4.5, 6, -4.5], [-6, 4.5, 6, 4.5], [-6, -4.5, -6, 4.5], [6, -4.5, 6, 4.5]]) wall(a, b, c, d);
+  L(0x9fb4ff, 0, 2.6, -3.5, 6, 9); L(0xffe2b0, 0, 3, 2, 4, 10);
+});
+const QgBuy = {
+  S: null,
+  clear() { const S = this.S || {}; Tw.rm([S.jo, S.ris, S.agent]); if (QgRoom.on) { QgRoom.show(false); Fronts.out('qg'); } player.lock = false; this.S = null; },
+  def() {
+    const S = this.S = {}, L = SAY;
+    const setup = () => {
+      const d = Fronts.door('qg'), h = Fronts.h('qg'); player.vx = player.vz = 0; player.h = h + Math.PI;
+      const P = (s2, f) => kujAround({ x: d.x + Math.cos(h) * s2 + Math.sin(h) * f, z: d.z - Math.sin(h) * s2 + Math.cos(h) * f }, 0);
+      const a = P(-1.6, 0.6), b = P(1.8, 0.8), c = P(0, -0.6);
+      S.jo = c3npc(a.x, a.z, JO_LOOK, 0); S.ris = c3npc(b.x, b.z, RISOTTO_LOOK, 0); S.agent = c3npc(c.x, c.z, Object.assign({ female: false, shirt: '#ffffff', pants: '#2a2f3a', jacket: '#2a2f3a', hairStyle: 'short', glasses: true }), 0);
+      for (const q of [S.jo, S.ris, S.agent]) face(q, player.x, player.z);
+    };
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.65, lh: 1.55 }, o));
+    return {
+      title: 'Notre QG', kind: 'story', lock: true, noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => { const d = Fronts.door('qg'), h = Fronts.h('qg'); return { from: [d.x + Math.sin(h) * 12 + Math.cos(h) * 5, 2.6, d.z + Math.cos(h) * 12 - Math.sin(h) * 5], to: [d.x + Math.sin(h) * 11.5 + Math.cos(h) * 4.8, 2.7, d.z + Math.cos(h) * 11.5 - Math.sin(h) * 4.8], look: [d.x, 4, d.z], dur: 99 }; }, min: 3, act: () => setup(), lines: [L('', '<i>Kujota. Trois étages de bureaux vides, juste à côté de chez toi.</i>', { dur: 3 })] },
+          { shot: () => on(S.agent, { side: 0.35 }), min: 1, lines: [L('', 'L\'agent : Trois étages, un parking, une vue sur tout Kujota.', { dur: 3 }), L('', 'L\'agent : Cent mille. En liquide, comme convenu… je ne pose pas de questions.', { dur: 3.2 })] },
+          { shot: () => C3.two(player, S.agent, { d: 2.8, h: 1.5, lh: 1.3 }), min: 2.4, act: () => { money(-QG_PART, 'QG'); Audio.play('cash'); const D = Ch2.D; D.qgBought = true; persist(); Fronts.ownSign(); }, lines: [L('', '<i>Tes 50 000, plus les 50 000 de Jo et Risotto. La mallette change de mains. Les clés aussi.</i>', { dur: 3.2 })] },
+          { shot: () => { const d = Fronts.door('qg'), h = Fronts.h('qg'); return { from: [d.x + Math.sin(h) * 7, 1.6, d.z + Math.cos(h) * 7], to: [d.x + Math.sin(h) * 6.6, 1.8, d.z + Math.cos(h) * 6.6], look: [d.x, 4, d.z], dur: 99 }; }, min: 2.6, act: () => { Tw.rm([S.agent]); S.agent = null; }, lines: [L('', '<i>L\'enseigne s\'allume. QG.</i>', { dur: 2.6 })] },
+          // dernier étage, devant la baie vitrée
+          { shot: () => C3.at(QgRoom.O, [0.4, 1.7, 3.6], [0.3, 1.7, 3.2], [0, 1.5, -4.5]), min: 3.6, act: () => Room.fade(() => { QgRoom.show(true); timeOfDay = 22.5; const w = QgRoom.w.bind(QgRoom); const p = w(0, -3.4); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.lock = true; Cam.init = false; const a = w(-1.4, -3.2), b2 = w(1.5, -3.3); Tw.place(S.jo, a.x, a.z, Math.PI); Tw.place(S.ris, b2.x, b2.z, Math.PI); S.jo.pin = { x: a.x, z: a.z }; S.ris.pin = { x: b2.x, z: b2.z }; }), lines: [L('', '<i>Le dernier étage. Vide, des cartons. Et une grande baie vitrée sur la ville.</i>', { dur: 3.4 })] },
+          { shot: () => C3.at(QgRoom.O, [-2.6, 1.6, -2.2], [-2.5, 1.6, -2.3], [0.2, 1.5, -3.6]), min: 1, lines: [L('josephy', 'Notre QG. À nous. Raph aurait adoré.', { dur: 2.8 })] },
+          { shot: () => C3.at(QgRoom.O, [2.9, 1.7, -2.0], [2.8, 1.7, -2.1], [1.2, 1.6, -3.6]), min: 1, lines: [L('risotto', 'Un QG, c\'est des murs. Une bande, c\'est des gens. On est trois.', { dur: 3 })] },
+          { shot: () => C3.at(QgRoom.O, [0.5, 1.75, -1.6], [0.45, 1.75, -1.75], [0, 1.6, -4.5]), min: 1, lines: [L('heros', 'Kujota. Le Gouffre. La tour. Toute la ville.', { dur: 3 }), L('heros', 'On va la remettre dans l\'ordre.', { dur: 3 })] },
+          { shot: () => C3.at(QgRoom.O, [0, 2.2, 3.9], [0, 2.0, 3.4], [0, 1.5, -4.5]), min: 1, lines: [L('heros', 'Et pour ça… on recrute.', { dur: 2.8 })] },
+        ] },
+      ],
+      onComplete: () => { const D = Ch2.D; D.ph = 52; persist(); Room.fade(() => this.clear()); setTimeout(() => HUD.big('TON QG', 'Kujota · à côté de chez toi', 4, '#ff2d55'), 1500); },
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+};
+
+const TowHosp = {
+  S: null,
+  bar(k) {
+    let el = document.getElementById('pacobar'); if (k == null) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'pacobar'; el.style.cssText = 'position:fixed;top:calc(max(54px,env(safe-area-inset-top)) + 40px);left:50%;transform:translateX(-50%);width:min(74vw,380px);z-index:30;pointer-events:none;text-align:center;font:900 12px system-ui;letter-spacing:3px;color:#ffe9a8;text-shadow:0 2px 6px #000'; el.innerHTML = 'PACO<div style="margin-top:3px;height:10px;background:rgba(0,0,0,.6);border:2px solid rgba(255,220,120,.85);border-radius:6px;overflow:hidden"><i style="display:block;height:100%;width:100%;background:linear-gradient(#ffd23f,#e67e22);transition:width .2s"></i></div>'; document.body.appendChild(el); }
+    const i = el.querySelector('i'); i.style.width = Math.max(0, k * 100) + '%'; i.style.background = k < 0.3 ? 'linear-gradient(#ff6b6b,#c0392b)' : 'linear-gradient(#ffd23f,#e67e22)';
+  },
+  clear() { const S = this.S || {}; this.bar(null); Tw.rm([S.jo, S.ris, S.paco, S.doc, ...(S.nurses || [])]); this.S = null; },
+  def() {
+    const S = this.S = { nurses: [] }, L = SAY;
+    const at = () => Fronts.door('tower'), H = () => placePos('hospital');
+    const setup = () => {
+      if (Lobby.on) Lobby.show(false); G.set = false; Fronts.out('tower'); timeOfDay = 0.5;
+      const d = at(), h = Fronts.h('tower'), r = roadSpot(d.x, d.z, 6, 30, 1) || { x: d.x + Math.sin(h) * 9, z: d.z + Math.cos(h) * 9, h: h + Math.PI / 2 };
+      let v = player.vehicle; if (!v) { v = new Vehicle('suv', r.x, r.z, r.h || 0, { kind: 'abandoned', owned: true, locked: false, keep: true }); try { v.setColor('#1b1b1b'); } catch (e) { } }
+      v.locked = false; v.owned = true; S.car = v;
+      const near = (k, i) => kujAround({ x: (d.x + v.x) / 2 + Math.cos(h) * k, z: (d.z + v.z) / 2 - Math.sin(h) * k }, i);
+      const a = near(0, 0), b = near(1.2, 1), c = near(-1.4, 2);
+      S.paco = c3npc(a.x, a.z, PACO_L, 0); S.paco.state = 'knocked'; S.paco.knockT = 9999; S.paco.getUp = function () { this.state = 'knocked'; this.knockT = 9999; };
+      S.jo = c3npc(b.x, b.z, JO_LOOK, 0); face(S.jo, S.paco.x, S.paco.z); S.ris = c3npc(c.x, c.z, RISOTTO_LOOK, 0); face(S.ris, v.x, v.z);
+      const p = kujAround({ x: a.x + 1.6, z: a.z + 1.6 }, 3); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.vx = player.vz = 0; face(player, S.paco.x, S.paco.z); Cam.init = false;
+    };
+    return {
+      title: 'Tiens bon, Paco', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: () => { const d = at(), h = Fronts.h('tower'); return { from: [d.x + Math.sin(h) * 9 + Math.cos(h) * 4, 3.2, d.z + Math.cos(h) * 9 - Math.sin(h) * 4], to: [d.x + Math.sin(h) * 8.6 + Math.cos(h) * 3.8, 3.0, d.z + Math.cos(h) * 8.6 - Math.sin(h) * 3.8], look: [d.x, 1, d.z], dur: 99 }; }, min: 3, act: () => Room.fade(setup), lines: [L('', '<i>Dehors. Jo et Risotto portent Paco jusqu\'à une voiture.</i>', { dur: 3 })] },
+          { shot: () => C3.on(S.paco, { d: 1.9, side: 0.6, h: 0.9, lh: 0.3 }), min: 1, lines: [L('paco', '…J\'ai froid, les gars…', { dur: 2.4 })] },
+          { shot: () => C3.on(S.jo, { d: 1.5, side: 0.35, h: 1.6, lh: 1.5 }), min: 1, act: () => face(S.jo, S.paco.x, S.paco.z), lines: [L('josephy', 'Tais-toi et tiens bon, crétin. Tu m\'entends ? TIENS BON.', { dur: 3 })] },
+          { shot: () => C3.on(S.ris, { d: 1.7, side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'L\'hôpital. North of Montana. Conduis. Vite.', { dur: 2.8 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, act: () => { Tw.rm([S.paco, S.jo, S.ris]); S.paco = S.jo = S.ris = null; }, lines: [L('', '<i>Paco sur la banquette arrière. Jo lui tient la main. Risotto à l\'avant.</i>', { dur: 3 })] },
+        ] },
+        { type: 'fn', fn: () => { Missions.active.vehicles.paco = S.car; } },
+        { type: 'enterVeh', id: 'paco', text: 'Monte dans la voiture, vite !' },
+        { type: 'pacodrive' },
+        { type: 'c3cine', beats: () => this.erBeats() },
+      ],
+      onComplete: () => this.done(),
+      onFail: () => { try { Cine.kill(); } catch (e) { } this.clear(); },
+    };
+  },
+  erBeats() {
+    const S = this.S, L = SAY, Hp = placePos('hospital');
+    const setup = () => {
+      if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
+      const C = kujAround({ x: player.x, z: player.z }, 0), P = (i) => kujAround(C, i);
+      const a = P(1), b = P(2), c = P(3), dd = P(4), e = P(5), f = P(6);
+      S.paco = c3npc(a.x, a.z, PACO_L, 0); S.paco.state = 'knocked'; S.paco.knockT = 9999; S.paco.getUp = function () { this.state = 'knocked'; this.knockT = 9999; };
+      S.jo = c3npc(b.x, b.z, JO_LOOK, 0); S.ris = c3npc(c.x, c.z, RISOTTO_LOOK, 0); S.doc = c3npc(dd.x, dd.z, DOC_LOOK, 0);
+      for (const p of [e, f]) { const n = c3npc(p.x, p.z, NURSE_LOOK, 0); face(n, S.paco.x, S.paco.z); S.nurses.push(n); }
+      for (const q of [S.jo, S.ris, S.doc, player]) face(q, S.paco.x, S.paco.z);
+    };
+    return [
+      { shot: () => C3.on(player, { d: 3.4, side: 1.2, h: 2.6, lh: 1.0 }), min: 3, act: () => { setup(); this.bar(null); }, lines: [L('', '<i>Les urgences. Deux infirmières attrapent Paco. Un brancard, des cris, des portes battantes.</i>', { dur: 3.4 })] },
+      { shot: () => C3.on(S.doc, { d: 1.7, side: 0.35, h: 1.65, lh: 1.55 }), min: 1, lines: [L('', 'Le médecin : Une balle ?! Au bloc, MAINTENANT !', { dur: 2.4 })] },
+      { shot: () => C3.two(player, S.jo, { d: 3, h: 1.4, lh: 1.1 }), min: 3, act: () => { Tw.rm([S.paco, ...S.nurses]); S.paco = null; S.nurses = []; const j = S.jo; j.state = 'knocked'; j.knockT = 9999; j.sitUp = true; j.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; timeOfDay = 4; }, lines: [L('', '<i>Trois heures plus tard. À la sortie de l\'hôpital, le jour se lève.</i>', { dur: 3 })] },
+      { shot: () => C3.on(S.doc, { d: 1.7, side: -0.35, h: 1.65, lh: 1.55 }), min: 1, act: () => { for (const q of [S.ris, player]) face(q, S.doc.x, S.doc.z); }, lines: [L('', 'Le médecin : Il est tiré d\'affaire.', { dur: 2.4 }), L('', 'Le médecin : La balle est passée à deux centimètres du cœur. Votre ami a eu une chance folle.', { dur: 3.4 })] },
+      { shot: () => C3.on(S.jo, { d: 1.6, side: 0.4, h: 1.1, lh: 0.9 }), min: 1, lines: [L('josephy', '…', { dur: 1.4 }), L('josephy', 'Ce crétin. Il fait jamais rien comme tout le monde.', { dur: 2.8 })] },
+      { shot: () => C3.on(S.ris, { d: 1.7, side: -0.4, h: 1.7, lh: 1.65 }), min: 1, lines: [L('risotto', 'Et maintenant ?', { dur: 2 })] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.45, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Maintenant ? On monte notre propre QG. Notre bande.', { dur: 2.8 }), L('heros', 'Plus personne ne nous manipule. Plus jamais.', { dur: 3 })] },
+      { shot: () => C3.two(S.jo, S.ris, { d: 3, h: 1.4, lh: 1.2 }), min: 1, act: () => { const j = S.jo; j.state = 'scripted'; j.sitUp = false; j.knockT = 0; j.getUp = function () { this.state = 'scripted'; }; face(j, player.x, player.z); face(S.ris, player.x, player.z); }, lines: [L('josephy', 'Avec quel argent, le zig ?', { dur: 2.2 }), L('risotto', 'Un local, du matos, des armes. Cent mille. Minimum.', { dur: 2.8 }), L('josephy', '…Ok. Risotto et moi, on s\'arrange pour trouver cinquante mille de notre côté.', { dur: 3.2 }), L('risotto', 'Toi, tu trouves les cinquante mille autres.', { dur: 2.6 })] },
+      { shot: () => C3.on(player, { d: 1.5, side: 0.4, h: 1.6, lh: 1.5, push: 0.12 }), min: 1, lines: [L('heros', 'Marché conclu.', { dur: 2.2 })] },
+    ];
+  },
+  done() {
+    const D = Ch2.D; D.ph = 50; D.pacoHurt = true; persist();
+    try { Rep.add(3000, 'Kaimaxus'); money(20000, 'Kaimaxus'); } catch (e) { }
+    setTimeout(() => this.clear(), 2500);
+    const st = save.stats || {};
+    setTimeout(() => ChapterCard.show({
+      n: 3, title: 'LA TOUR', cash: 20000, rep: 3000, crew: ['josephy', 'risotto', 'paco'],
+      stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['Kaimaxus', 'BOSS ÉLIMINÉ'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
+      next: 'Chapitre 4 — Notre QG',
+      teaser: 'Paco est sauvé. Jo et Risotto trouvent 50 000 $, toi les 50 000 autres. Un QG, et une ville à remettre dans l\'ordre.',
+      after: () => { },
+    }), 3000);
+  },
+};
+STEPS.pacodrive = {
+  start(s, c) {
+    const S = TowHosp.S, Hp = placePos('hospital'), d = Math.hypot(player.x - Hp.x, player.z - Hp.z);
+    // assez de temps pour y aller en roulant bien (et sans trop casser la voiture)
+    c.life = 1; c.T = Math.max(75, d / 11 + 45); c.t = 0; c.h0 = S.car ? S.car.health : 0; c.say = 6;
+    Missions.target(Hp, 14); HUD.big('TIENS BON, PACO', 'Fonce à l\'hôpital · les chocs lui font mal', 3, '#ffd23f'); try { S.car.siren = false; } catch (e) { }
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = TowHosp.S; if (!S) return true; if (Cine.on) return false;
+    const v = S.car, Hp = placePos('hospital'), d = Math.hypot(player.x - Hp.x, player.z - Hp.z);
+    c.t += dt; c.life -= dt / c.T;
+    if (v && !v.dead) { const hit = c.h0 - v.health; if (hit > 2) c.life -= hit / ((v.C && v.C.health) || 1000) * 0.9; c.h0 = v.health; }
+    TowHosp.bar(c.life);
+    if ((c.say -= dt) <= 0 && Subs.idle) { c.say = rnd(7, 11); Subs.say([pick([SAY('josephy', pick(['Plus vite, le zig !', 'Paco, reste avec nous !', 'Doucement dans les virages !', 'Il saigne, il saigne beaucoup…']), { dur: 2.2 }), SAY('paco', pick(['…Guido… pourquoi…', '…j\'vois flou…', 'Hé… m\'abandonnez pas…']), { dur: 2.2 }), SAY('risotto', pick(['Prends à gauche.', 'Tout droit. Ne freine pas.', 'On y est presque.']), { dur: 2 })])]); }
+    if (c.life <= 0) { Missions.fail('Paco n\'a pas tenu…'); return false; }
+    Missions.objective('Emmène Paco à l\'hôpital (' + Math.round(d) + ' m)' + (player.vehicle ? '' : ' — remonte en voiture !'));
+    return d < 16;
+  },
+};
+
+// Paco : à l'hôpital pendant sa convalescence, puis de retour
+{ const _a = Coherence.alive.bind(Coherence); Coherence.alive = function (k) { if (k === 'paco') { const D = StoryD(); if (!D) return true; const ph = D.ph || 0; return !D.pacoDead && !(ph >= 45 && ph < 53); } return _a(k); }; }
+
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 48) {
+    Story.setObj('<b>Tiens bon, Paco</b> : emmène-le à l\'hôpital');
+    if (Missions.active || Cine.on || player.dead) { D.wH = 0; return; }
+    D.wH = (D.wH || 0) + dt; if (D.wH > 3 && !G.ui) { D.wH = 0; Missions.start(TowHosp.def()); }
+    return;
+  }
+  if (D.ph === 50) {
+    const m = save.money || 0; Story.setObj('<b>Chapitre 4 — Notre QG</b> : réunis ta part, <b>' + fmtMoney(QG_PART) + '</b> (' + fmtMoney(Math.min(m, QG_PART)) + ' / ' + fmtMoney(QG_PART) + ') · Jo et Risotto trouvent le reste');
+    if (m >= QG_PART && !Missions.active && !G.set && !G.ui && !player.dead) { D.ph = 51; persist(); HUD.big(fmtMoney(QG_PART), 'Ta part du QG est prête', 4, '#8dffae'); Audio.play('cash'); setTimeout(() => Phone.text('Josephsson', 'Risotto et moi on a nos 50 000. T\'as les tiens ? Les bureaux à vendre, à Kujota, juste à côté de chez toi. On t\'attend là-bas.'), 2500); }
+    return;
+  }
+  if (D.ph === 51) {
+    const Q = qgPlace(); if (!Q) { Story.setObj('<b>Chapitre 4</b> : il te faut un chez-toi pour que Jo te trouve un QG à côté…'); return; }
+    const p = Fronts.door('qg'), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj('<b>Notre QG</b> : des bureaux à vendre à Kujota, <b>juste à côté de chez toi</b> (' + Math.round(d) + ' m)', p);
+    if (!Missions.active && Fronts.at('qg', 3.2, 7)) { if ((save.money || 0) < QG_PART) { notifyOnce('qgcash', 'Il te faut ta part, ' + fmtMoney(QG_PART) + ', sur toi.', 8); return; } Missions.start(QgBuy.def()); }
+    return;
+  }
+  if (D.ph === 52) { Story.setObj('<b>Chapitre 4</b> : ton QG est prêt. Trouve de <b>nouveaux membres</b> pour ta bande. La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 48 && D.ph <= 52) { const m = D.ph === 48 ? '<b>Josephsson :</b> FONCE. L\'hôpital.' : D.ph === 50 ? '<b>Josephsson :</b> Risotto et moi on cherche nos 50 000. Toi, trouve les tiens : vols, courses, poker, jobs… Paco veut une chambre avec vue.' : D.ph === 51 ? '<b>Josephsson :</b> Les bureaux à vendre, à côté de chez toi. On t\'attend.' : '<b>Josephsson :</b> On a les murs. Maintenant, il nous faut du monde.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { QgRoom, TowHosp, QG_COST, QgBuy, qgPlace, enterVehicle: v => enterVehicle(v) });
 </script>
 </body>
 </html>
