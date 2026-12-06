@@ -15723,7 +15723,7 @@ const Fronts = {
     const s = this.s(k); if (s.door) return s.door;
     // pas encore construit : un point de route approximatif pour le GPS (recalculé de temps en temps)
     const now = performance.now(); if (s.tmp && now - s.tmpT < 2500) return s.tmp;
-    const P = PLACES[k], c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); s.tmp = ne ? { x: ne.px, z: ne.pz } : c; s.tmpT = now; return s.tmp;
+    const P = PLACES[k]; if (!P) return { x: player.x, z: player.z }; const c = ll2w(P.lat, P.lon), ne = nearestEdge(c.x, c.z, e => e.drive, 400); s.tmp = ne ? { x: ne.px, z: ne.pz } : c; s.tmpT = now; return s.tmp;
   },
   h(k) { return this.s(k).h || 0; },
   // le joueur est devant la porte (à pied), ou tout près en voiture (on le fait descendre)
@@ -16709,7 +16709,7 @@ Object.assign(window.__game, { PacoOut, QgRoom, TowHosp, QG_COST, QgBuy, qgPlace
 Object.assign(SKINS_LATER, { bernie: 1.78, smoker: 1.95 });
 Object.assign(STORY.characters, { tiago: { name: 'Tiago', color: '#2ecc71' }, bernie: { name: 'Bernie', color: '#f4c20d' }, smoker: { name: 'Commandant Smoker', color: '#dfe6ee' } });
 COP_LOOK.sheriff = true; // Kowalski porte son chapeau de shérif
-const TIAGO_LOOK = Object.assign({ female: false }, GANG_LOOK.vipers());
+const TIAGO_LOOK = Object.assign({ female: false }, GANG_LOOK.vipers(), { acc: 'bandana' }); // le bandana vert : on le distingue de son ancien chef
 const BERNIE_LOOK = { skin3d: 'bernie', female: false, shirt: '#f4f4f4', pants: '#111111', hairStyle: 'short' };
 const SMOKER_LOOK = { skin3d: 'smoker', female: false, shirt: '#dfe6ee', pants: '#1d2b4a', hairStyle: 'short' };
 PLACES.parc = { name: 'Palisades Park', lat: 34.0205, lon: -118.5098, icon: '🌳', color: '#8dffae', noRing: true };
@@ -16728,19 +16728,25 @@ const Sheriff = {
     const star = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.008, 5), gold); star.rotation.x = Math.PI / 2; star.position.set(0, 0.07, 0.118); g.add(star);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return g;
   },
+  bandana() {
+    const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: 0x1fbf5f, roughness: 0.85 });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.022, 8, 24), M); band.rotation.x = Math.PI / 2; band.scale.set(1, 1.12, 1); g.add(band);
+    for (const s2 of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.12), M); t.position.set(s2 * 0.03, -0.04, -0.15); t.rotation.set(0.9, s2 * 0.3, 0); g.add(t); }
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); return g;
+  },
   put(q) {
-    const m = q.model; if (!m || !m.model || m._hat || !m.handBone) return;
+    const m = q.model; if (!m || !m.model || m._hat || !m.handBone) return; const kind = q.look3d.acc || 'sheriff';
     let head = null; m.model.traverse(b => { if (!head && b.isBone && /^(mixamorig:?)?Head$/i.test(b.name)) head = b; }); if (!head) return;
     m._hat = true; m.root.updateMatrixWorld(true);
     // le sommet du crâne : le haut du modèle, au-dessus de l'os de la tête
     const hp = head.getWorldPosition(new THREE.Vector3());
-    const top = new THREE.Vector3(hp.x, hp.y + (Sheriff.dy || 0.1), hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
-    const hat = this.make(); head.add(hat); hat.position.copy(head.worldToLocal(top.clone()));
+    const top = new THREE.Vector3(hp.x, hp.y + (kind === 'bandana' ? 0.06 : (Sheriff.dy || 0.1)), hp.z), fwd = new THREE.Vector3(Math.sin(q.h), 0, Math.cos(q.h)); top.addScaledVector(fwd, -0.01);
+    const hat = kind === 'bandana' ? this.bandana() : this.make(); head.add(hat); hat.position.copy(head.worldToLocal(top.clone()));
     const hq = head.getWorldQuaternion(new THREE.Quaternion()), rq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), q.h);
-    hat.quaternion.copy(hq.invert().multiply(rq)); hat.rotateX(-0.08);
+    hat.quaternion.copy(hq.invert().multiply(rq)); hat.rotateX(kind === 'bandana' ? 0.12 : -0.08);
     const ws = head.getWorldScale(new THREE.Vector3()); hat.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); m._hatObj = hat;
   },
-  tick(dt) { if ((this.t -= dt) > 0) return; this.t = 0.4; for (const p of peds) if (!p.removed && p.look3d && p.look3d.sheriff && p.model && !p.model._hat) try { this.put(p); } catch (e) { } },
+  tick(dt) { if ((this.t -= dt) > 0) return; this.t = 0.4; for (const p of peds) if (!p.removed && p.look3d && (p.look3d.sheriff || p.look3d.acc) && p.model && !p.model._hat) try { this.put(p); } catch (e) { } },
 };
 
 // ---------- LaMotta (le modèle du chien, animé à la main) ----------
@@ -16867,6 +16873,7 @@ const RecBernie = {
   S: null,
   clear() { const S = this.S || {}; Tw.rm([S.jo, S.bernie]); if (S.van && !S.van.dead && S.van !== player.vehicle) try { S.van.keep = false; } catch (e) { } this.S = null; },
   def() {
+    try { qgPlace(); } catch (e) { }
     const S = this.S = {}, L = SAY, on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
     const setup = () => {
       if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
