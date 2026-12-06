@@ -16339,7 +16339,7 @@ const TowFinal = {
     setTimeout(() => ChapterCard.show({
       n: 3, title: 'LA TOUR', cash: 20000, rep: 3000, crew: ['josephy', 'risotto'],
       stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['Kaimaxus', 'BOSS ÉLIMINÉ'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
-      next: 'Post-game — Le QG',
+      next: 'Chapitre 4 — Le QG',
       teaser: 'La tour est saisie. Un million pour la racheter. Le bureau du 66e étage t\'attend…',
       after: () => { },
     }), 3600);
@@ -16466,7 +16466,7 @@ const TowWait = {
     D.wT = (D.wT || 0) + dt; if (D.wT > 2.5) { D.wT = 0; Missions.start(D.ph === 45 ? TowOffice.def() : D.ph === 46 ? TowStairs.def() : TowFinal.def()); }
     return;
   }
-  if (D.ph >= 50) { Story.setObj('<b>Post-game</b> : la tour est saisie. Réunis <b>1 000 000 $</b> pour racheter le bureau du 66e étage (' + fmtMoney(save.money) + '). La suite arrive bientôt…'); return; }
+  if (D.ph >= 50) { Story.setObj('<b>Chapitre 4</b> : la tour est saisie. Réunis <b>1 000 000 $</b> pour racheter le bureau du 66e étage (' + fmtMoney(save.money) + '). La suite arrive bientôt…'); return; }
   return _gl(dt, D);
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 43 && D.ph <= 50) { const m = D.ph === 43 ? '<b>Paco :</b> Au parking de la bande ! Vite !' : D.ph === 44 ? '<b>Paco :</b> On t\'attend devant la tour. Guido compte sur nous.' : D.ph < 50 ? '<b>…</b> Pas de réseau.' : '<b>Josephsson :</b> La tour est saisie. Un million, paraît. On l\'aura, le zig.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Messages</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
