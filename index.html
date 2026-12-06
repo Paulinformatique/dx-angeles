@@ -17125,7 +17125,7 @@ const QgOffice = {
     // (pas de murs de collision ici : ils attireraient la caméra des cinématiques)
     this.light = new THREE.PointLight(0xffe2b0, 0, 12, 1.5); this.light.position.set(O.x, GROUND_Y + 3, O.z); this.light.visible = false; scene.add(this.light); QgRoom.lights.push(this.light); this.light._I = 6;
   },
-  tick() { if (!QgRoom.on) return; this.build(); const A = Missions.active; this.g.visible = !(A && A.def.title === 'Notre QG'); },
+  tick() { if (!QgRoom.on) return; this.build(); const A = Missions.active; const f = !(A && A.def.title === 'Notre QG'); this.g.visible = f; if (!this.cartons) { this.cartons = []; QgRoom.root.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHexString() === 'a8865a') this.cartons.push(o); }); } for (const c of this.cartons) c.visible = !f; },
 };
 
 // ---------- le coffre de l'équipe ----------
@@ -17163,6 +17163,8 @@ const QgIn = {
   ok() { const D = StoryD(); return !!(D && D.ph >= 53 && D.qgBought); },
   show(fl) {
     this.sets().forEach((S, i) => { if (i !== fl && S.on) S.show(false); }); const S = this.sets()[fl]; S.show(true); if (fl === 2) QgOffice.build();
+    // pas de plafond quand on joue dedans : la caméra passe au-dessus (vue « maison de poupée »)
+    if (S.root && !S._noCeil) { S._noCeil = true; S.root.traverse(o => { if (o.isMesh && o.position.y > 3.3 && o.geometry && o.geometry.parameters && o.geometry.parameters.height <= 0.3) { o.visible = false; (S._ceil = S._ceil || []).push(o); } }); }
     this.fl = fl; this.populate();
   },
   place(fl, x, z, h) { const S = this.sets()[fl], p = S.w(x, z); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = h; player.vx = player.vz = 0; Cam.init = false; },
@@ -17171,7 +17173,7 @@ const QgIn = {
     this.dogFl = Math.random() < 0.5 ? 1 : 2; this.on = true; this.mood = Math.random();
     Room.fade(() => { this.show(0); this.place(0, 0, 3.4, Math.PI); timeOfDay = timeOfDay; });
   },
-  leave() { Room.fade(() => { this.clearPeople(); for (const S of this.sets()) if (S.on) S.show(false); this.on = false; player.sitG = false; player.seatY = 0; Fronts.out('qg'); G.set = false; }); },
+  leave() { Room.fade(() => { this.clearPeople(); for (const S of this.sets()) { for (const o of S._ceil || []) o.visible = true; S._noCeil = false; S._ceil = []; } for (const S of this.sets()) if (S.on) S.show(false); this.on = false; player.sitG = false; player.seatY = 0; Fronts.out('qg'); G.set = false; }); },
   go(fl, x, z, h) { Room.fade(() => { player.sitG = false; player.seatY = 0; this.show(fl); this.place(fl, x, z, h); }); },
   clearPeople() { Tw.rm(this.crew); this.crew = []; if (this.dog) { this.dog.remove(); this.dog = null; } if (this.visitor && !this.visitor.removed) this.visitor.remove(); this.visitor = null; },
   populate() {
@@ -17205,7 +17207,7 @@ const QgIn = {
     return null;
   },
   tick(dt) {
-    if (!this.on) return; QgOffice.tick();
+    QgOffice.tick(); if (!this.on) return;
     if (player.sitG && (Math.abs(player.vx) > 0.1 || Math.abs(player.vz) > 0.1)) { player.sitG = false; player.seatY = 0; }
     for (const q of this.crew) if (q.model && Math.hypot(q.x - player.x, q.z - player.z) < 3 && !q.sitG) face(q, player.x, player.z);
     // LaMotta se promène, s'assoit, se recouche
