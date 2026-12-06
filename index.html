@@ -16552,7 +16552,7 @@ const TowHosp = {
     const setup = () => {
       if (Lobby.on) Lobby.show(false); G.set = false; Fronts.out('tower'); timeOfDay = 0.5;
       const d = at(), h = Fronts.h('tower'), r = roadSpot(d.x, d.z, 6, 30, 1) || { x: d.x + Math.sin(h) * 9, z: d.z + Math.cos(h) * 9, h: h + Math.PI / 2 };
-      let v = player.vehicle; if (!v) { v = new Vehicle('suv', r.x, r.z, r.h || 0, { kind: 'abandoned', owned: true, locked: false, keep: true }); try { v.setColor('#1b1b1b'); } catch (e) { } }
+      let v = player.vehicle; if (!v) { v = new Vehicle('suv', r.x, r.z, r.h || 0, { kind: 'abandoned', model: null, owned: true, locked: false, keep: true }); try { v.setColor('#1b1b1b'); } catch (e) { } }
       v.locked = false; v.owned = true; S.car = v;
       const near = (k, i) => kujAround({ x: (d.x + v.x) / 2 + Math.cos(h) * k, z: (d.z + v.z) / 2 - Math.sin(h) * k }, i);
       const a = near(0, 0), b = near(1.2, 1), c = near(-1.4, 2);
@@ -16582,7 +16582,9 @@ const TowHosp = {
     const S = this.S, L = SAY, Hp = placePos('hospital');
     const setup = () => {
       if (player.vehicle) { const v = player.vehicle; v.vx = v.vz = 0; ejectPlayer(false); } player.vx = player.vz = 0;
-      const C = kujAround({ x: player.x, z: player.z }, 0), P = (i) => kujAround(C, i);
+      // la voiture garée un peu plus loin, pour que la scène soit dégagée
+      const Hp2 = placePos('hospital'), car = S.car; if (car && !car.dead) { const r = roadSpot(Hp2.x, Hp2.z, 14, 30, 1); if (r) { car.x = r.x; car.z = r.z; car.h = r.h || car.h; car.vx = car.vz = 0; } }
+      const W0 = walkSpot(Hp2.x, Hp2.z, 0, 8) || Hp2, C = kujAround(W0, 0), P = (i) => kujAround(C, i); player.x = C.x; player.z = C.z; Cam.init = false;
       const a = P(1), b = P(2), c = P(3), dd = P(4), e = P(5), f = P(6);
       S.paco = c3npc(a.x, a.z, PACO_L, 0); S.paco.state = 'knocked'; S.paco.knockT = 9999; S.paco.getUp = function () { this.state = 'knocked'; this.knockT = 9999; };
       S.jo = c3npc(b.x, b.z, JO_LOOK, 0); S.ris = c3npc(c.x, c.z, RISOTTO_LOOK, 0); S.doc = c3npc(dd.x, dd.z, DOC_LOOK, 0);
