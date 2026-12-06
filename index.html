@@ -15242,18 +15242,18 @@ const Impound = {
     const L = (c, x, y, z, I, d) => { const l = new THREE.PointLight(c, 0, d, 1.4); l.position.set(O.x + x, GROUND_Y + y, O.z + z); l.visible = false; l._I = I; l._I0 = I; scene.add(l); this.lights.push(l); return l; };
     this.amb = L(0x8fa4d6, 0, 10, 0, 6, 40);
     for (const [x, z] of [[-19, -13], [19, -13], [-19, 13], [19, 13]]) { const l = L(0xfff2cc, x * 0.9, 7.6, z * 0.9, 0, 34); this.flood.push(l); }
-    this.rim = L(0x8a7dff, 0, 9.5, -12.5, 0, 9);
+    this.rim = L(0xdfe6ff, 0, 9.5, -12.5, 0, 9);
   },
   show(on) { this.build(); this.on = on; this.root.visible = on; for (const l of this.lights) { l.visible = on; l.intensity = on ? l._I : 0; } G.set = on; try { ocean.visible = !on; } catch (e) { } },
   floods(on) { for (const l of this.flood) { l._I = on ? 42 : 0; if (this.on) l.intensity = l._I; } },
-  aura(on) { this.rim._I = on ? 7 : 0; if (this.on) this.rim.intensity = this.rim._I; },
+  aura(on) { this.rim._I = on ? 4 : 0; if (this.on) this.rim.intensity = this.rim._I; },
 };
 
 // la brume violette autour de Risotto + le battement de coeur
 const Aura = {
   sprites: [], t: 0,
   on(q) {
-    this.off(); this.q = q; const tex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(150,120,255,0.55)'); gr.addColorStop(1, 'rgba(60,40,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
+    this.off(); this.q = q; return; const tex = canvasTex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(150,120,255,0.55)'); gr.addColorStop(1, 'rgba(60,40,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
     for (let i = 0; i < 8; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); s.scale.set(1.1, 1.1, 1); scene.add(s); this.sprites.push({ s, a: i * 0.8, r: 0.6 + (i % 3) * 0.25, y: (i * 0.37) % 2 }); }
   },
   off() { for (const o of this.sprites) scene.remove(o.s); this.sprites = []; this.q = null; },
@@ -15337,7 +15337,7 @@ const ImpMission = {
       { shot: () => on(S.hill, { side: 0.4, d: 1.5 }), min: 1, lines: [L('hill', '…Qui a tiré ?!', { dur: 2 }), L('hill', 'QUI A TIRÉ ?!', { dur: 2 })] },
       { shot: () => ({ from: [O.x + 3, 1.6, O.z - 3], to: [O.x - 3, 1.7, O.z - 3.5], look: [O.x, 1.6, O.z - 10], dur: 5 }), min: 4, act: () => { for (const g of S.g) face(g, wallTop().x + rnd(-6, 6), wallTop().z); Aura.drone(8); }, lines: [L('', '<i>Silence. Les costards regardent partout. Personne ne bouge.</i>', { dur: 3.6 })] },
       { shot: () => ({ from: [O.x, 1.4, O.z - 4], to: [O.x, 1.8, O.z - 5], look: [O.x, 9, O.z - 30], dur: 6 }), min: 4.6, lines: [L('', '<i>Puis, un à un… ils lèvent les yeux.</i>', { dur: 4.2 })] },
-      { shot: () => { const cx = O.x + 0.4, cy = GROUND_Y + 1.3, cz = O.z - 8.5, hx = O.x, hy = GROUND_Y + 6.2 + 1.3, hz = O.z - 14.55, dx = hx - cx, dy = hy - cy, dz = hz - cz, l = Math.hypot(dx, dy, dz); Impound.moon.position.set(hx - O.x + dx / l * 40, hy - GROUND_Y + dy / l * 40, hz - O.z + dz / l * 40); return { from: [cx, cy, cz], to: [cx - 0.1, cy + 0.2, cz - 0.5], look: [hx, hy, hz], dur: 7 }; }, min: 4.6, act: () => { const R = S.ris; if (R.model) R.model.root.visible = true; R.postFx = () => { if (R.model) { const m = R.model.root; m.traverse(o => { if (o.material && !o._sil) { o._sil = true; o._mat = o.material; o.material = new THREE.MeshBasicMaterial({ color: 0x07070c }); } }); } }; Impound.aura(true); }, lines: [L('', '<i>Là-haut, sur le mur. Devant la lune. Une silhouette, immobile.</i>', { dur: 4.4 })] },
+      { shot: () => { const cx = O.x + 0.7, cy = GROUND_Y + 3.0, cz = O.z - 9.6, hx = O.x, hy = GROUND_Y + 6.2 + 1.0, hz = O.z - 14.55, dx = hx - cx, dy = hy - cy, dz = hz - cz, l = Math.hypot(dx, dy, dz); Impound.moon.position.set(hx - O.x + dx / l * 40, hy - GROUND_Y + dy / l * 40, hz - O.z + dz / l * 40); return { from: [cx, cy, cz], to: [cx - 0.15, cy + 0.25, cz - 0.8], look: [hx, hy, hz], dur: 7 }; }, min: 4.6, act: () => { const R = S.ris; if (R.model) R.model.root.visible = true; R.postFx = () => { if (R.model) { const m = R.model.root; m.traverse(o => { if (o.material && !o._sil) { o._sil = true; o._mat = o.material; o.material = new THREE.MeshBasicMaterial({ color: 0x07070c }); } }); } }; Impound.aura(true); }, lines: [L('', '<i>Là-haut, sur le mur. Devant la lune. Une silhouette, immobile.</i>', { dur: 4.4 })] },
       // flashback : le jardin du Gouffre
       { shot: () => { const P = PrisonSet.w('garden', -15.7, -3); return { from: [P.x + 0.75, GROUND_Y + 8 + 1.7, P.z + 0.2], to: [P.x + 0.7, GROUND_Y + 8 + 1.68, P.z + 0.2], look: [P.x, GROUND_Y + 8 + 1.68, P.z], dur: 99 }; }, min: 2.6, act: () => { Room.fade(() => { G0 = { x: player.x, z: player.z }; Impound.show(false); PrisonSet.show('garden'); timeOfDay = 23.8; const P = PrisonSet.w('garden', -15.7, -3); S.fb = c3npc(P.x, P.z, RISOTTO_LOOK, Math.PI / 2); S.fb.yOff = 8; document.body.style.filter = 'sepia(.85) contrast(1.1) brightness(.9)'; }); }, lines: [L('', '<i>FLASHBACK — Le jardin du Gouffre.</i>', { dur: 2.4 })] },
       { shot: () => { const P = PrisonSet.w('garden', -15.7, -3); return { from: [P.x + 0.7, GROUND_Y + 8 + 1.68, P.z + 0.15], to: [P.x + 3.5, GROUND_Y + 8 + 3.2, P.z + 1.2], look: [P.x, GROUND_Y + 8 + 1.0, P.z], dur: 5.5 }; }, min: 5.2, lines: [L('', '<i>Cette nuit-là. L\'homme en haut du mur. Celui qui regardait. Qui n\'a rien dit.</i>', { dur: 5 })] },
