@@ -16797,7 +16797,11 @@ STEPS.recfight = {
   update(s, c, dt = 1 / 60) {
     const S = s.S(); if (!S) return true; if (Cine.on) return false; const up = Tw.foes(S.dx);
     S.allies.forEach((q, i) => Tw.ally(q, S.dx, dt, i === 0 ? [11, 16] : [9, 13]));
-    for (const g of S.dx) if (!g.vBeaten) MuchBoss.unstick(g, 14, dt, 5, 10);
+    for (const g of S.dx) if (!g.vBeaten) { MuchBoss.unstick(g, 14, dt, 5, 10);
+      // coincé (dans un décor, derrière un mur) : s'il ne touche personne pendant 9 s, on le ramène près de toi
+      const near = Math.hypot(g.x - player.x, g.z - player.z) < 2.6 || S.allies.some(q => q && !q.removed && Math.hypot(g.x - q.x, g.z - q.z) < 2.6);
+      g._idle = near ? 0 : (g._idle || 0) + dt; if (typeof PinkFair !== 'undefined' && PinkFair.on && Math.hypot(g.x - PinkFair.O.x, g.z - (PinkFair.O.z - 3)) < 3.7) g._idle = Math.max(g._idle, 9);
+      if (g._idle >= 9) { g._idle = 0; const p = MuchBoss.seen(2.5, 5, Math.atan2(g.x - player.x, g.z - player.z)) || { x: player.x + 3, z: player.z + 3 }; g.x = p.x; g.z = p.z; g.vx = g.vz = 0; g._nv = null; if (g.model && g.model.root) { g.model.root.position.x = p.x; g.model.root.position.z = p.z; } g.state = 'fight'; g.t = 0; } }
     Missions.objective((s.text || 'Mets-les K.O.') + ' (' + up + ' debout)'); return up === 0;
   },
 };
@@ -17352,7 +17356,7 @@ const PinkHunt = {
   def(retry) {
     const S = this.S = { dx: [], allies: [] }, L = SAY, O = PinkFair.O, w = PinkFair.w.bind(PinkFair);
     const on = (q, o) => C3.on(q, Object.assign({ d: 1.7, h: 1.6, lh: 1.5 }, o));
-    const spawnWave = (n, off) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off, p = w(Math.sin(a) * 9, 2 + Math.cos(a) * 7); const q = recFoe(p.x, p.z, Object.assign({ female: Math.random() < 0.3 }, DXM_LOOK()), 75); try { RedSuit.apply(q); propIn(q, 'bat'); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); } };
+    const spawnWave = (n, off) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + off; let lx = Math.sin(a) * 9, lz = 2 + Math.cos(a) * 7; { const dx = lx, dz = lz + 3, dd = Math.hypot(dx, dz); if (dd < 5.5) { const k = 5.5 / (dd || 1); lx = dx * k || 5.5; lz = dz * k - 3; } } const p = w(lx, lz); /* jamais dans le manège */ const q = recFoe(p.x, p.z, Object.assign({ female: Math.random() < 0.3 }, DXM_LOOK()), 75); try { RedSuit.apply(q); propIn(q, 'bat'); } catch (e) { } face(q, player.x, player.z); S.dx.push(q); } };
     const setup = () => {
       if (QgIn.on) { QgIn.clearPeople(); for (const s of QgIn.sets()) if (s.on) s.show(false); QgIn.on = false; }
       PinkFair.show(true); timeOfDay = 23.5; const p = w(0, 11.5); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.sitG = false; player.seatY = 0; Cam.init = false;
