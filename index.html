@@ -18063,6 +18063,244 @@ const PREP_LIST = [
 { const _nb = nearbyInteraction; nearbyInteraction = function () { if (Missions.active && prepE.fn && !Cine.on) { const r = prepE.fn(); if (r) return r; } return _nb(); }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 59) { const r = D.prep || {}; const m = D.ph === 59 ? PREP_LIST.map(R => (r[R.k] ? '✅ ' : '⬜ ') + '<b>' + R.who + '</b> : ' + R.what + ' — ' + R.where).join('<br>') : '<b>Kowalski :</b> Demain soir. 23 heures. Dors bien, gamin.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Le casse</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { enterVehicle, clearWanted, PACO_ROUNDS, PrepVan, PrepCodes, PrepRoof, PrepDiv, PrepBrief, RoofSet, PREP_LIST, prepE });
+// ==== 53_jourj.js ====
+// =====================================================================
+//  CHAPITRE 5 — LE JOUR J (ph 60 → 61)
+//  23 h, devant le Monarque : le fourgon de Bernie → dans le casino, 5 minutes de caméras en boucle
+//   → le salon privé : Paco baratine le vigile, LaMotta pique le badge → la partie avec le Monarque (voler le pendentif)
+//   → la grille du coffre (vigile qui regarde autour) → le coffre : Risotto descend, trois portes, quatre sacs
+//   → le Monarque attendait (Marty l'a prévenu) → baston avec Tiago, Jo, Risotto → LaMotta mord le roi
+//   → la fuite en fourgon (3 étoiles) → au QG : le butin, le registre du DX pour Smoker → carte Chapitre 5
+// =====================================================================
+const VaultSet = risSet({ x: 86000, z: 0 }, function ({ R, M, add, L, wall }) {
+  const steel = M('#7d868f', 0.35, 0.85), dark = M('#2b3036', 0.5, 0.6);
+  const f = add(new THREE.PlaneGeometry(8, 16), M('#3a3f45', 0.7, 0.4), 0, 0.01, 0); f.rotation.x = -Math.PI / 2;
+  add(new THREE.BoxGeometry(8, 4, 0.3), dark, 0, 2, -8); add(new THREE.BoxGeometry(0.3, 4, 16), dark, -4, 2, 0); add(new THREE.BoxGeometry(0.3, 4, 16), dark, 4, 2, 0); add(new THREE.BoxGeometry(8, 4, 0.3), dark, 0, 2, 8);
+  wall(-3.8, -7.8, 3.8, -7.8); wall(-3.8, 7.8, 3.8, 7.8); wall(-3.8, -7.8, -3.8, 7.8); wall(3.8, -7.8, 3.8, 7.8);
+  // le puits de la verrière, au-dessus de la salle des sacs
+  const sky = add(new THREE.BoxGeometry(2.4, 0.1, 2.4), M('#7fd0ff', 0.1, 0.3, { transparent: true, opacity: 0.5, emissive: '#1d4a66', emissiveIntensity: 0.8 }), 0, 4.0, -5); sky.castShadow = false;
+  // les trois portes (elles glissent sur le côté)
+  this.doors = [3, 0.5, -2].map((z, i) => { add(new THREE.BoxGeometry(8, 4, 0.5), dark, 0, 2, z).visible = false; const d = add(new THREE.BoxGeometry(3.4, 3.4, 0.45), steel, 0, 1.7, z); const wh = add(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 6), M('#c9a227', 0.3, 0.9), 0, 1.8, z + 0.28); wh.rotation.x = Math.PI / 2;
+    for (const sx of [-3.0, 3.0]) add(new THREE.BoxGeometry(2.0, 4, 0.5), dark, sx, 2, z);
+    add(new THREE.PlaneGeometry(1.2, 0.3), text(['PORTE 1 · CODE', 'PORTE 2 · CODE', 'PORTE 3 · CLÉ'][i], { color: '#ffd23f', bg: '#111111', size: 40, w: 512, h: 120 }), 0, 3.65, z + 0.26).castShadow = false;
+    return { d, wh, z, open: 0 }; });
+  // la salle des sacs
+  this.bags = [[-2.6, -6.6], [-1, -7], [1, -7], [2.6, -6.6]].map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 0, z); R.add(g);
+    for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.6), M('#3f7d3a', 0.7)); b.position.set(0, 0.18 + k * 0.36, 0); b.castShadow = true; g.add(b); const band = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.37, 0.12), M('#f4f0e6', 0.8)); band.position.copy(b.position); g.add(band); }
+    return { x, z, g, done: false }; });
+  for (const x of [-3.5, 3.5]) for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.6, 0.05, 6), steel, x, 0.5 + k * 0.8, -4.5);
+  L('#cfe6ff', 0, 3.6, 5, 2.2, 10); L('#cfe6ff', 0, 3.6, -1, 1.8, 9); L('#ffe0a0', 0, 3.4, -6, 2.4, 9);
+  this.cable = add(new THREE.CylinderGeometry(0.02, 0.02, 4, 6), M('#111111', 0.5), 0, 2, -5); this.cable.visible = false;
+});
+const JJ = {
+  S: null,
+  clear() {
+    const S = this.S || {}; prepE.fn = null; Suspect.bar(null); JJ.timer(null); JJ.bar(null);
+    Tw.rm([S.mon, S.jo, S.paco, S.ris, S.tia, S.kow, ...(S.guards || []), ...(S.crowd || []), ...(S.dx || []), ...(S.crew || [])]); if (S.dog) S.dog.remove();
+    if (S.van && !S.van.dead && S.van !== player.vehicle) try { S.van.keep = false; } catch (e) { }
+    for (const s2 of [CasinoSet, VaultSet, QgRoom]) if (s2.on) s2.show(false); G.set = false; player.lock = false; player.sitG = false; player.seatY = 0; this.S = null;
+  },
+  timer(t) { let el = document.getElementById('jjtimer'); if (t == null) { if (el) el.remove(); return; } if (!el) { el = document.createElement('div'); el.id = 'jjtimer'; el.style.cssText = 'position:fixed;top:calc(max(54px,env(safe-area-inset-top)) + 4px);right:12px;z-index:31;pointer-events:none;font:900 20px ui-monospace,monospace;color:#ffd23f;text-shadow:0 2px 6px #000;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:10px'; document.body.appendChild(el); }
+    const s = Math.max(0, Math.ceil(t)); el.textContent = '⏱ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); el.style.color = s < 60 ? '#ff6b6b' : '#ffd23f'; },
+  // la jauge de la partie de poker : le curseur, la zone verte
+  bar(st) { let el = document.getElementById('jjbar'); if (!st) { if (el) el.remove(); return; } if (!el) { el = document.createElement('div'); el.id = 'jjbar'; el.style.cssText = 'position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(80vw,420px);z-index:31;text-align:center;font:800 13px system-ui;color:#fff;text-shadow:0 2px 6px #000;cursor:pointer'; el.innerHTML = '<div class="t" style="margin-bottom:6px"></div><div style="position:relative;height:22px;border-radius:11px;background:rgba(0,0,0,.6);border:2px solid #c9a227;overflow:hidden"><i class="z" style="position:absolute;top:0;bottom:0;background:#2ecc71aa"></i><b class="c" style="position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#ffd23f;box-shadow:0 0 8px #ffd23f"></b></div>'; el.onclick = () => { const f = prepE.fn && prepE.fn(); if (f) f.fn(); }; document.body.appendChild(el); }
+    el.querySelector('.t').innerHTML = st.t; const z = el.querySelector('.z'); z.style.left = (st.zc - st.zw / 2) * 100 + '%'; z.style.width = st.zw * 100 + '%'; z.style.opacity = st.hide ? 0.15 : 1; el.querySelector('.c').style.left = st.x * 100 + '%'; },
+  def() {
+    const S = this.S = { guards: [], crowd: [], dx: [], allies: [], crew: [] }, L = SAY, O = CasinoSet.O, w = CasinoSet.w.bind(CasinoSet), V = VaultSet.w.bind(VaultSet), VO = VaultSet.O;
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.6, h: 1.6, lh: 1.5 }, o));
+    const vanShot = () => { const v = S.van || player; return { from: [v.x + 6, GROUND_Y + 2.2, v.z + 5], to: [v.x + 5.6, GROUND_Y + 2.1, v.z + 4.6], look: [v.x, GROUND_Y + 1.2, v.z], dur: 99 }; };
+    const outside = () => {
+      prepEject(); timeOfDay = 23; const dq = Fronts.door('casino'); player.x = dq.x; player.z = dq.z; player.h = Fronts.h('casino') + Math.PI; Cam.init = false;
+      const r = roadSpot(dq.x, dq.z, 6, 22, 1) || { x: dq.x + 6, z: dq.z, h: 0 }; S.van = serviceVehicle('k_dvan', '#5d6670', r.x, r.z, r.h || 0); S.van.siren = false; S.van.service = false; S.van.locked = false; S.van.keep = true;
+    };
+    const inside = () => {
+      CasinoSet.show(true); timeOfDay = 23; const p = w(0, 9.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; Cam.init = false;
+      for (const c of CasinoSet.cams) c.led.visible = true;
+      const G0 = (x, z, h, patrol) => { const a = w(x, z); const q = c3npc(a.x, a.z, VIGILE_LOOK(), h); q.h0 = h; q.ph = Math.random() * 6; if (patrol) q.patrol = patrol.map(([px, pz]) => w(px, pz)), q.pi = 0; S.guards.push(q); return q; };
+      G0(-2.2, 9.6, Math.PI); G0(2.2, 9.6, Math.PI); S.grille = G0(12.4, -7.2, -Math.PI / 2); S.vip = G0(-7, -9.4, 0);
+      G0(6, -4, 0, [[6, -4], [1, -4], [1, -1], [6, -1]]);
+      const sit = (x, z, lx, lz) => { const a = w(x, z); const q = c3npc(a.x, a.z, {}, 0); q.sitG = true; q.yOff = 0.3; q.pin = { x: a.x, z: a.z }; const L2 = w(lx, lz); face(q, L2.x, L2.z); S.crowd.push(q); };
+      for (const x of [-4, 4]) for (const a of [0.4, 1.9, 3.4]) sit(x + Math.sin(a) * 1.9, Math.cos(a) * 1.9, x, 0);
+      for (const x of [-8, 8]) for (const dx of [-0.8, 0.8]) sit(x + dx, 4.7, x, 3.5);
+      const m = w(-9, -8.2); S.mon = c3npc(m.x, m.z, MONARQUE_LOOK, 0); S.mon.sitG = true; S.mon.yOff = 0.42; S.mon.pin = { x: m.x, z: m.z }; face(S.mon, w(-9, -5).x, w(-9, -5).z);
+      const a = w(-1.2, 8.6), b = w(-6.2, -3.2), d = w(-5.4, -3.6); S.jo = c3npc(a.x, a.z, JO_LOOK, Math.PI); S.paco = c3npc(b.x, b.z, PACO_L, Math.PI); S.dog = LaMotta.make(d.x, d.z, Math.PI); S.dog.sit = true;
+    };
+    const vaultIn = () => {
+      CasinoSet.show(false); VaultSet.show(true); timeOfDay = 23; const p = V(0, 6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; player.vx = player.vz = 0; player.sitG = false; player.seatY = 0; Cam.init = false;
+      for (const d of VaultSet.doors) { d.open = 0; d.d.position.x = 0; d.wh.position.x = 0; } for (const b of VaultSet.bags) { b.done = false; b.g.visible = true; }
+      const r = V(0, -5); S.ris = c3npc(r.x, r.z, RISOTTO_LOOK, 0); S.ris.yOff = 3.6; S.ris.pin = { x: r.x, z: r.z }; VaultSet.cable.visible = true; VaultSet.cable.position.y = 4;
+      Tw.rm([S.mon, ...S.guards, ...S.crowd, S.jo, S.paco]); S.mon = S.jo = S.paco = null; S.guards = []; S.crowd = []; if (S.dog) { S.dog.remove(); S.dog = null; }
+    };
+    const twist = () => {
+      VaultSet.show(false); CasinoSet.show(true); timeOfDay = 23; const p = w(10.5, -6.6); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = Math.PI; Cam.init = false; JJ.timer(null); S.T = null;
+      const m = w(10.5, -1.2); S.mon = c3npc(m.x, m.z, MONARQUE_LOOK, 0); face(S.mon, p.x, p.z);
+      for (const [x, z] of [[8.2, -2.6], [12.8, -2.6], [7.2, -4.4], [13.4, -4.4], [9.2, -0.4]]) { const a = w(x, z); const q = recFoe(a.x, a.z, VIGILE_LOOK(), 80); face(q, p.x, p.z); S.dx.push(q); }
+      const r = w(11.6, -7.4); S.ris = c3npc(r.x, r.z, RISOTTO_LOOK, Math.PI); S.ris.yOff = 0;
+    };
+    const tiagoIn = () => { const a = w(13.2, 2), b = w(12.4, 3.2); S.tia = c3npc(a.x, a.z, TIAGO_LOOK, 0); S.jo = c3npc(b.x, b.z, JO_LOOK, 0); for (const q of [S.tia, S.jo]) face(q, S.mon.x, S.mon.z); S.allies = [S.jo, S.tia, S.ris]; Cam.shake = 0.5; Audio.play('crash', 0.8); };
+    const doorBeat = (i, line) => ({ shot: () => C3.at(VO, [1.6, 1.8, VaultSet.doors[i].z + 3.2], [1.5, 1.8, VaultSet.doors[i].z + 3.0], [0, 1.6, VaultSet.doors[i].z]), min: 2.2, act: () => { const p = V(0, VaultSet.doors[i].z + 1.4); player.x = p.x; player.z = p.z; player.h = Math.PI; Audio.play('blip', 0.5); S.slide = i; }, tick: (dt) => { const d = VaultSet.doors[i]; d.open = Math.min(1, d.open + dt * 0.7); d.d.position.x = -d.open * 3.3; d.wh.position.x = d.d.position.x; d.wh.rotation.y += dt * 4; }, lines: [line] });
+    return {
+      title: 'Le casse du Monarque', kind: 'story', noCrime: true, silent: true, steps: [
+        { type: 'c3cine', beats: () => [
+          { shot: vanShot, min: 3.2, act: () => outside(), lines: [L('', '<i>23 heures. Un fourgon blindé se gare devant le Monarque. À l\'heure. Comme tous les soirs.</i>', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 1.7, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('bernie', '<i>(dans l\'oreillette)</i> Ligne 7, au terminus. Le moteur tourne.', { dur: 2.8 }), L('kowal', '<i>(dans l\'oreillette)</i> Caméras en boucle dans trois… deux… un. Cinq minutes, gamin. Pas une de plus.', { dur: 3.8 })] },
+          { shot: () => A_IN([0, 2.6, 10.6], [0, 1.4, 2]), min: 3, act: () => Room.fade(inside), lines: [L('', '<i>Le Monarque. Les lustres, les jetons, le bruit. Toi, en costard. Encore.</i>', { dur: 3 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => face(S.jo, player.x, player.z), lines: [L('josephy', 'Je reste près de la sortie, le zig. Va chercher ta clé.', { dur: 2.8 })] },
+        ] },
+        { type: 'fn', fn: () => { S.T = 300; JJ.timer(S.T); HUD.big('LE JOUR J', 'Va au salon privé · 5 minutes', 3, '#ffd23f'); } },
+        { type: 'goto', dyn: () => w(-9, -5.4), radius: 1.6, text: 'Va au salon privé (au fond à gauche)' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.two(S.paco, S.vip, { d: 2.8, h: 1.6, lh: 1.4 }), min: 1, act: () => { const a = w(-6.4, -8.6); S.paco.x = a.x; S.paco.z = a.z; face(S.paco, S.vip.x, S.vip.z); face(S.vip, S.paco.x, S.paco.z); const d = w(-6.2, -8.0); S.dog.x = d.x; S.dog.z = d.z; }, tick: (dt) => S.dog && S.dog.tick(dt), lines: [L('paco', 'Monsieur ! MONSIEUR ! Mon chien a avalé la bague de Madame !', { dur: 2.8 }), L('paco', 'Faut qu\'il… fasse ses affaires. Ici. Maintenant. C\'est une urgence royale !', { dur: 3.2 })] },
+          { shot: () => { const g = S.dog, fx = Math.sin(g.h), fz = Math.cos(g.h); return { from: [g.x + fx * 2 + fz * 0.6, GROUND_Y + 0.9, g.z + fz * 2 - fx * 0.6], to: [g.x + fx * 1.8 + fz * 0.6, GROUND_Y + 0.85, g.z + fz * 1.8 - fx * 0.6], look: [g.x, GROUND_Y + 0.35, g.z], dur: 99 }; }, min: 2.4, act: () => { S.dog.sit = false; }, tick: (dt) => { const g = S.dog; g.moveTo(S.vip.x + 0.4, S.vip.z + 0.3, 3.5, dt); g.tick(dt); }, lines: [L('', '<i>LaMotta file entre les jambes du vigile. Le badge disparaît de sa ceinture.</i>', { dur: 2.6 })] },
+          { shot: () => on(S.mon, { side: 0.3 }), min: 1, act: () => { const p = w(-9, -5.8); player.x = p.x; player.z = p.z; player.h = Math.PI; player.sitG = true; player.seatY = 0.42; player.lock = true; face(S.mon, player.x, player.z); S.dog.sit = true; }, tick: (dt) => S.dog && S.dog.tick(dt), lines: [L('monarque', 'Tiens. Le nouveau visage. Je vous avais dit que je les oubliais rarement.', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 1.5, side: -0.4, h: 1.3, lh: 1.25 }), min: 1, lines: [L('heros', 'Une partie ? Je me suis entraîné.', { dur: 2.4 })] },
+          { shot: () => on(S.mon, { side: -0.3, d: 1.3 }), min: 1, lines: [L('monarque', 'Asseyez-vous, jeune homme. Je ne perds jamais. Mais j\'aime regarder les gens essayer.', { dur: 3.4 })] },
+        ] },
+        { type: 'pendswipe' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.on(player, { d: 1.4, side: 0.4, h: 1.3, lh: 1.0 }), min: 2.4, act: () => { prepE.fn = null; JJ.bar(null); Audio.play('pick', 0.7); }, lines: [L('', '<i>Une petite clé dorée, au creux de ta main. Le Monarque n\'a rien senti.</i>', { dur: 2.6 })] },
+          { shot: () => on(S.mon, { side: 0.3 }), min: 1, lines: [L('heros', 'Je me couche.', { dur: 1.6 }), L('monarque', 'Déjà ? Dommage. Vous commenciez à m\'amuser.', { dur: 2.6 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, act: () => { player.sitG = false; player.seatY = 0; player.lock = false; const p = w(-8.4, -5); player.x = p.x; player.z = p.z; }, lines: [L('kowal', '<i>(dans l\'oreillette)</i> La grille, gamin. Le badge, c\'est Paco qui l\'a glissé dans ta poche. Évite le vigile de la grille.', { dur: 4 })] },
+        ] },
+        { type: 'jjgrille' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => C3.at(O, [9.2, 1.8, -5.6], [9.3, 1.8, -5.8], [10.5, 1.6, -8.4]), min: 2.4, act: () => { Suspect.bar(null); Audio.play('blip', 0.6); }, lines: [L('', '<i>Bip. Le badge du vigile. La grille s\'ouvre.</i>', { dur: 2.4 })] },
+          { shot: () => C3.at(VO, [0, 3.2, 7.4], [0, 3.1, 7.2], [0, 1.6, 2]), min: 3, act: () => Room.fade(vaultIn), lines: [L('', '<i>Derrière : un couloir d\'acier. Trois portes.</i>', { dur: 2.8 })] },
+          { shot: () => C3.at(VO, [1.8, 1.6, -2.4], [1.7, 1.6, -2.6], [0, 2.4, -5]), min: 2.4, act: () => { S.drop = 0; }, tick: (dt) => { if (S.drop == null || !S.ris) return; S.drop = Math.min(1, S.drop + dt / 1.6); S.ris.yOff = 3.6 * (1 - S.drop); VaultSet.cable.scale.y = 1; VaultSet.cable.position.y = 2 + 2 * S.drop; }, lines: [L('', '<i>De l\'autre côté, quelqu\'un descend du plafond. Sans un bruit.</i>', { dur: 2.4 }), L('risotto', '<i>(dans l\'oreillette)</i> Dix secondes. Je t\'avais dit.', { dur: 2.4 })] },
+          doorBeat(0, L('kowal', '<i>(dans l\'oreillette)</i> Porte un : 7-1-9-4. Les codes de Marty.', { dur: 2.6 })),
+          doorBeat(1, L('kowal', '<i>(dans l\'oreillette)</i> Porte deux : 0-0-0-1. Ce type a aucune imagination.', { dur: 2.8 })),
+          doorBeat(2, L('heros', 'Porte trois… la clé du roi.', { dur: 2.4 })),
+          { shot: () => C3.at(VO, [0, 2.2, -1.6], [0, 2.1, -2.0], [0, 0.6, -7]), min: 2.8, act: () => { const p = V(0, -2.6); player.x = p.x; player.z = p.z; S.ris.yOff = 0; face(S.ris, player.x, player.z); }, lines: [L('', '<i>Des sacs. Des piles de sacs. Dix ans d\'argent du DX.</i>', { dur: 2.8 }), L('risotto', 'Prends-les. On remonte par le câble.', { dur: 2.4 })] },
+        ] },
+        { type: 'jjbags' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.ris, { side: 0.35, h: 1.75, lh: 1.6 }), min: 1, act: () => { prepE.fn = null; }, lines: [L('risotto', '…Attends. Quelqu\'un a coupé le moteur du câble.', { dur: 2.6 }), L('kowal', '<i>(dans l\'oreillette)</i> Gamin… les caméras. Elles sont revenues. Quelqu\'un a coupé ma boucle.', { dur: 3.4 })] },
+          { shot: () => C3.at(O, [10.5, 2.6, -8.6], [10.5, 2.5, -8.4], [10.5, 1.4, -1.2]), min: 3, act: () => Room.fade(twist), lines: [L('', '<i>Le casino est vide. Trop vide. Au milieu de la salle, un homme en costume blanc.</i>', { dur: 3.2 })] },
+          { shot: () => on(S.mon, { side: 0.3, d: 2 }), min: 1, act: () => face(S.mon, player.x, player.z), lines: [L('monarque', 'Marty m\'appelle toujours quand quelqu\'un touche à sa sacoche, jeune homme.', { dur: 3.2 }), L('monarque', 'Et je vous l\'ai dit. Les nouveaux visages… je les oublie rarement.', { dur: 3.2 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('heros', 'Alors pourquoi tu m\'as laissé ouvrir ton coffre ?', { dur: 2.6 })] },
+          { shot: () => on(S.mon, { side: -0.3, d: 1.5 }), min: 1, lines: [L('monarque', 'Pour vous enterrer dedans. Avec mon argent autour. C\'est poétique, non ?', { dur: 3.2 })] },
+          { shot: () => C3.at(O, [9.4, 2.0, 0.6], [9.3, 2.0, 0.4], [13, 1.2, 2.4]), min: 2.4, act: () => tiagoIn(), lines: [L('', '<i>BOUM. La porte de service vole en éclats.</i>', { dur: 2.2 }), L('tiago', 'J\'avais dit : si ça tourne mal, je fais du bruit. BEAUCOUP de bruit.', { dur: 3 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, lines: [L('josephy', 'Le zig. On rentre à la maison. Avec les sacs.', { dur: 2.6 })] },
+        ] },
+        { type: 'recfight', S: () => JJ.S, title: 'LES VIGILES DU MONARQUE', sub: 'Avec Jo, Tiago et Risotto', text: 'Les vigiles du Monarque', col: '#ffd23f' },
+        { type: 'c3cine', beats: () => [
+          { shot: () => on(S.mon, { side: 0.35, d: 2.2 }), min: 1, act: () => { const a = w(12.4, 1.2); S.mon.x = a.x; S.mon.z = a.z; face(S.mon, a.x + 3, a.z + 5); }, lines: [L('', '<i>Le Monarque recule vers la sortie. Il sort un petit revolver doré.</i>', { dur: 2.6 }), L('monarque', 'Personne… ne touche… à mon argent.', { dur: 2.6 })] },
+          { shot: () => on(S.mon, { side: -0.4, d: 2.6, h: 1.2, lh: 0.8 }), min: 2.4, act: () => { const d = w(13.2, 3.4); S.dog = LaMotta.make(d.x, d.z, Math.PI); S.dog.sit = false; Audio.play('punch', 0.8); }, tick: (dt) => { const g = S.dog; if (!g) return; g.moveTo(S.mon.x + 0.3, S.mon.z + 0.3, 6, dt); g.tick(dt); }, lines: [L('', '<i>« WOUF. »</i>', { dur: 1.2 }), L('monarque', 'AAAAH ! MA CHEVILLE !', { dur: 2 })] },
+          { shot: () => C3.two(S.mon, S.jo, { d: 3, h: 1.4, lh: 1.0 }), min: 1, act: () => { const P = S.mon; P.state = 'knocked'; P.knockT = 9999; P.sitUp = true; P.getUp = function () { this.state = 'knocked'; this.knockT = 9999; }; const a = w(13.6, 4.4); S.paco = c3npc(a.x, a.z, PACO_L, 0); face(S.paco, P.x, P.z); S.dog.sit = true; }, tick: (dt) => S.dog && S.dog.tick(dt), lines: [L('paco', 'Il mord les vigiles. On a testé. Et les rois aussi, apparemment !', { dur: 3 })] },
+          { shot: () => on(S.jo, { side: 0.35 }), min: 1, act: () => { const a = w(12.6, 2.4); S.kow = c3npc(a.x, a.z, COP_LOOK, 0); face(S.kow, S.mon.x, S.mon.z); }, tick: (dt) => S.dog && S.dog.tick(dt), lines: [L('kowal', 'Et ça, c\'est quoi ? Hé hé. Un registre. Dix ans de comptes du DX. Avec des noms.', { dur: 3.6 }), L('kowal', 'Smoker va adorer. Anonymement, bien sûr.', { dur: 2.6 })] },
+          { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, lines: [L('', '<i>Au loin : des sirènes. Beaucoup de sirènes.</i>', { dur: 2.4 }), L('bernie', '<i>(dans l\'oreillette)</i> Tout le monde à bord ! Ligne 7, direct !', { dur: 2.6 })] },
+        ] },
+        { type: 'fn', fn: () => { const S2 = JJ.S; Tw.rm([S2.mon, S2.jo, S2.paco, S2.ris, S2.tia, S2.kow, ...S2.dx, ...S2.guards, ...S2.crowd]); S2.mon = S2.jo = S2.paco = S2.ris = S2.tia = S2.kow = null; S2.dx = []; S2.guards = []; S2.crowd = []; S2.allies = []; if (S2.dog) { S2.dog.remove(); S2.dog = null; }
+          CasinoSet.show(false); G.set = false; Fronts.out('casino'); const v = S2.van; if (v && !v.dead) { const dq = Fronts.door('casino'), r = roadSpot(dq.x, dq.z, 5, 18, 1); if (r) { v.x = r.x; v.z = r.z; v.h = r.h || v.h; v.vx = v.vz = 0; } } Missions.active.vehicles.fourgon = v; Missions.active.def.noCrime = false; timeOfDay = 23.2; } },
+        { type: 'enterVeh', id: 'fourgon', text: 'Monte dans le fourgon (avec les sacs)' },
+        { type: 'setWanted', stars: 3 },
+        { type: 'loseWanted', text: 'Sème la police !' },
+        { type: 'goto', dyn: () => Fronts.door('qg'), radius: 12, inVehicle: true, text: 'Rentre au QG avec le butin', timeLimit: 480 },
+        { type: 'c3cine', beats: () => JJ.endBeats() },
+      ],
+      onComplete: () => JJ.done(),
+      onFail: () => { try { Cine.kill(); } catch (e) { } const was = CasinoSet.on || VaultSet.on; JJ.clear(); if (was) Fronts.out('casino'); },
+    };
+  },
+  endBeats() {
+    const S = this.S, L = SAY, O = QgRoom.O, w = QgRoom.w.bind(QgRoom), A = (from, look) => C3.at(O, from, [from[0] * 0.98, from[1], from[2] * 0.98 + 0.04], look);
+    const on = (q, o) => C3.on(q, Object.assign({ d: 1.5, h: 1.6, lh: 1.5 }, o));
+    const setup = () => {
+      prepEject(); const v = S.van; if (v && !v.dead) try { v.keep = false; } catch (e) { }
+      if (QgIn.on) { QgIn.clearPeople(); for (const s2 of QgIn.sets()) if (s2.on && s2 !== QgRoom) s2.show(false); QgIn.on = false; }
+      QgRoom.show(true); QgOffice.build(); timeOfDay = 1; const p = w(0, -1.95); player.x = p.x; player.z = p.z; player.y = GROUND_Y; player.h = 0; player.lock = true; Cam.init = false;
+      const mk = (x, z, look, k) => { const a = w(x, z); const q = c3npc(a.x, a.z, look, 0); q.pin = { x: a.x, z: a.z }; S.crew.push(q); S[k] = q; return q; };
+      mk(-1.5, -0.3, COP_LOOK, 'kow'); mk(1.5, -0.4, JO_LOOK, 'jo'); mk(-3.0, -3.1, RISOTTO_LOOK, 'ris'); mk(2.9, 0.7, BERNIE_LOOK, 'ber'); mk(-2.7, 1.0, TIAGO_LOOK, 'tia'); mk(0.5, 1.1, PACO_L, 'paco');
+      const C = w(0, -1); for (const q of S.crew) face(q, C.x, C.z); const dp = w(1.7, 1.7); S.dog = LaMotta.make(dp.x, dp.z, Math.PI); S.dog.sit = true;
+      S.cash = new THREE.Group(); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.35), new THREE.MeshStandardMaterial({ color: 0x3f7d3a, roughness: 0.7 })); b.position.set(-0.6 + i * 0.4, 0.98, -1.0 + (i % 2) * 0.2); b.castShadow = true; S.cash.add(b); } QgRoom.root.add(S.cash);
+    };
+    const tk = (dt) => { if (S.dog) S.dog.tick(dt); };
+    return [
+      { shot: () => A([0, 2.6, 3.4], [0, 0.9, -1.2]), min: 3.2, act: () => Room.fade(setup), tick: tk, lines: [L('', '<i>1 heure du matin. Le QG. Quatre sacs sur le bureau. Personne ne parle.</i>', { dur: 3.2 })] },
+      { shot: () => ({ from: [O.x + 0.2, GROUND_Y + 1.8, O.z - 0.2], to: [O.x + 0.15, GROUND_Y + 1.75, O.z - 0.35], look: [O.x, GROUND_Y + 0.95, O.z - 1.0], dur: 99 }), min: 2.6, tick: tk, act: () => { notify('💰 1 000 000 $', '#8dffae'); Audio.play('cash', 0.8); }, lines: [L('bernie', 'Un million. Pile. J\'ai compté deux fois.', { dur: 2.6 })] },
+      { shot: () => on(S.paco, { side: 0.35 }), min: 1, tick: tk, act: () => face(S.paco, player.x, player.z), lines: [L('paco', 'UN MILLION ! Divisé par huit… ça fait… beaucoup ! Ça fait beaucoup !', { dur: 3 })] },
+      { shot: () => on(S.kow, { side: -0.35 }), min: 1, tick: tk, act: () => face(S.kow, player.x, player.z), lines: [L('kowal', 'Le registre est parti chez Smoker. Sans nom d\'expéditeur. Hé hé.', { dur: 3 }), L('kowal', 'Demain matin, le Monarque se réveille en cellule. Avec sa cheville.', { dur: 3 })] },
+      { shot: () => on(S.jo, { side: 0.35 }), min: 1, tick: tk, act: () => face(S.jo, player.x, player.z), lines: [L('josephy', 'Les loyers de Kujota. On les rend aux familles, le zig. D\'abord eux.', { dur: 3.2 })] },
+      { shot: () => C3.on(player, { d: 1.6, side: -0.4, h: 1.6, lh: 1.5 }), min: 1, tick: tk, lines: [L('heros', 'D\'abord eux. Et Raph aurait voulu une fête. Une vraie.', { dur: 3 })] },
+      { shot: () => on(S.ris, { side: 0.35, h: 1.75, lh: 1.65 }), min: 1, tick: tk, act: () => face(S.ris, player.x, player.z), lines: [L('risotto', '…Je ne danse pas.', { dur: 2 }), L('tiago', 'Si, tu danses.', { dur: 1.8 })] },
+      { shot: () => A([0, 2.8, 3.8], [0, 1.0, -1.6]), min: 4, tick: tk, act: () => { OceanCard.show('LE CASSE DU MONARQUE', 'Réussi', '#ffd23f'); Aura.drone(5); }, lines: [L('', '<i>Huit. Dont un chien. Un million. Et une ville un peu plus propre.</i>', { dur: 3.8 })] },
+    ];
+  },
+  done() {
+    OceanCard.hide(); const D = Ch2.D; D.ph = 61; D.casseDone = true; persist();
+    try { Rep.add(5000, 'Le casse du Monarque'); money(125000, 'Ta part du casse'); } catch (e) { }
+    Room.fade(() => { const S = this.S || {}; if (S.cash && S.cash.parent) S.cash.parent.remove(S.cash); this.clear(); Fronts.out('qg'); });
+    const st = save.stats || {};
+    setTimeout(() => ChapterCard.show({
+      n: 5, title: 'LE CASSE DU MONARQUE', cash: 125000, rep: 5000, crew: ['josephy', 'risotto', 'paco', 'tiago', 'kowal', 'bernie'],
+      stats: [[Math.max(1, Math.round((st.play || 0) / 60)) + ' min', 'TEMPS DE JEU'], ['1 000 000 $', 'LE BUTIN'], [fmtMoney(save.money), 'EN POCHE'], ['Niv. ' + (typeof Rep !== 'undefined' ? Rep.level() : 1), 'RÉPUTATION']],
+      next: 'Chapitre 6', teaser: 'Le Monarque est tombé. Mais dans son registre, il y a d\'autres noms…',
+      after: () => { },
+    }), 3200);
+  },
+};
+const A_IN = (from, look) => C3.at(CasinoSet.O, from, [from[0] * 0.98, from[1], from[2] * 0.98], look);
+
+// ---------- 🃏 la partie : voler le pendentif ----------
+const PEND_ROUNDS = [
+  { t: 'Il regarde ses cartes…', zw: 0.24, sp: 2.0 },
+  { t: 'Il mise. Il sourit. Il regarde le croupier…', zw: 0.18, sp: 2.6 },
+  { t: 'Il se penche vers ses jetons… le fermoir est ouvert…', zw: 0.13, sp: 3.2 },
+];
+STEPS.pendswipe = {
+  start(s, c) {
+    const S = JJ.S; S.pc = c; c.r = 0; c.t = 0; c.ok = 0; c.miss = 0; c.pause = 0; c.zc = rnd(0.3, 0.7); S.sus = 0;
+    HUD.big('LA PARTIE', 'Appuie sur E (ou touche la jauge) quand le curseur est dans le vert', 3.2, '#ffd23f');
+    prepE.fn = () => ({ label: '🃏 Glisser la main vers le pendentif', fn: () => {
+      if (c.pause > 0 || c.ok >= 3) return; const R = PEND_ROUNDS[c.r];
+      if (Math.abs(c.x - c.zc) <= R.zw / 2) { c.ok++; c.r = Math.min(2, c.r + 1); c.pause = 1.6; c.zc = rnd(0.25, 0.75); Audio.play('pick', 0.5); notify(['🃏 Le fermoir… défait.', '🃏 La chaîne… glisse.', '🔑 La clé est à toi !'][c.ok - 1], '#8dffae'); if (c.ok < 3) c3bubble(JJ.S.mon, pick(['Relance.', 'Hm. Intéressant.', 'Vous bluffez, jeune homme.']), '#ffd23f', 1.6); }
+      else { c.miss++; S.sus = Math.min(1, S.sus + 0.34); c.pause = 1.2; Audio.play('blip', 0.5); c3bubble(JJ.S.mon, pick(['Vos mains sont bien nerveuses…', 'Hm ? Vous cherchez quelque chose ?', 'Gardez vos mains sur la table.']), '#ff6b6b', 2); notify('😬 Il a failli te voir (' + c.miss + ' / 3)', '#ff6b6b'); }
+    } });
+  },
+  update(s, c, dt = 1 / 60) {
+    const S = JJ.S; if (!S) return true; if (Cine.on) return false; const R = PEND_ROUNDS[c.r];
+    if (c.miss >= 3) { prepE.fn = null; JJ.bar(null); Missions.fail('Le Monarque a vu ta main. Ses vigiles te raccompagnent dehors.'); return false; }
+    if (c.ok >= 3) { JJ.bar(null); Suspect.bar(null); return true; }
+    if (c.pause > 0) c.pause -= dt; else c.t += dt;
+    c.x = 0.5 + 0.5 * Math.sin(c.t * R.sp); S.sus = Math.max(0, S.sus - dt * 0.03); Suspect.bar(S.sus);
+    JJ.bar({ t: '🃏 ' + R.t + ' <span style="opacity:.7">(' + c.ok + ' / 3)</span>', x: c.x, zc: c.zc, zw: R.zw, hide: c.pause > 0 });
+    Missions.objective('La partie : vole le pendentif (E dans le vert) · ' + c.ok + ' / 3'); return false;
+  },
+};
+// ---------- 🚪 la grille : le vigile regarde autour ----------
+STEPS.jjgrille = {
+  start(s, c) { const S = JJ.S; S.sus = 0; HUD.big('LA GRILLE', 'Avance quand le vigile regarde ailleurs', 2.6, '#ffd23f'); },
+  update(s, c, dt = 1 / 60) {
+    const S = JJ.S; if (!S) return true; if (Cine.on) return false;
+    for (const q of S.guards) { if (!q.patrol) { q.ph += dt; q.h = q.h0 + Math.sin(q.ph * 0.5) * 1.5; q.vx = q.vz = 0; continue; } const t = q.patrol[q.pi]; if (q.moveTo(t.x, t.z, 1.1, dt) < 0.3) q.pi = (q.pi + 1) % q.patrol.length; }
+    let seen = null; for (const q of S.guards) { const dx = player.x - q.x, dz = player.z - q.z, d = Math.hypot(dx, dz); if (d > 7.5) continue; const f = (Math.sin(q.h) * dx + Math.cos(q.h) * dz) / (d || 1); if (f > 0.4 && los(q.x, q.z, player.x, player.z)) { seen = q; break; } }
+    if (seen) { S.sus += dt * 0.55; notifyOnce('jjseen', '👁 Un vigile te regarde !', 2); } else S.sus = Math.max(0, S.sus - dt * 0.12); Suspect.bar(S.sus);
+    if (S.sus >= 1) { Missions.fail('Le vigile de la grille t\'a repéré.'); return false; }
+    const g = CasinoSet.w(10.5, -7.7), d = Math.hypot(player.x - g.x, player.z - g.z); Missions.objective('Rejoins la grille du coffre sans te faire voir (' + Math.round(d) + ' m)'); return d < 1.3;
+  },
+};
+// ---------- 💰 les sacs ----------
+STEPS.jjbags = {
+  start(s, c) { HUD.big('LE BUTIN', 'Prends les 4 sacs (E)', 2.4, '#8dffae');
+    prepE.fn = () => { for (const b of VaultSet.bags) { if (b.done) continue; const p = VaultSet.w(b.x, b.z); if (Math.hypot(player.x - p.x, player.z - p.z) < 1.4) return { label: '💰 Prendre le sac', fn: () => { b.done = true; b.g.visible = false; Audio.play('cash', 0.6); const n = VaultSet.bags.filter(q => q.done).length; notify('💰 ' + (n * 250000).toLocaleString('fr-FR') + ' $', '#8dffae'); } }; } return null; }; },
+  update(s, c) { const n = VaultSet.bags.filter(q => q.done).length; Missions.objective('Prends les sacs (E) : ' + n + ' / 4'); return n >= 4; },
+};
+// le chrono des caméras en boucle
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); const S = JJ.S; if (!S || S.T == null || Cine.on || G.ui) return; S.T -= dt; JJ.timer(S.T); if (S.T <= 0) { S.T = null; JJ.timer(null); if (Missions.active && Missions.active.def.title === 'Le casse du Monarque') Missions.fail('Les caméras se sont rallumées. Kowalski : « Abandon, gamin. On recommence. »'); } }; }
+
+// ---------- l'histoire ----------
+{ const _gl = Gouffre.loop.bind(Gouffre); Gouffre.loop = function (dt, D) {
+  if (D.ph === 60) {
+    const p = Fronts.door('casino'), d = Math.hypot(player.x - p.x, player.z - p.z);
+    Story.setObj('<b>Le jour J</b> : rejoins Bernie devant le casino <b>Le Monarque</b> (' + Math.round(d) + ' m)', p);
+    if (!Missions.active && !Cine.on && !player.dead && Fronts.at('casino', 3.4, 8)) Missions.start(JJ.def());
+    return;
+  }
+  if (D.ph >= 61) { if (!PLACES.qg) try { qgPlace(); } catch (e) { } Story.setObj('<b>Chapitre 5 terminé</b> · Kujota fait la fête. La suite arrive bientôt…'); return; }
+  return _gl(dt, D);
+}; }
+{ const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 60) { const m = D.ph === 60 ? '<b>Kowalski :</b> Ce soir, 23 heures. Devant le Monarque. Mets ton costard.' : '<b>Paco :</b> UN MILLION ! J\'en reviens toujours pas !<br><b>Kowalski :</b> Le Monarque est en cellule. Hé hé.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Le casse</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
+Object.assign(window.__game, { JJ, VaultSet });
 </script>
 </body>
 </html>
