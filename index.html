@@ -18303,6 +18303,40 @@ STEPS.jjbags = {
 }; }
 { const _po = Phone.open; Phone.open = function (view = 'home') { const D = Ch2.D; if (view === 'dx' && D && D.ph >= 60) { const m = D.ph === 60 ? '<b>Kowalski :</b> Ce soir, 23 heures. Devant le Monarque. Mets ton costard.' : '<b>Paco :</b> UN MILLION ! J\'en reviens toujours pas !<br><b>Kowalski :</b> Le Monarque est en cellule. Hé hé.'; return openPanel(`<div class="phone"><div class="pbar">DX <span>🦂</span></div><div class="pttl">Le casse</div><div class="psms">${m}</div></div>`, () => { }); } return _po.call(this, view); }; }
 Object.assign(window.__game, { JJ, VaultSet });
+// ==== 54_misc.js ====
+// =====================================================================
+//  PETITS CORRECTIFS
+//  · Les voitures créées avant que leur modèle 3D soit chargé (ex. la voiture
+//    rendue à la reconnexion) gardaient le modèle de secours : on les reconstruit
+//    dès que le vrai modèle est prêt.
+//  · Cadeaux ponctuels à un compte (tests) : versés une seule fois.
+// =====================================================================
+{ const _mk = makeCarMesh; makeCarMesh = function (cat, color, md) { const out = _mk(cat, color, md); out.mdMissing = !!(md && !modelAvailable(md)); return out; }; }
+Vehicle.prototype.rebuildMesh = function () {
+  const old = this.mesh; if (!old) return;
+  scene.remove(old.root); for (const m of old.paintMats || []) try { m.dispose(); } catch (e) { }
+  this.mesh = makeCarMesh(this.cat, this.color, this.md); scene.add(this.mesh.root);
+  this.baseColor.set(this.color); this.deformed = false; this.updateDamageLook();
+  if (this.tune) try { applyTune(this); } catch (e) { }
+  this.sync(0);
+};
+const MeshFix = {
+  t: 0,
+  tick(dt) { if ((this.t -= dt) > 0) return; this.t = 0.8; for (const v of vehicles) if (v.mesh && v.mesh.mdMissing && v.md && modelAvailable(v.md) && !v.dead) try { v.rebuildMesh(); } catch (e) { v.mesh.mdMissing = false; } },
+};
+const GIFTS = [
+  { id: 'paulnareff-test-200k', to: 'paulnareff', cash: 200000, msg: '💸 Cadeau de test : +200 000 $' },
+];
+const Gifts = {
+  t: 0,
+  tick(dt) {
+    if ((this.t -= dt) > 0) return; this.t = 2; if (typeof Account === 'undefined' || !Account.name || !booted) return;
+    const me = Account.name.toLowerCase(); save.gifts = save.gifts || {};
+    for (const g of GIFTS) if (g.to === me && !save.gifts[g.id]) { save.gifts[g.id] = true; money(g.cash, 'cadeau'); persist(); notify(g.msg, '#8dffae'); }
+  },
+};
+{ const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { MeshFix.tick(dt); Gifts.tick(dt); } catch (e) { if (!MeshFix.err) { MeshFix.err = true; console.error('misc', e); } } }; }
+Object.assign(window.__game, { MeshFix, Gifts });
 </script>
 </body>
 </html>
