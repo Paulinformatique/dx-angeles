@@ -10042,6 +10042,17 @@ addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat && G.mode 
 const _stadUpg = Stadium.update;
 Stadium.update = function (dt) { _stadUpg.call(this, dt); try { if (G.mode !== 'play') return; AutoHome.update(dt); Dojo.update(dt); } catch (e) { if (!Dojo.err) { Dojo.err = true; console.error('upgrades', e); } } };
 window.__game.AutoHome = AutoHome; window.__game.Dojo = Dojo; window.__game.kujotaPanel = kujotaPanel; Object.assign(window.__game, { Ped, peds, nearestEdge, Vehicle, ejectPlayer: f => ejectPlayer(f), closePanel, hurtPlayer: (n, c) => hurtPlayer(n, c) });
+// en voiture chez Kujota Motors : le Retour auto apparaît aussi dans le menu du garage
+{ const _os = openShop; openShop = function () {
+  _os.apply(this, arguments);
+  if (!player.vehicle || !/kujota/i.test(openShop.where || '')) return;
+  const card = $('panelcard'); if (!card) return; const own = upg().autoHome, lvl = Rep.level();
+  const row = document.createElement('div'); row.className = 'shoprow'; row.style.marginTop = '12px';
+  row.innerHTML = `<b>📡 Retour auto — ${fmtMoney(AUTOHOME_PRICE)}</b><br><small>Tu quittes ta voiture, tu appuies sur <b>H</b> (ou 📡 dans le téléphone) et elle rentre seule à ton garage. Seulement tes voitures (avec papiers).</small><br>` +
+    (own ? '<b style="color:#8dffae">Installé ✓</b>' : lvl < 7 ? `<b style="color:#ff8a8a">Réservé niveau 7 (tu es niveau ${lvl})</b>` : `<button class="mini buy" data-a="autohome">Installer : ${fmtMoney(AUTOHOME_PRICE)}</button>`);
+  const close = card.querySelector('[data-a="close"]'); if (close) card.insertBefore(row, close); else card.appendChild(row);
+  const h = card.onclick; card.onclick = (e) => { const b = e.target.closest('[data-a]'); if (b && b.dataset.a === 'autohome') { if (upg().autoHome || Rep.level() < 7) return; if (save.money < AUTOHOME_PRICE) return notify('Pas assez d\'argent.', '#ff6b6b'); money(-AUTOHOME_PRICE, 'retour auto'); upg().autoHome = true; persist(); Audio.play('cash'); notify('📡 Retour auto installé ! Descends de la voiture et appuie sur H (ou 📡 dans le téléphone).', '#8dffae'); return openShop(); } return h && h(e); };
+}; }
 // ==== 22_chapter.js ====
 // ==================== écran de fin de chapitre ====================
 (() => {
