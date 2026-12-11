@@ -7093,6 +7093,7 @@ const UNLOCKS = {
   4: 'rachat de commerces (bureau du gérant dans les magasins)',
   5: 'commandes VIP du receleur · supercars chez le concessionnaire',
   6: 'Arena classe Hypercars (Kaimaxus t\'attend) · voitures légendaires la nuit',
+  7: '📡 Retour auto chez Kujota Motors (ta voiture rentre seule au garage)',
   8: 'les gangs te respectent davantage (+ part du business)',
   10: 'tout. Tu es une légende.',
 };
@@ -9861,7 +9862,7 @@ window.__game.pedsOnRoad = () => { let n = 0, t = 0; for (const p of peds) { if 
   };
 })();
 // ==== 21_upgrades.js ====
-// ==================== améliorations : Retour auto (Kujota Motors, niv. 10) + Dojo de Maître Wu ====================
+// ==================== améliorations : Retour auto (Kujota Motors, niv. 7) + Dojo de Maître Wu ====================
 const upg = () => (save.upg = save.upg || {});
 
 // ---------- 📡 Retour auto : la voiture rentre seule au garage ----------
@@ -9874,7 +9875,7 @@ const AutoHome = {
     return null;
   },
   send() {
-    if (!upg().autoHome) return notify('📡 Le Retour auto s\'achète chez Kujota Motors (niveau 10).', '#ffd36b');
+    if (!upg().autoHome) return notify('📡 Le Retour auto s\'achète chez Kujota Motors (niveau 7).', '#ffd36b');
     if (player.vehicle) return notify('Descends d\'abord de la voiture.');
     if (Missions.active && Missions.active.def && Missions.active.def.kind === 'story') return notify('Pas pendant une mission d\'histoire.');
     const v = this.car();
@@ -10031,8 +10032,8 @@ function kujotaPanel() {
   const own = upg().autoHome, lvl = Rep.level();
   openPanel(`<h2>🔧 Kujota Motors</h2><p><i>« Pour réparer ou repeindre, ramène la voiture dans le cercle jaune. Mais j'ai un petit bijou pour toi… »</i></p>
     <div class="shoprow"><b>📡 Retour auto</b><br><small>Tu quittes ta voiture, tu appuies sur un bouton (téléphone 📡, ou <b>H</b> à pied) et elle rentre toute seule à ton garage. Marche avec tes voitures (avec papiers).</small><br>
-    ${own ? '<b style="color:#8dffae">Installé ✓</b>' : lvl < 10 ? `<b style="color:#ff8a8a">Réservé niveau 10 (tu es niveau ${lvl})</b>` : `<button class="mini buy" data-a="buy">Installer : ${fmtMoney(AUTOHOME_PRICE)}</button>`}</div>`, a => {
-    if (a !== 'buy' || upg().autoHome) return; if (Rep.level() < 10) return; if (save.money < AUTOHOME_PRICE) return notify('Pas assez d\'argent.', '#ff6b6b');
+    ${own ? '<b style="color:#8dffae">Installé ✓</b>' : lvl < 7 ? `<b style="color:#ff8a8a">Réservé niveau 7 (tu es niveau ${lvl})</b>` : `<button class="mini buy" data-a="buy">Installer : ${fmtMoney(AUTOHOME_PRICE)}</button>`}</div>`, a => {
+    if (a !== 'buy' || upg().autoHome) return; if (Rep.level() < 7) return; if (save.money < AUTOHOME_PRICE) return notify('Pas assez d\'argent.', '#ff6b6b');
     money(-AUTOHOME_PRICE, 'retour auto'); upg().autoHome = true; persist(); Audio.play('cash'); notify('📡 Retour auto installé ! Téléphone → 📡, ou H à pied.', '#8dffae'); kujotaPanel();
   });
 }
