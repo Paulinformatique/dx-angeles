@@ -18355,6 +18355,400 @@ const Gifts = {
 };
 { const _su = Stadium.update; Stadium.update = function (dt) { _su.call(this, dt); try { MeshFix.tick(dt); Gifts.tick(dt); } catch (e) { if (!MeshFix.err) { MeshFix.err = true; console.error('misc', e); } } }; }
 Object.assign(window.__game, { MeshFix, Gifts });
+// ==== 55_gfx.js ====
+// =====================================================================
+//  GRAPHISMES « ULTRA » (PC seulement, Pause → Réglages → Qualité : Ultra)
+//  · bruit procédural → normales + rugosité + salissures sur sol, routes, trottoirs, façades (sans textures à charger)
+//  · occlusion ambiante de contact au pied des façades
+//  · ciel « HDRI » : le ciel procédural sert de carte d'environnement (reflets des voitures et des vitres)
+//  · ombres douces 4096
+//  · réflexion planaire de l'océan
+//  · diffusion sous la peau (subsurface scattering) pour les personnages
+//  · particules d'ambiance (poussière dans le soleil)
+//  · lumière volumétrique (rayons du soleil), flou de vitesse en voiture, étalonnage des couleurs selon l'heure
+// =====================================================================
+const GFX = {
+  u: { uGfx: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunI: { value: 1 } },
+  on() { return save.settings.quality === 'high' && !!save.settings.ultra && !(typeof Device !== 'undefined' && Device.mode0 === 'mobile'); },
+  NOISE: `
+    float gH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float gN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(gH(i), gH(i + vec3(1,0,0)), f.x), mix(gH(i + vec3(0,1,0)), gH(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(gH(i + vec3(0,0,1)), gH(i + vec3(1,0,1)), f.x), mix(gH(i + vec3(0,1,1)), gH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    float gFbm(vec3 p){ return gN(p) * 0.55 + gN(p * 2.07 + 13.1) * 0.3 + gN(p * 4.3 + 7.7) * 0.15; }`,
+};
+// ---------- 1. surfaces : bruit → salissures, rugosité, relief (normales) ----------
+function gfxSurface(mat, o, key) {
+  const prev = mat.onBeforeCompile; mat.customProgramCacheKey = () => 'gfx-' + key;
+  const U = { uGF: { value: o.f || 0.6 }, uGB: { value: o.b || 0.25 }, uGR: { value: o.r || 0.25 }, uGD: { value: o.d || 0.14 }, uGAO: { value: o.ao || 0 },
+    uTA: { value: null }, uTN: { value: null }, uTS: { value: o.ts || 0.25 }, uTri: { value: o.tri || 0 }, uHasT: { value: 0 }, uTNK: { value: o.tnk || 0.6 },
+    uWet: { value: 0 }, uGRefl: { value: null }, uGTex: { value: new THREE.Matrix4() } };
+  mat.userData = mat.userData || {}; mat.userData.gU = U;
+  mat.onBeforeCompile = function (sh, r) {
+    if (prev) prev.call(this, sh, r);
+    sh.uniforms.uGfx = GFX.u.uGfx; Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGfx, uGF, uGB, uGR, uGD, uGAO, uTS, uTri, uHasT, uTNK, uWet; uniform sampler2D uTA, uTN, uGRefl; uniform mat4 uGTex; varying vec3 vGW; float gGrime = 0.5; vec4 gA = vec4(0.5, 0.5, 1.0, 0.0); vec3 gPert = vec3(0.0);' + GFX.NOISE)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      if (uGfx > 0.5 && uHasT > 0.5) {
+        if (uTri < 0.5) { vec2 uv = vGW.xz * uTS; gA = texture2D(uTA, uv); vec3 t = texture2D(uTN, uv).xyz * 2.0 - 1.0; gPert = vec3(t.x, 0.0, t.y); }
+        else { vec3 gn = normalize(cross(dFdx(vGW), dFdy(vGW))); vec3 w = pow(abs(gn), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-4);
+          vec2 ux = vGW.zy * uTS, uy = vGW.xz * uTS, uz = vGW.xy * uTS;
+          gA = texture2D(uTA, ux) * w.x + texture2D(uTA, uy) * w.y + texture2D(uTA, uz) * w.z;
+          vec3 nx = texture2D(uTN, ux).xyz * 2.0 - 1.0, ny = texture2D(uTN, uy).xyz * 2.0 - 1.0, nz = texture2D(uTN, uz).xyz * 2.0 - 1.0;
+          gPert = vec3(0.0, nx.y, nx.x) * w.x + vec3(ny.x, 0.0, ny.y) * w.y + vec3(nz.x, nz.y, 0.0) * w.z; }
+        diffuseColor.rgb *= (0.75 + 0.5 * gA.r) * mix(1.0, gA.b, 0.6); }
+      if (uGfx > 0.5) { gGrime = gFbm(vGW * uGF * 0.35); diffuseColor.rgb *= 1.0 - uGD + uGD * 2.0 * gGrime;
+        if (uGAO > 0.0) diffuseColor.rgb *= mix(1.0, 0.6 + 0.4 * smoothstep(0.0, 2.8, vGW.y - ${GROUND_Y.toFixed(2)}), uGAO); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      if (uGfx > 0.5) { roughnessFactor = clamp(roughnessFactor * (1.0 - uGR * gGrime) * (uHasT > 0.5 ? 0.75 + 0.5 * gA.g : 1.0), 0.03, 1.0); if (uWet > 0.0) roughnessFactor = mix(roughnessFactor, 0.12, uWet * smoothstep(0.35, 0.65, gFbm(vGW * 0.12))); }`)
+      .replace('vec3(1.0,0.74,0.42) * 1.05;', 'vec3(1.0,0.74,0.42) * 1.05 * (1.0 + uGfx * 1.4);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (uGfx > 0.5 && uHasT > 0.5) normal = normalize(normal + (viewMatrix * vec4(gPert * uTNK, 0.0)).xyz);
+      else if (uGfx > 0.5) { vec3 P = vGW * uGF * 2.2; float e = 0.15, n0 = gFbm(P);
+        vec3 g = vec3(gFbm(P + vec3(e,0,0)) - n0, gFbm(P + vec3(0,e,0)) - n0, gFbm(P + vec3(0,0,e)) - n0) / e;
+        normal = normalize(normal - (viewMatrix * vec4(g * uGB, 0.0)).xyz); }`)
+      .replace('#include <opaque_fragment>', `if (uGfx > 0.5 && uWet > 0.0) { float pud = smoothstep(0.35, 0.65, gFbm(vGW * 0.12));
+        vec4 pu = uGTex * vec4(vGW + gPert * 0.25, 1.0); vec3 rc = texture2DProj(uGRefl, pu).rgb;
+        float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
+        outgoingLight = mix(outgoingLight, rc, uWet * (0.18 + 0.7 * pud) * clamp(fr * 2.5, 0.0, 1.0)); }
+      #include <opaque_fragment>`);
+  };
+  mat.needsUpdate = true;
+}
+for (const [k, o] of [['ground', { f: 0.5, b: 0.07, r: 0.05 }], ['park', { f: 0.9, b: 0.12, d: 0.2, r: 0.05 }], ['sand', { f: 1.4, b: 0.1, d: 0.1, r: 0.04 }], ['parking', { f: 0.8, b: 0.06, r: 0.1 }], ['asphalt', { f: 0.9, b: 0.06, r: 0.1 }],
+  ['major', { f: 0.9, b: 0.05, d: 0.1, r: 0.1 }], ['dash', { f: 0.9, b: 0.05, d: 0.1, r: 0.1 }], ['minor', { f: 0.9, b: 0.06, d: 0.12, r: 0.1 }], ['side', { f: 1.2, b: 0.07, r: 0.05 }], ['paved', { f: 1.2, b: 0.07, r: 0.05 }], ['path', { f: 1.3, b: 0.09, r: 0.05 }],
+  ['curb', { f: 1.6, b: 0.07, r: 0.05 }], ['pier', { f: 1.5, b: 0.12, d: 0.18, r: 0.05 }], ['building', { f: 0.7, b: 0.06, d: 0.12, r: 0.12, ao: 1 }]]) if (MAT[k]) { gfxSurface(MAT[k], o, k); MAT[k].envMapIntensity = k === 'building' ? 0.8 : 0.15; }
+
+// ---------- 2. peau : diffusion sous la surface (approximation : lumière enveloppante + transmission au bord) ----------
+function gfxSkin(mat) {
+  if (!mat || !mat.isMeshStandardMaterial) return; mat.userData = mat.userData || {}; if (mat.userData.gSkin) return; mat.userData.gSkin = true; const prev = mat.onBeforeCompile, pk = mat.customProgramCacheKey ? mat.customProgramCacheKey() : ''; mat.customProgramCacheKey = () => 'gskin-' + pk + (prev ? prev.toString().length : 0);
+  mat.onBeforeCompile = function (sh, r) {
+    if (prev) prev.call(this, sh, r); sh.uniforms.uGfx = GFX.u.uGfx; sh.uniforms.uSunV = GFX.u.uSunV; sh.uniforms.uSunI = GFX.u.uSunI;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGfx, uSunI; uniform vec3 uSunV;')
+      .replace('#include <opaque_fragment>', `if (uGfx > 0.5) { vec3 Ls = normalize(uSunV); float nl = dot(normal, Ls);
+        float wrap = max(0.0, (nl + 0.6) / 1.6) - max(0.0, nl); float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);
+        float back = pow(max(0.0, dot(normalize(vViewPosition), -Ls)), 4.0) * rim;
+        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.42, 0.28) * (wrap * 0.55 + rim * 0.12 + back * 0.6) * uSunI; }
+      #include <opaque_fragment>`);
+  };
+  mat.needsUpdate = true;
+}
+for (const c of SKIN) gfxSkin(hm(c));
+const SKIN_RE = /skin|body|face|head|hand|arm|leg|neck|corps|peau/i;
+
+// ---------- 3. océan : réflexion planaire ----------
+{
+  const M = ocean.material; Object.assign(M.uniforms, { uRefl: { value: null }, uTexMat: { value: new THREE.Matrix4() }, uReflK: { value: 0 } });
+  M.fragmentShader = M.fragmentShader.replace('uniform float uTime,', 'uniform sampler2D uRefl; uniform mat4 uTexMat; uniform float uReflK; uniform float uTime,')
+    .replace('vec3 col = mix(base * (1.0 - uNight*0.75), uSky, fr*0.85);', `vec3 skyR = uSky;
+      if (uReflK > 0.0) { vec4 pu = uTexMat * vec4(vW + vec3(n.x, 0.0, n.z) * 6.0, 1.0); skyR = mix(uSky, texture2DProj(uRefl, pu).rgb, uReflK * 0.9); }
+      vec3 col = mix(base * (1.0 - uNight*0.75), skyR, fr*0.85 + uReflK * 0.1);`);
+  M.needsUpdate = true;
+}
+
+// ---------- 4. passes d'écran ----------
+const GFX_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const GodRaysShader = { uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uK: { value: 0 }, uCol: { value: new THREE.Color(1, 0.9, 0.7) } }, vertexShader: GFX_VS,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uK; uniform vec3 uCol; varying vec2 vUv;
+    void main(){ vec4 base = texture2D(tDiffuse, vUv); if (uK <= 0.001) { gl_FragColor = base; return; }
+      vec2 d = (vUv - uSun) / 40.0; vec2 uv = vUv; float w = 1.0; vec3 acc = vec3(0.0);
+      for (int i = 0; i < 40; i++) { uv -= d; vec3 c = min(texture2D(tDiffuse, uv).rgb, vec3(2.0)); float l = dot(c, vec3(0.3, 0.59, 0.11));
+        float near = exp(-length((uv - uSun) * vec2(1.7, 1.0)) * 5.0);
+        acc += c * smoothstep(0.8, 1.8, l) * near * w; w *= 0.955; }
+      float fall = 1.0 - smoothstep(0.0, 0.85, length((vUv - uSun) * vec2(1.6, 1.0)));
+      gl_FragColor = vec4(base.rgb + acc / 40.0 * uK * uCol * (0.35 + fall), base.a); }` };
+const SpeedBlurShader = { uniforms: { tDiffuse: { value: null }, uK: { value: 0 } }, vertexShader: GFX_VS,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uK; varying vec2 vUv;
+    void main(){ if (uK <= 0.0005) { gl_FragColor = texture2D(tDiffuse, vUv); return; }
+      vec2 d = vUv - 0.5; float m = smoothstep(0.12, 0.7, length(d)); vec4 c = vec4(0.0);
+      for (int i = 0; i < 10; i++) c += texture2D(tDiffuse, vUv - d * uK * m * float(i) / 10.0);
+      gl_FragColor = c / 10.0; }` };
+const GradeShader = { uniforms: { tDiffuse: { value: null }, uSat: { value: 1.08 }, uCon: { value: 1.06 }, uShadow: { value: new THREE.Color(0.0, 0.02, 0.05) }, uHigh: { value: new THREE.Color(0.05, 0.025, 0.0) }, uVig: { value: 0.32 }, uTime: { value: 0 } }, vertexShader: GFX_VS,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uCon, uVig, uTime; uniform vec3 uShadow, uHigh; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec4 t = texture2D(tDiffuse, vUv); vec3 c = t.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, uSat); c = (c - 0.5) * uCon + 0.5;
+      c += uShadow * (1.0 - smoothstep(0.0, 0.55, l)) + uHigh * smoothstep(0.45, 1.0, l);
+      vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.6;
+      c += (h(vUv * 917.0 + uTime) - 0.5) * 0.018;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a); }` };
+
+Object.assign(GFX, {
+  comp: null, busy: false, passes: {}, env: null, envT: -1e9, envN: -1, refl: null, rf: 0, blur: 0, dust: null,
+  async build() {
+    if (this.comp || this.busy) return; this.busy = true;
+    try {
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { Reflector }] = await Promise.all([
+        import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'),
+        import('three/addons/postprocessing/OutputPass.js'), import('three/addons/postprocessing/ShaderPass.js'), import('three/addons/objects/Reflector.js')]);
+      const pr = renderer.getPixelRatio(), rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: 4 });
+      const C = new EffectComposer(renderer, rt); C.setPixelRatio(pr); C.setSize(innerWidth, innerHeight);
+      C.addPass(new RenderPass(scene, camera));
+      const P = this.passes; P.rays = new ShaderPass(GodRaysShader); C.addPass(P.rays);
+      P.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.38, 0.55, 0.86); C.addPass(P.bloom);
+      C.addPass(new OutputPass());
+      P.blur = new ShaderPass(SpeedBlurShader); C.addPass(P.blur);
+      P.grade = new ShaderPass(GradeShader); C.addPass(P.grade);
+      this.comp = C;
+      try { this.refl = new Reflector(new THREE.PlaneGeometry(10, 10), { textureWidth: Math.round(innerWidth * 0.5), textureHeight: Math.round(innerHeight * 0.5), clipBias: 0.003 }); this.refl.rotation.x = -Math.PI / 2; this.refl.position.y = WATER_Y; this.refl.updateMatrixWorld(); } catch (e) { this.refl = null; }
+      this.pmrem = new THREE.PMREMGenerator(renderer);
+    } catch (e) { console.warn('gfx ultra indisponible', e); this.comp = null; }
+    this.busy = false;
+  },
+  // le ciel procédural devient la carte d'environnement (comme un HDRI), recalculé quand la lumière change
+  envUpdate(force) {
+    const n = skyUniforms.uNight.value, now = performance.now();
+    if (!force && now - this.envT < 12000 && Math.abs(n - this.envN) < 0.06) return;
+    this.envT = now; this.envN = n;
+    try { const sc = new THREE.Scene(); sc.add(new THREE.Mesh(sky.geometry, sky.material)); const rt = this.pmrem.fromScene(sc, 0.03, 0.5, 6000); const old = this.env; this.env = rt; for (const m of this.envMats) m.envMap = rt.texture; if (old) old.dispose(); } catch (e) { }
+  },
+  envMats: new Set(),
+  envSet(m, k) { if (!m || !m.isMeshStandardMaterial || this.envMats.has(m) || !this.env) return; m.envMap = this.env.texture; m.envMapIntensity = k; m.needsUpdate = true; this.envMats.add(m); },
+  envClear() { for (const m of this.envMats) { m.envMap = null; m.needsUpdate = true; } this.envMats.clear(); for (const v of vehicles) v._gEnv = false; },
+  apply(on) {
+    GFX.u.uGfx.value = on ? 1 : 0; ocean.material.uniforms.uReflK.value = 0;
+    const big = on ? 4096 : 2048; if (sun.shadow.mapSize.x !== big) { sun.shadow.mapSize.set(big, big); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    if (!on) { this.envClear(); if (this.dust) this.dust.visible = false; } else { this.build().then(() => { if (this.pmrem) this.envUpdate(true); }); }
+  },
+  makeDust() {
+    const N = 420, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3), s = new Float32Array(N);
+    for (let i = 0; i < N; i++) { p[i * 3] = rnd(-20, 20); p[i * 3 + 1] = rnd(0, 9); p[i * 3 + 2] = rnd(-20, 20); s[i] = rnd(0, 6.28); }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uA: { value: 0.5 }, uCol: { value: new THREE.Color(1, 0.92, 0.75) } },
+      vertexShader: `attribute float aS; uniform float uT; uniform vec3 uC; varying float vA;
+        void main(){ vec3 q = position + vec3(sin(uT * 0.3 + aS) * 1.5, sin(uT * 0.2 + aS * 2.0) * 0.8, cos(uT * 0.25 + aS) * 1.5);
+          q.xz = mod(q.xz - uC.xz + 20.0, 40.0) - 20.0 + uC.xz; q.y += uC.y - 3.0;
+          vec4 mv = modelViewMatrix * vec4(q, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(60.0 / -mv.z, 1.0, 6.0);
+          vA = (0.5 + 0.5 * sin(uT * 1.3 + aS * 5.0)) * smoothstep(40.0, 4.0, -mv.z); }`,
+      fragmentShader: `uniform float uA; uniform vec3 uCol; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(uCol, (1.0 - smoothstep(0.2, 0.5, d)) * vA * uA); }` });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts); this.dust = pts;
+  },
+  // avant chaque image : soleil, rayons, flou, étalonnage, reflets
+  pre(dt) {
+    const P = this.passes, sd = skyUniforms.uSunDir.value, n = skyUniforms.uNight.value;
+    GFX.u.uSunV.value.copy(sd).transformDirection(camera.matrixWorldInverse); GFX.u.uSunI.value = Math.max(0, 1 - n) * (sd.y > -0.05 ? 1 : 0.2);
+    // rayons du soleil
+    const sp = _v3.copy(camera.position).addScaledVector(sd, 1000).project(camera), front = sp.z < 1 && sd.y > -0.02;
+    P.rays.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+    const edge = 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(sp.x), Math.abs(sp.y)), 0.9, 1.6);
+    P.rays.uniforms.uK.value = front && !G.set && !G.inside ? edge * (1 - n) * 0.9 : 0;
+    P.rays.uniforms.uCol.value.setRGB(1, 0.82 + 0.15 * Math.min(1, sd.y * 3), 0.6 + 0.35 * Math.min(1, sd.y * 3));
+    // flou de vitesse
+    const v = player.vehicle, sp2 = v ? Math.abs(v.vf || v.speed || 0) : 0, tgt = v ? THREE.MathUtils.clamp((sp2 - 16) / 40, 0, 1) * 0.055 : 0;
+    this.blur += (tgt - this.blur) * Math.min(1, dt * 4); P.blur.uniforms.uK.value = Cutscene.active ? 0 : this.blur;
+    // étalonnage selon l'heure : midi neutre, heure dorée chaude, nuit bleutée
+    const golden = THREE.MathUtils.clamp(1 - Math.abs(sd.y - 0.1) / 0.22, 0, 1) * (1 - n), Gd = P.grade.uniforms;
+    Gd.uSat.value = 1.07 + golden * 0.08 - n * 0.02; Gd.uCon.value = 1.05 + golden * 0.04 + n * 0.03;
+    Gd.uShadow.value.setRGB(0.0 - golden * 0.01, 0.015 + n * 0.02, 0.035 + n * 0.05); Gd.uHigh.value.setRGB(0.04 + golden * 0.07, 0.02 + golden * 0.03, 0.0 + n * 0.02);
+    Gd.uVig.value = 0.3 + n * 0.12; Gd.uTime.value = (Gd.uTime.value + dt * 37) % 1000;
+    // ciel → environnement : seulement les voitures et les vitres (le sol reste mat)
+    this.envUpdate(false);
+    if ((this.et = (this.et || 0) - dt) <= 0 && this.env) { this.et = 1; this.envSet(MAT.building, 0.7); for (const v of vehicles) { if (v._gEnv || !v.mesh) continue; v._gEnv = true; v.mesh.root.traverse(o => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) this.envSet(m, 1.0); }); } }
+    // réflexion de l'océan (une image sur deux, sans recalculer les ombres)
+    const O = ocean.material.uniforms;
+    if (this.refl && ocean.visible && !G.set && !G.inside && camera.position.y < 400) {
+      if ((this.rf++ & 1) === 0) {
+        const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; ocean.visible = false; if (this.dust) this.dust.visible = false;
+        try { this.refl.onBeforeRender(renderer, scene, camera); } catch (e) { this.refl = null; }
+        ocean.visible = true; renderer.shadowMap.autoUpdate = au; if (this.dust) this.dust.visible = true;
+        if (this.refl) { O.uRefl.value = this.refl.getRenderTarget().texture; O.uTexMat.value.copy(this.refl.material.uniforms.textureMatrix.value); }
+      }
+      O.uReflK.value = this.refl ? 1 : 0;
+    } else O.uReflK.value = 0;
+    // poussière dans la lumière
+    if (!this.dust) this.makeDust(); const D = this.dust; D.visible = true; D.material.uniforms.uT.value += dt; D.material.uniforms.uC.value.copy(camera.position);
+    D.material.uniforms.uA.value = (G.set || G.inside) ? 0.25 : 0.12 + 0.4 * (1 - n) * Math.max(0, Math.min(1, sd.y * 4));
+    D.material.uniforms.uCol.value.setRGB(n > 0.5 ? 0.7 : 1, n > 0.5 ? 0.8 : 0.92, n > 0.5 ? 1 : 0.75);
+    // peaux des personnages 3D (une fois chacun)
+    if ((this.sk = (this.sk || 0) - dt) <= 0) { this.sk = 3; try { for (const k in Remote.humans) { const H = Remote.humans[k]; if (!H || !H.scene || H.scene.userData.gSkinDone) continue; H.scene.userData.gSkinDone = true; H.scene.traverse(o => { if (o.isMesh && (SKIN_RE.test(o.name || '') || SKIN_RE.test((o.material && o.material.name) || ''))) gfxSkin(o.material); }); } } catch (e) { } }
+  },
+});
+{ const _rf = renderFrame; let last = performance.now(); renderFrame = function () {
+  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (GFX.on() && GFX.comp) { try { GFX.pre(dt); GFX.comp.render(); return; } catch (e) { console.error('gfx', e); save.settings.ultra = false; GFX.apply(false); } }
+  if (GFX.dust) GFX.dust.visible = false; ocean.material.uniforms.uReflK.value = 0; _rf();
+}; }
+addEventListener('resize', () => { if (GFX.comp) GFX.comp.setSize(innerWidth, innerHeight); });
+// réglages : Basse → Haute → Ultra (PC)
+{ const lab = () => save.settings.quality !== 'high' ? 'Basse' : save.settings.ultra ? 'Ultra' : 'Haute';
+  const mobile = () => typeof Device !== 'undefined' && Device.mode0 === 'mobile';
+  const _tq = toggleQuality; toggleQuality = function () {
+    if (save.settings.quality === 'high' && !save.settings.ultra && !mobile()) { save.settings.ultra = true; persist(); GFX.apply(true); notify('✨ Qualité Ultra : reflets, rayons du soleil, ombres fines, étalonnage. Pour PC puissant.', '#ffd36b'); }
+    else { if (save.settings.ultra) { save.settings.ultra = false; GFX.apply(false); } _tq(); }
+    try { $('btnQuality').textContent = 'Qualité : ' + lab(); } catch (e) { }
+  };
+  const _op = openPause; openPause = function (view) { _op.apply(this, arguments); try { const b = document.querySelector('[data-a="quality"] b'); if (b) b.textContent = 'Qualité : ' + lab(); const s = document.querySelector('[data-a="quality"] small'); if (s) s.textContent = 'basse = fluide · ultra = PC puissant'; } catch (e) { } };
+  try { $('btnQuality').onclick = () => toggleQuality(); } catch (e) { }
+  setTimeout(() => { try { $('btnQuality').textContent = 'Qualité : ' + lab(); if (GFX.on()) GFX.apply(true); } catch (e) { } }, 1500);
+}
+Object.assign(window.__game, { GFX });
+// ==== 56_gfx2.js ====
+// =====================================================================
+//  GRAPHISMES ULTRA (suite)
+//  · textures PBR générées (couleur, rugosité, occlusion, normales) : asphalte, béton, herbe, terre, sable, enduit, bois
+//  · instanciation procédurale : herbe, fleurs, cailloux semés autour du joueur (GPU instancing, vent dans le shader)
+//  · bloom émissif : vitres, lampadaires, enseignes et phares brillent plus fort que le reste
+//  · routes mouillées sous la pluie : réflexion planaire du sol + flaques
+// =====================================================================
+const PBR = {
+  sets: null,
+  // bruit périodique (texture qui se répète sans couture)
+  noise(N, period, seed) { const g = new Float32Array(period * period); let s = seed * 9301 + 49297; for (let i = 0; i < g.length; i++) { s = (s * 9301 + 49297) % 233280; g[i] = s / 233280; }
+    const out = new Float32Array(N * N), k = period / N;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fx = x * k, fy = y * k, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const a = g[(iy % period) * period + ix % period], b = g[(iy % period) * period + (ix + 1) % period], c = g[((iy + 1) % period) * period + ix % period], d = g[((iy + 1) % period) * period + (ix + 1) % period];
+      out[y * N + x] = a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; }
+    return out; },
+  fbm(N, base, oct, seed) { const out = new Float32Array(N * N); let amp = 0.5, tot = 0; for (let o = 0; o < oct; o++) { const n = this.noise(N, base << o, seed + o * 17); for (let i = 0; i < out.length; i++) out[i] += n[i] * amp; tot += amp; amp *= 0.5; } for (let i = 0; i < out.length; i++) out[i] /= tot; return out; },
+  // hauteur → normales ; couleur, rugosité, AO dans une seule texture RGBA
+  pack(N, H, alb, rough, strength) {
+    const A = new Uint8Array(N * N * 4), Nm = new Uint8Array(N * N * 4), at = (x, y) => H[((y + N) % N) * N + (x + N) % N];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x;
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength, l = Math.hypot(dx, dy, 1);
+      Nm[i * 4] = (-dx / l * 0.5 + 0.5) * 255; Nm[i * 4 + 1] = (-dy / l * 0.5 + 0.5) * 255; Nm[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; Nm[i * 4 + 3] = 255;
+      const cav = H[i] - (at(x - 2, y) + at(x + 2, y) + at(x, y - 2) + at(x, y + 2)) / 4, ao = Math.min(1, Math.max(0.35, 1 + cav * 6));
+      A[i * 4] = Math.max(0, Math.min(255, alb[i] * 255)); A[i * 4 + 1] = Math.max(0, Math.min(255, rough[i] * 255)); A[i * 4 + 2] = ao * 255; A[i * 4 + 3] = 255; }
+    const mk = (d) => { const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
+    return { a: mk(A), n: mk(Nm) };
+  },
+  build() {
+    if (this.sets) return this.sets; const N = 256, S = {}, f = (b, o, s) => this.fbm(N, b, o, s);
+    { // asphalte : granulats + fissures fines
+      const n = f(8, 5, 1), sp = this.noise(N, 128, 7), cr = f(4, 4, 3), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let i = 0; i < H.length; i++) { const grain = sp[i] > 0.72 ? (sp[i] - 0.72) * 3 : 0, crack = Math.abs(cr[i] - 0.5) < 0.012 ? -0.6 : 0; H[i] = n[i] * 0.5 + grain + crack; al[i] = 0.42 + n[i] * 0.25 + grain * 0.6 + crack * 0.3; ro[i] = 0.7 + n[i] * 0.3 - grain * 0.3; }
+      S.asphalt = this.pack(N, H, al, ro, 3); }
+    { // béton (trottoirs) : dalles avec joints
+      const n = f(8, 5, 11), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = (x % 128 < 3 || y % 128 < 3) ? 1 : 0; H[i] = n[i] * 0.3 - j * 0.7; al[i] = 0.5 + (n[i] - 0.5) * 0.35 - j * 0.25; ro[i] = 0.75 + n[i] * 0.2; }
+      S.concrete = this.pack(N, H, al, ro, 4); }
+    { // herbe : brins étirés
+      const a = this.fbm(N, 32, 4, 21), b = f(4, 3, 23), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let i = 0; i < H.length; i++) { H[i] = a[i] * 0.8 + b[i] * 0.4; al[i] = 0.3 + a[i] * 0.4 + (b[i] - 0.5) * 0.4; ro[i] = 0.85 + a[i] * 0.15; }
+      S.grass = this.pack(N, H, al, ro, 5); }
+    { // terre : mottes et cailloux
+      const n = f(8, 5, 31), st = this.noise(N, 64, 33), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let i = 0; i < H.length; i++) { const stone = st[i] > 0.78 ? (st[i] - 0.78) * 4 : 0; H[i] = n[i] * 0.6 + stone; al[i] = 0.38 + n[i] * 0.3 + stone * 0.3; ro[i] = 0.9 - stone * 0.2; }
+      S.dirt = this.pack(N, H, al, ro, 4); }
+    { // sable : rides
+      const n = f(8, 4, 41), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, r = Math.sin((y + n[i] * 40) / N * Math.PI * 2 * 8) * 0.5 + 0.5; H[i] = r * 0.5 + n[i] * 0.3; al[i] = 0.47 + r * 0.06 + (n[i] - 0.5) * 0.1; ro[i] = 0.95; }
+      S.sand = this.pack(N, H, al, ro, 2); }
+    { // enduit (façades) : crépi
+      const n = f(16, 5, 51), m = f(4, 3, 53), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let i = 0; i < H.length; i++) { H[i] = n[i]; al[i] = 0.47 + (n[i] - 0.5) * 0.18 + (m[i] - 0.5) * 0.2; ro[i] = 0.85 + n[i] * 0.15; }
+      S.plaster = this.pack(N, H, al, ro, 2.5); }
+    { // bois (jetée) : planches
+      const n = f(4, 4, 61), g = this.noise(N, 256, 63), H = new Float32Array(N * N), al = new Float32Array(N * N), ro = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, seam = x % 32 < 2 ? 1 : 0, grain = Math.sin((y * 0.08 + n[i] * 6 + Math.floor(x / 32) * 3.1)) * 0.5 + 0.5; H[i] = grain * 0.3 - seam; al[i] = 0.45 + grain * 0.15 - seam * 0.3 + (g[i] - 0.5) * 0.08; ro[i] = 0.8; }
+      S.wood = this.pack(N, H, al, ro, 3); }
+    return (this.sets = S);
+  },
+  MAP: { ground: ['dirt', 0.18, 0, 0.5], park: ['grass', 0.35, 0, 0.7], sand: ['sand', 0.3, 0, 0.5], parking: ['asphalt', 0.25, 0, 0.5], asphalt: ['asphalt', 0.25, 0, 0.55],
+    major: ['asphalt', 0.25, 0, 0.5], dash: ['asphalt', 0.25, 0, 0.5], minor: ['asphalt', 0.25, 0, 0.55], side: ['concrete', 0.33, 0, 0.6], paved: ['concrete', 0.33, 0, 0.6],
+    path: ['dirt', 0.3, 0, 0.6], curb: ['concrete', 0.5, 1, 0.5], pier: ['wood', 0.4, 0, 0.8], building: ['plaster', 0.35, 1, 0.45] },
+  apply(on) {
+    if (on) this.build();
+    for (const k in this.MAP) { const m = MAT[k]; const U = m && m.userData && m.userData.gU; if (!U) continue; const [set, ts, tri, nk] = this.MAP[k];
+      if (on) { U.uTA.value = this.sets[set].a; U.uTN.value = this.sets[set].n; U.uTS.value = ts; U.uTri.value = tri; U.uTNK.value = nk; U.uHasT.value = 1; } else U.uHasT.value = 0; }
+  },
+};
+
+// ---------- instanciation procédurale : herbe, fleurs, cailloux ----------
+const Scatter = {
+  built: false, cx: 1e9, cz: 1e9, R: 46, meshes: {}, wind: { value: 0 },
+  geo() {
+    // une touffe : 6 brins (triangles fins), hauteur 1 → mise à l'échelle par instance
+    const p = [], c = [];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.random() * 0.6, r = 0.05 + Math.random() * 0.1, x = Math.sin(a) * r, z = Math.cos(a) * r, w = 0.035, bx = Math.cos(a) * w, bz = -Math.sin(a) * w, lean = 0.12 + Math.random() * 0.15;
+      p.push(x - bx, 0, z - bz, x + bx, 0, z + bz, x + Math.sin(a) * lean, 0.7 + Math.random() * 0.4, z + Math.cos(a) * lean); c.push(0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 1.15, 1.15, 1.15); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
+  },
+  windMat(color, opts = {}) {
+    const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, side: THREE.DoubleSide, vertexColors: true }, opts));
+    m.onBeforeCompile = (sh) => { sh.uniforms.uWind = Scatter.wind; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        vec3 ip = instanceMatrix[3].xyz; float sway = sin(uWind * 1.7 + ip.x * 0.35 + ip.z * 0.27) * 0.5 + sin(uWind * 3.1 + ip.x * 1.3) * 0.2;
+        transformed.x += sway * position.y * 0.18; transformed.z += sway * position.y * 0.1;
+        #endif`); };
+    m.customProgramCacheKey = () => 'scatter-wind'; return m;
+  },
+  build() {
+    if (this.built) return; this.built = true;
+    const add = (k, geo, mat, n) => { const im = new THREE.InstancedMesh(geo, mat, n); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); this.meshes[k] = im; return im; };
+    add('grass', this.geo(), this.windMat(0x6f9a3f), 7000);
+    add('dry', this.geo(), this.windMat(0xb5a26a), 1500);
+    const fl = new THREE.PlaneGeometry(0.16, 0.16); fl.rotateX(-Math.PI / 2.4); fl.translate(0, 0.32, 0); const flc = []; for (let i = 0; i < 4; i++) flc.push(1, 1, 1); fl.setAttribute('color', new THREE.Float32BufferAttribute(flc, 3));
+    add('flower', fl, this.windMat(0xffffff, { emissive: 0x000000 }), 900);
+    const pb = new THREE.IcosahedronGeometry(0.12, 0); pb.scale(1, 0.55, 1.2); pb.translate(0, 0.03, 0);
+    add('pebble', pb, new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true }), 1400);
+  },
+  areasNear(cx, cz, r) { const out = []; for (const a of World.areas || []) { if (!a.pts || a.pts.length < 6) continue; if (!a.bb) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < a.pts.length; i += 2) { x0 = Math.min(x0, a.pts[i]); x1 = Math.max(x1, a.pts[i]); z0 = Math.min(z0, a.pts[i + 1]); z1 = Math.max(z1, a.pts[i + 1]); } a.bb = [x0, z0, x1, z1]; }
+    const b = a.bb; if (b[2] < cx - r || b[0] > cx + r || b[3] < cz - r || b[1] > cz + r) continue; out.push(a); } return out; },
+  inPoly(P, x, z) { let ins = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { const xi = P[i], zi = P[i + 1], xj = P[j], zj = P[j + 1]; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) ins = !ins; } return ins; },
+  hash(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); },
+  refill(cx, cz) {
+    const M = this.meshes, R = this.R, near = this.areasNear(cx, cz, R + 5), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const n = { grass: 0, dry: 0, flower: 0, pebble: 0 }, cap = { grass: 7000, dry: 1500, flower: 900, pebble: 1400 };
+    const put = (k, x, z, s, h, c) => { if (n[k] >= cap[k]) return; q.setFromAxisAngle(up, this.hash(x + 3, z) * 6.28); sc.set(s, h, s); ps.set(x, GROUND_Y + 0.02, z); m4.compose(ps, q, sc); M[k].setMatrixAt(n[k], m4); if (c) M[k].setColorAt(n[k], c); n[k]++; };
+    const step = 1.15, x0 = Math.floor((cx - R) / step) * step, z0 = Math.floor((cz - R) / step) * step;
+    for (let x = x0; x < cx + R; x += step) for (let z = z0; z < cz + R; z += step) {
+      const jx = x + (this.hash(x, z) - 0.5) * step, jz = z + (this.hash(z, x) - 0.5) * step; if ((jx - cx) ** 2 + (jz - cz) ** 2 > R * R) continue;
+      let kind = null; for (const a of near) if ((a.k === 'park' || a.k === 'sand') && this.inPoly(a.pts, jx, jz)) { kind = a.k; break; }
+      const r = this.hash(jx * 1.7, jz * 2.3);
+      if (kind === 'park') { if (onRoad(jx, jz, 0.6)) continue; put('grass', jx, jz, 0.8 + r * 0.7, 0.35 + r * 0.45, col.setHSL(0.24 + r * 0.06, 0.4, 0.7 + r * 0.15)); if (r > 0.93) put('flower', jx + 0.3, jz - 0.2, 1, 1, col.setHSL([0.0, 0.12, 0.62, 0.83][Math.floor(r * 400) % 4], 0.8, 0.6)); if (r < 0.04) put('pebble', jx - 0.3, jz, 1, 1); }
+      else if (kind === 'sand') { if (r > 0.82) put('pebble', jx, jz, 0.6 + r * 0.6, 0.6, null); }
+      else if (r > 0.86 && isLand(jx, jz) && inOpenArea(jx, jz) && !onRoad(jx, jz, 1.6)) { if (r > 0.95) put('dry', jx, jz, 0.7 + r * 0.4, 0.3 + r * 0.25, col.setHSL(0.12, 0.3, 0.85 + r * 0.1)); else put('pebble', jx, jz, 0.5 + r * 0.8, 0.7, null); }
+    }
+    for (const k in M) { M[k].count = n[k]; M[k].instanceMatrix.needsUpdate = true; if (M[k].instanceColor) M[k].instanceColor.needsUpdate = true; }
+  },
+  update(dt, on) {
+    if (!on || G.set || G.inside) { if (this.built) for (const k in this.meshes) this.meshes[k].visible = false; return; }
+    this.build(); for (const k in this.meshes) this.meshes[k].visible = true; this.wind.value += dt;
+    const cx = camera.position.x, cz = camera.position.z; if (Math.hypot(cx - this.cx, cz - this.cz) > 12) { this.cx = cx; this.cz = cz; try { this.refill(cx, cz); } catch (e) { console.warn('scatter', e); } }
+  },
+};
+
+// ---------- bloom émissif : les matériaux qui brillent brillent plus fort en Ultra ----------
+const EmisBoost = {
+  t: 0, done: new WeakSet(), K: 2.4,
+  hook(m) { if (!m || this.done.has(m) || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) < 0.05) return; this.done.add(m);
+    let base = m.emissiveIntensity; Object.defineProperty(m, 'emissiveIntensity', { configurable: true, get() { return base * (GFX.on() ? EmisBoost.K : 1); }, set(v) { base = v; } }); },
+  tick(dt) { if ((this.t -= dt) > 0) return; this.t = 3; for (const k in MAT) this.hook(MAT[k]); scene.traverse(o => { if (o.isMesh && o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) this.hook(m); }); },
+};
+
+// ---------- routes mouillées : réflexion planaire du sol sous la pluie ----------
+const WetRoads = {
+  refl: null, wet: 0, f: 0,
+  async make() { if (this.refl || this.busy) return; this.busy = true; try { const { Reflector } = await import('three/addons/objects/Reflector.js'); this.refl = new Reflector(new THREE.PlaneGeometry(10, 10), { textureWidth: Math.round(innerWidth * 0.4), textureHeight: Math.round(innerHeight * 0.4), clipBias: 0.01 }); this.refl.rotation.x = -Math.PI / 2; this.refl.position.y = GROUND_Y + 0.02; this.refl.updateMatrixWorld(); } catch (e) { } this.busy = false; },
+  update(dt, on) {
+    const rain = typeof Weather !== 'undefined' && Weather.state === 'rain';
+    this.wet += ((on && rain && !G.set && !G.inside ? 1 : 0) - this.wet) * Math.min(1, dt * 0.3);
+    const mats = ['major', 'dash', 'minor', 'asphalt', 'parking', 'side', 'paved'];
+    if (this.wet < 0.01) { for (const k of mats) { const U = MAT[k] && MAT[k].userData && MAT[k].userData.gU; if (U) U.uWet.value = 0; } return; }
+    if (!this.refl) { this.make(); return; }
+    if ((this.f++ & 1) === 1) { const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; const ov = ocean.visible; ocean.visible = false; const dv = GFX.dust && GFX.dust.visible; if (GFX.dust) GFX.dust.visible = false;
+      const sv = {}; for (const k in Scatter.meshes) { sv[k] = Scatter.meshes[k].visible; Scatter.meshes[k].visible = false; }
+      try { this.refl.onBeforeRender(renderer, scene, camera); } catch (e) { this.refl = null; }
+      for (const k in sv) Scatter.meshes[k].visible = sv[k]; ocean.visible = ov; if (GFX.dust) GFX.dust.visible = dv; renderer.shadowMap.autoUpdate = au; }
+    if (!this.refl) return; const tex = this.refl.getRenderTarget().texture, tm = this.refl.material.uniforms.textureMatrix.value;
+    for (const k of mats) { const U = MAT[k] && MAT[k].userData && MAT[k].userData.gU; if (!U) continue; U.uWet.value = this.wet * (k === 'side' || k === 'paved' ? 0.5 : 1); U.uGRefl.value = tex; U.uGTex.value.copy(tm); }
+  },
+};
+
+// branchement sur la boucle Ultra
+{ const _pre = GFX.pre.bind(GFX); GFX.pre = function (dt) {
+  _pre(dt); const on = true;
+  if (!this.pbrOn) { this.pbrOn = true; PBR.apply(true); }
+  if (this.passes.bloom && !this.bloomSet) { this.bloomSet = true; const B = this.passes.bloom; B.threshold = 0.95; B.strength = 0.55; B.radius = 0.6; }
+  try { Scatter.update(dt, on); } catch (e) { } try { EmisBoost.tick(dt); } catch (e) { } try { WetRoads.update(dt, on); } catch (e) { }
+}; }
+{ const _ap = GFX.apply.bind(GFX); GFX.apply = function (on) { _ap(on); if (!on) { this.pbrOn = false; PBR.apply(false); Scatter.update(0, false); WetRoads.update(1, false); } }; }
+// quand l'Ultra est coupé, l'herbe et les reflets disparaissent aussi
+{ const _rf2 = renderFrame; renderFrame = function () { if (!GFX.on() && Scatter.built) for (const k in Scatter.meshes) Scatter.meshes[k].visible = false; _rf2(); }; }
+Object.assign(window.__game, { PBR, Scatter, EmisBoost, WetRoads, get Weather() { return Weather; } });
 </script>
 </body>
 </html>
