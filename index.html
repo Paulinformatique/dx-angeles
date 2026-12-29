@@ -262,11 +262,12 @@ body.mobile #minimap{transform:scale(.8);transform-origin:top left}
     <input id="lgUser" placeholder="Nom d'utilisateur" maxlength="16" autocomplete="username" spellcheck="false">
     <input id="lgPass" type="password" placeholder="Mot de passe" autocomplete="current-password">
     <input id="lgPass2" type="password" placeholder="Confirme le mot de passe" autocomplete="new-password" class="hidden">
+    <input id="lgOld" type="password" placeholder="Ancien mot de passe DX Angeles" autocomplete="off" class="hidden">
     <label class="lrem"><input type="checkbox" id="lgRemember" checked> Rester connecté sur ce navigateur</label>
     <div id="lgMsg"></div>
     <button class="btn primary" id="lgGo" style="text-align:center">Se connecter</button>
     <button class="btn" id="lgGuest" style="text-align:center;font-size:14px;opacity:.8">Jouer sans compte (sauvegarde sur ce navigateur seulement)</button>
-    <p style="margin-top:12px;font-size:11.5px;opacity:.55">Ta partie est chiffrée avec ton mot de passe puis synchronisée en ligne : connecte-toi avec le même pseudo sur n'importe quel navigateur. N'utilise pas un mot de passe que tu as ailleurs.</p>
+    <p style="margin-top:12px;font-size:12.5px;opacity:.7">Un seul compte pour DX Grand Prix, DX Angeles et DX-Topjet : mets le même pseudo et le même mot de passe. Ta partie est chiffrée avec ton mot de passe. Ne prends pas un mot de passe que tu as ailleurs.</p>
   </div>
 </div>
 <div id="menu" class="overlay hidden">
@@ -4844,7 +4845,7 @@ const Cloud = {
 const Account = {
   name: null, key: null, salt: null, topic: null, syncTimer: 0, lastSync: 0, status: '',
   lsRec: n => 'sunsetdrive-acc:' + n.toLowerCase(), lsSave: n => 'sunsetdrive-save:' + n.toLowerCase(), LS_SESSION: 'sunsetdrive-session',
-  valid(n) { return /^[A-Za-z0-9_\-.]{3,16}$/.test(n); },
+  valid(n) { return /^[\p{L}\p{N} _.\-]{3,16}$/u.test(n); }, // les pseudos DX Grand Prix ont le droit aux accents et aux espaces
   async topicFor(n) { return 'sunsetdrive-la/v1/acc/' + (await sha256hex('sunsetdrive:' + n.toLowerCase())).slice(0, 40); },
   localRec(n) { try { return JSON.parse(localStorage.getItem(this.lsRec(n)) || 'null'); } catch (e) { return null; } },
   localSave(n) { try { return JSON.parse(localStorage.getItem(this.lsSave(n)) || 'null'); } catch (e) { return null; } },
@@ -4919,10 +4920,10 @@ const playerName = () => Account.name || 'toi';
 const Login = {
   mode: 'login',
   init() {
-    const set = m => { this.mode = m; $('tabLogin').classList.toggle('on', m === 'login'); $('tabNew').classList.toggle('on', m === 'new'); $('lgPass2').classList.toggle('hidden', m !== 'new'); $('lgGo').textContent = m === 'new' ? 'Créer mon compte' : 'Se connecter'; this.msg(''); };
+    const set = m => { this.mode = m; $('tabLogin').classList.toggle('on', m === 'login'); $('tabNew').classList.toggle('on', m === 'new'); $('lgPass2').classList.toggle('hidden', m !== 'new'); $('lgOld').classList.add('hidden'); $('lgOld').value = ''; $('lgGo').textContent = m === 'new' ? 'Créer mon compte' : 'Se connecter'; this.msg(''); };
     $('tabLogin').onclick = () => set('login'); $('tabNew').onclick = () => set('new');
     $('lgGo').onclick = () => this.go();
-    for (const id of ['lgUser', 'lgPass', 'lgPass2']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') this.go(); });
+    for (const id of ['lgUser', 'lgPass', 'lgPass2', 'lgOld']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') this.go(); });
     $('lgGuest').onclick = () => this.done();
     try { const ss = JSON.parse(localStorage.getItem(Account.LS_SESSION) || 'null'); if (ss) { $('lgUser').value = ss.n; this.msg('Reconnexion de ' + ss.n + '…', 'ok'); Account.resume().then(ok => { if (ok) this.done(); else this.msg('Session expirée : entre ton mot de passe.', 'err'); }).catch(() => this.msg('', '')); } } catch (e) { }
   },
@@ -6427,29 +6428,63 @@ const DataLog = {
   },
 };
 
-// ---------- connexion du compte admin ----------
-const _origGo = Login.go.bind(Login);
-Login.go = async function () {
-  const n = $('lgUser').value.trim(), p = $('lgPass').value;
-  if (!isAdminName(n)) return _origGo();
-  if (this.mode === 'new') return this.msg('Ce pseudo est réservé.', 'err');
-  if (!p) return this.msg('Mot de passe ?', 'err');
-  if (!ADMIN.hash) {
-    // première fois : on fabrique l'empreinte à mettre dans le jeu (le mot de passe ne sort pas d'ici)
-    const salt = b64e(crypto.getRandomValues(new Uint8Array(16))), h = await adminHash(p, salt);
-    this.msg('', ''); $('lgMsg').innerHTML = `<span class="ok">Compte admin pas encore activé. Code d'activation (ne contient pas ton mot de passe) :</span><textarea readonly style="width:100%;margin-top:6px;font:12px monospace;height:54px;background:#111;color:#8f8;border-radius:6px">ADMIN:${salt}:${h}</textarea>`;
-    return;
+// ---------- compte DX : le même pour DX Grand Prix, DX Angeles et DX-Topjet ----------
+// Le serveur vérifie le pseudo et le mot de passe ; la partie, elle, reste chiffrée comme avant.
+const DXCompte = {
+  URL: 'https://dx-topjet.vercel.app/api/compte',
+  async ask(a, pseudo, mdp) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 62000);
+    try { const x = await fetch(this.URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ a, pseudo, mdp }), signal: c.signal }); const j = await x.json(); return { ok: x.ok, status: x.status, j, error: j.error }; }
+    catch (e) { return { ok: false, status: 0, error: 'Le serveur des comptes DX ne répond pas. Réessaie dans une minute.' }; }
+    finally { clearTimeout(t); }
+  },
+};
+// ouvre la partie d'un compte déjà vérifié. On n'écrase jamais une partie qu'on n'arrive pas à lire.
+Login.ouvrir = async function (n, p, rem) {
+  const f = await Account.fetchRec(n);
+  if (!f.rec) {
+    if (f.reach < Cloud.BROKERS.length && this.sure !== n) { this.sure = n; throw new Error('Un des serveurs de parties ne répond pas et je ne trouve pas ta partie. Si tu as déjà joué, réessaie plus tard. Si c\'est ta première fois, reclique.'); }
+    Account._admin = isAdminName(n); return Account.create(n, p, rem);
   }
-  this.busy = true; this.msg('Connexion admin…', 'ok');
+  try { return await Account.login(n, p, rem); } catch (e) { if (e.message !== 'Mot de passe incorrect.') throw e; }
+  const old = $('lgOld').value;
+  if (!old) { $('lgOld').classList.remove('hidden'); $('lgOld').focus(); throw new Error('Ton compte DX est bon, mais ta partie est encore fermée avec ton ancien mot de passe DX Angeles. Écris-le une dernière fois.'); }
+  try { await Account.login(n, old, false); } catch (e) { throw new Error(e.message === 'Mot de passe incorrect.' ? 'Ce n\'est pas l\'ancien mot de passe de cette partie.' : e.message); }
+  // la partie passe sur le mot de passe DX
+  Account.salt = crypto.getRandomValues(new Uint8Array(16)); Account.key = await deriveKey(p, Account.salt);
+  await Account.sync(true); if (rem) await Account.remember(); $('lgOld').value = ''; $('lgOld').classList.add('hidden');
+  return 'C\'est relié : un seul mot de passe pour tous les jeux DX.';
+};
+Login.go = async function () {
+  if (this.busy) return; const n = $('lgUser').value.trim().replace(/\s+/g, ' '), p = $('lgPass').value, rem = $('lgRemember').checked, neuf = this.mode === 'new';
+  if (!n || !p) return this.msg('Entre ton pseudo et ton mot de passe.', 'err');
+  if (neuf && isAdminName(n)) return this.msg('Ce pseudo est réservé.', 'err');
+  if (neuf && p !== $('lgPass2').value) return this.msg('Les deux mots de passe sont différents.', 'err');
+  this.busy = true; this.msg(neuf ? 'Création du compte…' : 'Connexion…', 'ok');
+  const lent = setTimeout(() => this.msg('Le serveur des comptes DX se réveille, ça peut prendre une minute…', 'ok'), 6000);
   try {
-    let okPass = await adminHash(p, ADMIN.salt) === ADMIN.hash;
-    for (const [sa, h] of ADMIN.alts || []) if (!okPass && await adminHash(p, sa) === h) okPass = true;
-    if (!okPass) throw new Error('Mot de passe admin incorrect.');
-    // le mot de passe admin est prouvé : si une ancienne sauvegarde « Paulnareff » existe avec un autre mot de passe, on la remplace
-    let r; try { r = await Account.login(ADMIN.name, p, $('lgRemember').checked); } catch (e) { Account._admin = true; Account._force = true; r = await Account.create(ADMIN.name, p, $('lgRemember').checked); }
-    Account.admin = true; this.msg('Bienvenue, admin ' + ADMIN.name + ' !', 'ok'); setTimeout(() => this.done(), 500);
-  } catch (e) { this.msg(e.message, 'err'); }
-  this.busy = false;
+    let r, wait = 600;
+    if (isAdminName(n)) {
+      let ok = false; for (const [sa, h] of [[ADMIN.salt, ADMIN.hash], ...(ADMIN.alts || [])]) if (!ok && await adminHash(p, sa) === h) ok = true;
+      if (!ok) { const d = await DXCompte.ask('connexion', ADMIN.name, p); if (!d.ok || !d.j.admin) throw new Error(d.status === 401 ? 'Mot de passe admin incorrect.' : d.error || 'Mot de passe admin incorrect.'); }
+      r = await this.ouvrir(ADMIN.name, p, rem); Account.admin = true;
+      if (!/relié/.test(r)) r = 'Bienvenue, admin ' + ADMIN.name + ' !';
+    } else {
+      const d = await DXCompte.ask(neuf ? 'creer' : 'connexion', n, p);
+      if (d.ok) r = await this.ouvrir(d.j.n, p, rem);
+      else if (neuf || (d.status && d.status !== 401 && d.status < 500)) throw new Error(d.error);
+      else {
+        // un ancien compte DX Angeles, pas encore relié (ou le serveur DX est absent)
+        try { r = await Account.login(n, p, rem); } catch (e) { throw new Error(d.status === 401 && /incorrect|introuvable/.test(e.message) ? 'Pseudo ou mot de passe incorrect.' : e.message); }
+        if (d.status === 401) {
+          const c = await DXCompte.ask('creer', Account.name, p); wait = 3500;
+          r = c.ok ? 'Ton compte marche maintenant dans tous les jeux DX, avec ce mot de passe.' : /déjà pris/.test(c.error || '') ? 'Connecté. Pour un seul compte partout, connecte-toi la prochaine fois avec ton mot de passe DX Grand Prix.' : 'Connecté. Pas encore relié au compte DX : ' + c.error;
+        }
+      }
+    }
+    clearTimeout(lent); this.msg(r, 'ok'); if (/relié/.test(r)) wait = 2500; setTimeout(() => this.done(), wait);
+  } catch (e) { this.msg(e.message || String(e), 'err'); }
+  clearTimeout(lent); this.busy = false;
 };
 // création de compte : pseudo réservé
 const _origCreate = Account.create.bind(Account);
